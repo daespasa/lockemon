@@ -59,4 +59,12 @@ class SaveFileTest {
         val out = assertNotNull(SaveFile.parse(dirty)).withBlocks()
         assertEquals(0x5A, out[0xE000 + 1 * 0x1000 + 3884 + 5].toInt()) // sección 0 ahora en posición 1
     }
+
+    // 3968 B de 0x01: 992 palabras x 0x01010101 = 0xE3E3E3E0 (mod 2^32); 0xE3E3 + 0xE3E0 = 0x1C7C3 -> 0xC7C3
+    @Test fun checksumKnownAnswer3968() =
+        assertEquals(0xC7C3, SaveFile.checksum(ByteArray(3968) { 1 }, 0, 3968))
+
+    // 3884 B: 971 palabras x 0x01010101 = 0xCECECECB; 0xCECE + 0xCECB = 0x19D99 -> 0x9D99
+    @Test fun checksumKnownAnswer3884() =
+        assertEquals(0x9D99, SaveFile.checksum(ByteArray(3884) { 1 }, 0, 3884))
 }

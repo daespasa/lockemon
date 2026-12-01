@@ -29,7 +29,7 @@ class SaveFile private constructor(
         val out = sram.copyOf()
         val newBase = if (slotBase == 0) SLOT_B else 0
         val shift = (sectionPos[0] + 1) % SECTIONS
-        val newIndex = saveIndex + 1
+        val newIndex = saveIndex + 1 // no se maneja el desbordamiento de 0xFFFFFFFF (irreal)
         for (id in 0 until SECTIONS) {
             val src = slotBase + sectionPos[id] * SECTION
             val dst = newBase + ((id + shift) % SECTIONS) * SECTION
