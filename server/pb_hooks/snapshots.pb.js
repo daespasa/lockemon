@@ -7,27 +7,29 @@ onRecordCreateExecute((e) => {
   originalApp.runInTransaction((app) => {
     e.app = app;
     try {
-      e.next();
       const KEEP = 10;
       const snap = e.record;
       const member = app.findRecordById("members", snap.getString("member"));
       const room = app.findRecordById("rooms", member.getString("room"));
       const json = (v) => (v == null || v === "" ? null : JSON.parse(String(v)));
       const cur = json(snap.get("summary"));
+      if (!cur) throw new BadRequestError("Falta el resumen de la partida");
 
-      // Vacio si es la primera snapshot; un error real no se traga.
-      const p = app.findRecordsByFilter("snapshots", "member = {:m} && id != {:id}", "-@rowid", 1, 0, { m: member.id, id: snap.id });
+      // Validar ANTES de guardar: un rechazo no deja fila ni fichero sav.
+      const p = app.findRecordsByFilter("snapshots", "member = {:m}", "-@rowid", 1, 0, { m: member.id });
       const prev = p.length ? json(p[0].get("summary")) : null;
 
-      if (cur && (!Number.isInteger(cur.saveIndex) || cur.saveIndex < 0 || cur.saveIndex > 0xffffffff)) {
+      if ((!Number.isInteger(cur.saveIndex) || cur.saveIndex < 0 || cur.saveIndex > 0xffffffff)) {
         throw new BadRequestError("El resumen necesita un saveIndex de la partida");
       }
       if (prev && Number.isInteger(prev.saveIndex)) {
-        const delta = cur ? (cur.saveIndex - prev.saveIndex) >>> 0 : 0;
+        const delta = (cur.saveIndex - prev.saveIndex) >>> 0;
         if (delta === 0 || delta >= 0x80000000) {
           throw new ApiError(409, "Partida duplicada o anterior a la vigente");
         }
       }
+
+      e.next();
 
       const party = (s) => (s && Array.isArray(s.party) ? s.party : []);
       const boxes = (s) => (s && Array.isArray(s.boxes) ? s.boxes : []);
@@ -54,7 +56,8 @@ onRecordCreateExecute((e) => {
         boxes(cur).forEach((b) => (b || []).forEach(consider));
 
         // Bajas: solo si la snapshot se descifro entera (un Pokemon ilegible parece "desaparecido").
-        if (!(cur.undecodable > 0)) {
+        const whole = (x) => x && Array.isArray(x.party) && Array.isArray(x.boxes) && x.boxes.length === 14;
+        if (!(cur.undecodable > 0) && whole(cur) && whole(prev)) {
           let dead = json(member.get("dead_pids")) || [];
           const now = pidsOf(cur);
           const gyBox = (room.getInt("graveyard_box") || 14) - 1;

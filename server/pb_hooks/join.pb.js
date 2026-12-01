@@ -1,29 +1,10 @@
 /// <reference path="../pb_data/types.d.ts" />
 // Crear sala y unirse por codigo. rooms/members/events solo los escriben los hooks.
 
-// Los handlers no comparten ambito: cada uno lleva lo que usa.
+// Los handlers no comparten ambito: el codigo comun va en lib/ y se carga con require.
 
 routerAdd("POST", "/api/lockemon/rooms", (e) => {
-  // Crea el miembro (con su evento `joined`) en la sala; devuelve el existente si ya estaba.
-  const addMember = (app, room, userId) => {
-    try {
-      return app.findFirstRecordByFilter("members", "room = {:r} && user = {:u}", { r: room.id, u: userId });
-    } catch (_) { /* no existe: se crea */ }
-    const member = new Record(app.findCollectionByNameOrId("members"));
-    member.set("room", room.id);
-    member.set("user", userId);
-    member.set("emulator_mode", "integrated");
-    member.set("dead_pids", []);
-    member.set("badges", 0);
-    app.save(member);
-    const ev = new Record(app.findCollectionByNameOrId("events"));
-    ev.set("room", room.id);
-    ev.set("member", member.id);
-    ev.set("kind", "joined");
-    ev.set("payload", {});
-    app.save(ev);
-    return member;
-  };
+  const { addMember } = require(`${__hooks}/lib/members.js`);
   const body = e.requestInfo().body || {};
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const sha1 = typeof body.rom_sha1 === "string" ? body.rom_sha1 : "";
@@ -53,26 +34,7 @@ routerAdd("POST", "/api/lockemon/rooms", (e) => {
 }, $apis.requireAuth());
 
 routerAdd("POST", "/api/lockemon/join", (e) => {
-  // Crea el miembro (con su evento `joined`) en la sala; devuelve el existente si ya estaba.
-  const addMember = (app, room, userId) => {
-    try {
-      return app.findFirstRecordByFilter("members", "room = {:r} && user = {:u}", { r: room.id, u: userId });
-    } catch (_) { /* no existe: se crea */ }
-    const member = new Record(app.findCollectionByNameOrId("members"));
-    member.set("room", room.id);
-    member.set("user", userId);
-    member.set("emulator_mode", "integrated");
-    member.set("dead_pids", []);
-    member.set("badges", 0);
-    app.save(member);
-    const ev = new Record(app.findCollectionByNameOrId("events"));
-    ev.set("room", room.id);
-    ev.set("member", member.id);
-    ev.set("kind", "joined");
-    ev.set("payload", {});
-    app.save(ev);
-    return member;
-  };
+  const { addMember } = require(`${__hooks}/lib/members.js`);
   const body = e.requestInfo().body || {};
   const code = typeof body.invite_code === "string" ? body.invite_code.trim().toUpperCase() : "";
   let room;

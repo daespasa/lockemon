@@ -128,6 +128,7 @@ class ApiTest(unittest.TestCase):
         _, member = self.room_with_member(u)
         boundary = "xBOUNDARYx"
         body = (f'--{boundary}\r\nContent-Disposition: form-data; name="member"\r\n\r\n{member["id"]}\r\n'
+                f'--{boundary}\r\nContent-Disposition: form-data; name="summary"\r\n\r\n{{"saveIndex": 1}}\r\n'
                 f'--{boundary}\r\nContent-Disposition: form-data; name="sav"; filename="a.sav.bin"\r\n'
                 f'Content-Type: application/octet-stream\r\n\r\nDATA\r\n--{boundary}--\r\n').encode()
         req = urllib.request.Request(BASE + "/api/collections/snapshots/records", body, method="POST",
@@ -276,6 +277,35 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.events(r["room"], "capture"), [])
         _, snaps = call("GET", f"/api/collections/snapshots/records?filter=member='{r['member']}'", token=tok)
         self.assertEqual(snaps["totalItems"], 2)
+
+    def test_snapshot_without_summary_is_400(self):
+        _, tok, r = self.room_via_api()
+        s, _ = call("POST", "/api/collections/snapshots/records", {"member": r["member"]}, tok)
+        self.assertEqual(s, 400)
+        _, snaps = call("GET", f"/api/collections/snapshots/records?filter=member='{r['member']}'", token=tok)
+        self.assertEqual(snaps["totalItems"], 0)
+
+    def test_rejected_snapshot_changes_nothing(self):
+        _, tok, r = self.room_via_api()
+        self.upload(tok, r["member"], dict(self.summary(party=[self.mon(1), self.mon(2)], badges=1), saveIndex=5))
+        self.upload(tok, r["member"], dict(self.summary(party=[self.mon(2)], badges=2), saveIndex=6))
+        _, before = call("GET", f"/api/collections/members/records/{r['member']}", token=self.admin)
+        s, _ = call("POST", "/api/collections/snapshots/records",
+                    {"member": r["member"], "summary": dict(self.summary(party=[], badges=0), saveIndex=3)}, tok)
+        self.assertEqual(s, 409)
+        _, after = call("GET", f"/api/collections/members/records/{r['member']}", token=self.admin)
+        self.assertEqual((after["badges"], after["dead_pids"]), (before["badges"], before["dead_pids"]))
+        self.assertEqual((after["badges"], after["dead_pids"]), (2, [1]))
+        _, snaps = call("GET", f"/api/collections/snapshots/records?filter=member='{r['member']}'", token=tok)
+        self.assertEqual(snaps["totalItems"], 2)
+
+    def test_malformed_boxes_generate_no_deaths(self):
+        _, tok, r = self.room_via_api()
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1), self.mon(2)]))
+        bad = self.summary(party=[self.mon(2)])
+        bad["boxes"] = bad["boxes"][:3]
+        self.upload(tok, r["member"], bad)
+        self.assertEqual(self.events(r["room"], "death"), [])
 
     def test_released_is_death(self):
         _, tok, r = self.room_via_api()
