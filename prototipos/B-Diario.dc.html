@@ -13,8 +13,9 @@
 <style>
 body{margin:0}
 a{color:#2F6A2A}a:hover{color:#1F4A1C}
-.px{font-family:'Pixelify Sans',monospace}
-.paper{background-color:#EEF1E6;background-image:linear-gradient(#DCE3D0 1px,transparent 1px),linear-gradient(90deg,#DCE3D0 1px,transparent 1px);background-size:16px 16px}
+.px{font-family:'Pixelify Sans',monospace;font-variant-numeric:tabular-nums}
+.paper{background:#F2F4EE}
+.chip:active,.tab:active,.bm:active,.sw:active,.pin:active,.sec:active{transform:translate(1px,1px)}
 .h{font-family:'Pixelify Sans';font-weight:700;font-size:22px;margin:0;color:#2F2A22}
 .mark{background:linear-gradient(transparent 55%,#F6E27A 55%);padding:0 2px}
 .btn{min-height:48px;padding:0 18px;border:2px solid #2F2A22;border-radius:12px;background:#FFFFFF;color:#2F2A22;font-family:'Lexend';font-weight:600;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:3px 3px 0 #2F2A22;text-decoration:none}
@@ -40,15 +41,14 @@ a{color:#2F6A2A}a:hover{color:#1F4A1C}
 .sw{width:54px;height:30px;flex-shrink:0;border-radius:15px;border:2px solid #2F2A22;background:#E2E7D6;position:relative;cursor:pointer}
 .sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#2F2A22;transition:left .15s}
 .sw.on{background:#9BD08E}.sw.on::after{left:27px}
-.note{background:#FFF4A8;border:2px solid #2F2A22;padding:14px;box-shadow:3px 3px 0 #2F2A22;transform:rotate(-1deg)}
+.note{background:#FFF4A8;border:2px solid #2F2A22;padding:14px;box-shadow:3px 3px 0 #2F2A22}
 .sec{display:flex;align-items:center;width:100%;min-height:56px;border:0;border-bottom:2px solid #2F2A22;background:none;font-family:'Pixelify Sans';font-weight:700;font-size:19px;color:#2F2A22;cursor:pointer;text-align:left;padding:0}
 @keyframes stamp{0%{transform:scale(2.4) rotate(-18deg);opacity:0}70%{transform:scale(.92) rotate(-6deg);opacity:1}100%{transform:scale(1) rotate(-8deg)}}
 @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
-@keyframes pulse{50%{transform:rotate(-45deg) scale(1.12)}}
+.pin.me{box-shadow:0 0 0 3px #FFFFFF,0 0 0 5px #2F2A22}
 .stamp{animation:stamp .5s ease-out both}
 .up{animation:up .22s ease-out}
-.me{animation:pulse 1.6s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){.stamp,.up,.me{animation:none}.bm{transition:none}}
+@media (prefers-reduced-motion:reduce){.stamp,.up{animation:none}.bm{transition:none}}
 pre{white-space:pre-wrap;margin:0}
 </style>
 </helmet>
@@ -60,8 +60,8 @@ pre{white-space:pre-wrap;margin:0}
       <h1 class="h" style="font-size:30px;">{{screenTitle}}</h1>
     </div>
     <span class="px" style="font-size:16px;font-weight:700;display:flex;align-items:center;gap:6px;padding:8px 10px;border:2px solid #2F2A22;border-radius:10px;background:#FFFFFF;">
-      <svg width="16" height="16" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.coin}}" fill="#B07810"></path></svg>{{coins}}</span>
-    <button class="btn" style="min-height:44px;width:44px;padding:0;" onClick="{{toggleSw}}" aria-label="Cambiar de propuesta">⇄</button>
+      <svg width="16" height="16" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.coin}}" fill="#B07810"></path></svg>{{coins}}</span>
+    <button class="btn" style="min-height:44px;width:44px;padding:0;" onClick="{{toggleSw}}" aria-label="Cambiar de propuesta"><svg width="22" height="22" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.swap}}" fill="currentColor"></path></svg></button>
   </header>
 
   <main style="position:absolute;top:84px;left:0;right:0;bottom:66px;overflow-y:auto;padding:8px 16px 32px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px;">
@@ -83,7 +83,6 @@ pre{white-space:pre-wrap;margin:0}
         <sc-for list="{{pins}}" as="p" hint-placeholder-count="4">
           <button class="{{p.cls}}" style="{{p.pos}}" onClick="{{p.open}}" aria-label="{{p.aria}}"><span>{{p.ini}}</span></button>
         </sc-for>
-        <span class="px" style="position:absolute;left:12px;top:10px;font-size:13px;background:#FFFFFF;border:2px solid #2F2A22;border-radius:8px;padding:4px 8px;">Toca un pin</span>
       </section>
 
       <section style="display:flex;flex-direction:column;gap:0;">
@@ -91,7 +90,7 @@ pre{white-space:pre-wrap;margin:0}
         <sc-for list="{{feedList}}" as="f" hint-placeholder-count="5">
           <div style="display:grid;grid-template-columns:62px 28px 1fr;align-items:start;gap:8px;padding:10px 0;border-bottom:1px solid #CFD8C2;">
             <span style="font-size:12px;color:#6A6458;padding-top:3px;border-right:2px solid #E3A49A;height:100%;">{{f.t}}</span>
-            <svg width="24" height="24" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="{{f.d}}" fill="{{f.col}}"></path></svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{f.d}}" fill="{{f.fill}}" stroke="{{f.stroke}}" stroke-width="2"></path></svg>
             <span style="font-size:15px;line-height:1.4;"><b style="color:{{f.col}};">{{f.name}}</b> {{f.txt}}</span>
           </div>
         </sc-for>
@@ -137,7 +136,7 @@ pre{white-space:pre-wrap;margin:0}
           <sc-if value="{{tabCementerio}}" hint-placeholder-val="{{ false }}">
             <sc-for list="{{me.dead}}" as="m" hint-placeholder-count="2">
               <div class="line" style="align-items:flex-start;padding:12px 0;">
-                <svg width="34" height="34" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.grave}}" fill="#8A8478"></path></svg>
+                <svg width="34" height="34" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.grave}}" fill="#8A8478"></path></svg>
                 <span style="flex:1;display:flex;flex-direction:column;gap:3px;">
                   <span class="px" style="font-size:18px;font-weight:700;">{{m.nick}}</span>
                   <span style="font-size:13px;color:#6A6458;">{{m.sp}}, nivel {{m.lv}}, {{m.where}}</span>
@@ -150,7 +149,7 @@ pre{white-space:pre-wrap;margin:0}
       </div>
       <sc-if value="{{tabEquipo}}" hint-placeholder-val="{{ true }}">
         <button class="btn pri" style="width:100%;" onClick="{{openExport}}">
-          <svg width="16" height="16" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.share}}" fill="currentColor"></path></svg>Exportar a Showdown</button>
+          <svg width="16" height="16" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.share}}" fill="currentColor"></path></svg>Exportar a Showdown</button>
       </sc-if>
     </sc-if>
 
@@ -172,7 +171,7 @@ pre{white-space:pre-wrap;margin:0}
         <div style="background:#FFFFFF;border:2px solid #2F2A22;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;">
           <span style="display:flex;gap:4px;">
             <sc-for list="{{eggPips}}" as="e" hint-placeholder-count="2">
-              <svg width="30" height="30" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.egg}}" fill="{{e.fill}}"></path></svg>
+              <svg width="30" height="30" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.egg}}" fill="none" stroke="{{e.fill}}" stroke-width="2"></path></svg>
             </sc-for>
           </span>
           <b style="font-size:15px;">Huevo</b>
@@ -211,7 +210,7 @@ pre{white-space:pre-wrap;margin:0}
         <b class="px" style="font-size:18px;">Para meter al guardar</b>
         <sc-for list="{{pending}}" as="r" hint-placeholder-count="2">
           <span style="display:flex;align-items:center;gap:10px;font-size:15px;min-height:36px;">
-            <svg width="20" height="20" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="{{r.d}}" fill="{{r.col}}"></path></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{r.d}}" fill="{{r.fill}}" stroke="{{r.stroke}}" stroke-width="2"></path></svg>
             <span style="flex:1;">{{r.label}}</span><span style="font-size:12px;color:#6A6458;">{{r.from}}</span>
           </span>
         </sc-for>
@@ -260,9 +259,9 @@ pre{white-space:pre-wrap;margin:0}
         <section style="background:#FFFFFF;border:2px solid #2F2A22;border-radius:14px;padding:4px 14px;">
           <div class="line">
             <span style="flex:1;font-size:15px;">Nivel máximo</span>
-            <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{lvDown}}" aria-label="Bajar nivel máximo">−</button>
+            <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{lvDown}}" aria-label="Bajar nivel máximo"<svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.minus}}" fill="currentColor"></path></svg></button>
             <span class="px" style="font-size:20px;font-weight:700;width:34px;text-align:center;">{{maxLv}}</span>
-            <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{lvUp}}" aria-label="Subir nivel máximo">+</button>
+            <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{lvUp}}" aria-label="Subir nivel máximo"<svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.plus}}" fill="currentColor"></path></svg></button>
           </div>
           <sc-for list="{{tRules}}" as="r" hint-placeholder-count="4">
             <div class="line"><span style="flex:1;font-size:15px;">{{r.label}}</span><button class="{{r.sw}}" onClick="{{r.flip}}" aria-pressed="{{r.on}}" aria-label="{{r.label}}"></button></div>
@@ -291,9 +290,9 @@ pre{white-space:pre-wrap;margin:0}
           <sc-if value="{{a.isReglas}}" hint-placeholder-val="{{ false }}">
             <div class="up">
               <div class="line"><span style="flex:1;font-size:15px;">Vidas del grupo</span>
-                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{livesDown}}" aria-label="Menos vidas">−</button>
+                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{livesDown}}" aria-label="Menos vidas"<svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.minus}}" fill="currentColor"></path></svg></button>
                 <span class="px" style="font-size:20px;font-weight:700;width:30px;text-align:center;">{{lives}}</span>
-                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{livesUp}}" aria-label="Más vidas">+</button></div>
+                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{livesUp}}" aria-label="Más vidas"<svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.plus}}" fill="currentColor"></path></svg></button></div>
               <sc-for list="{{lRules}}" as="r" hint-placeholder-count="4">
                 <div class="line"><span style="flex:1;font-size:15px;">{{r.label}}</span><button class="{{r.sw}}" onClick="{{r.flip}}" aria-pressed="{{r.on}}" aria-label="{{r.label}}"></button></div>
               </sc-for>
@@ -302,11 +301,11 @@ pre{white-space:pre-wrap;margin:0}
           <sc-if value="{{a.isHuevos}}" hint-placeholder-val="{{ false }}">
             <div class="up">
               <div class="line"><span style="flex:1;font-size:15px;">Un huevo cada <b class="px" style="font-size:19px;">{{eggEvery}}</b> medallas</span>
-                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{eggDown}}" aria-label="Menos medallas">−</button>
-                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{eggUp}}" aria-label="Más medallas">+</button></div>
+                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{eggDown}}" aria-label="Menos medallas"<svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.minus}}" fill="currentColor"></path></svg></button>
+                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{eggUp}}" aria-label="Más medallas"<svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.plus}}" fill="currentColor"></path></svg></button></div>
               <div class="line"><span style="flex:1;font-size:15px;">Pokémon aleatorio cada <b class="px" style="font-size:19px;">{{monEvery}}</b> capturas</span>
-                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{monDown}}" aria-label="Menos capturas">−</button>
-                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{monUp}}" aria-label="Más capturas">+</button></div>
+                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{monDown}}" aria-label="Menos capturas"<svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.minus}}" fill="currentColor"></path></svg></button>
+                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{monUp}}" aria-label="Más capturas"<svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.plus}}" fill="currentColor"></path></svg></button></div>
               <div class="line"><span style="flex:1;font-size:15px;">Sin legendarios en el sorteo</span><button class="{{noLegSw.sw}}" onClick="{{noLegSw.flip}}" aria-pressed="{{noLegSw.on}}" aria-label="Sin legendarios"></button></div>
             </div>
           </sc-if>
@@ -317,8 +316,8 @@ pre{white-space:pre-wrap;margin:0}
                   <span style="width:14px;height:14px;border-radius:50%;border:1.5px solid #2F2A22;{{g.bgc}}"></span>
                   <span style="flex:1;font-size:14px;">{{g.label}}</span>
                   <span class="px" style="font-size:15px;width:38px;text-align:right;">{{g.pct}}</span>
-                  <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{g.dec}}" aria-label="Menos probabilidad">−</button>
-                  <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{g.inc}}" aria-label="Más probabilidad">+</button>
+                  <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{g.dec}}" aria-label="Menos probabilidad"<svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.minus}}" fill="currentColor"></path></svg></button>
+                  <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{g.inc}}" aria-label="Más probabilidad"<svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.plus}}" fill="currentColor"></path></svg></button>
                 </div>
               </sc-for>
             </div>
@@ -327,7 +326,7 @@ pre{white-space:pre-wrap;margin:0}
             <div class="up" style="padding-top:12px;">
               <div style="display:flex;gap:10px;align-items:center;">
                 <span class="px" style="flex:1;font-size:20px;font-weight:700;padding:10px;border:2px dashed #2F2A22;border-radius:10px;text-align:center;background:#FFFFFF;">{{seed}}</span>
-                <button class="btn" onClick="{{reseed}}">Nueva</button>
+                <button class="btn" onClick="{{reseed}}">Nueva semilla</button>
               </div>
               <sc-for list="{{rOpts}}" as="r" hint-placeholder-count="5">
                 <div class="line"><span style="flex:1;font-size:15px;">{{r.label}}</span><button class="{{r.sw}}" onClick="{{r.flip}}" aria-pressed="{{r.on}}" aria-label="{{r.label}}"></button></div>
@@ -352,8 +351,8 @@ pre{white-space:pre-wrap;margin:0}
               </div>
               <div style="display:flex;align-items:center;gap:8px;">
                 <span style="flex:1;font-size:14px;">Nivel de {{selMon}}</span>
-                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{eLvDown}}" aria-label="Bajar nivel">−</button>
-                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{eLvUp}}" aria-label="Subir nivel">+</button>
+                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{eLvDown}}" aria-label="Bajar nivel"<svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.minus}}" fill="currentColor"></path></svg></button>
+                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{eLvUp}}" aria-label="Subir nivel"<svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.plus}}" fill="currentColor"></path></svg></button>
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <sc-for list="{{giveItems}}" as="g" hint-placeholder-count="5">
@@ -381,7 +380,7 @@ pre{white-space:pre-wrap;margin:0}
   <nav style="position:absolute;left:0;right:0;bottom:0;height:66px;display:flex;gap:4px;padding:0 8px;box-sizing:border-box;align-items:flex-end;overflow:hidden;z-index:3;" aria-label="Secciones">
     <sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
       <button class="{{n.cls}}" style="{{n.bg}}" onClick="{{n.go}}" aria-current="{{n.cur}}">
-        <svg width="20" height="20" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="{{n.d}}" fill="#2F2A22"></path></svg>{{n.low}}</button>
+        <svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{n.d}}" fill="#2F2A22"></path></svg>{{n.low}}</button>
     </sc-for>
   </nav>
 
@@ -392,7 +391,7 @@ pre{white-space:pre-wrap;margin:0}
       <div style="display:flex;align-items:center;gap:12px;">
         <span style="width:18px;height:18px;border-radius:50%;border:2px solid #2F2A22;{{fr.dot}}"></span>
         <h2 class="h" style="flex:1;">{{fr.name}}</h2>
-        <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{closeFriend}}" aria-label="Cerrar">✕</button>
+        <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{closeFriend}}" aria-label="Cerrar"<svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.close}}" fill="currentColor"></path></svg></button>
       </div>
       <div style="display:flex;gap:6px;">
         <sc-for list="{{fr.mlist}}" as="b" hint-placeholder-count="8">
@@ -461,7 +460,7 @@ pre{white-space:pre-wrap;margin:0}
       <div style="display:flex;align-items:center;gap:10px;">
         <span style="font-size:13px;font-weight:600;color:#FFFFFF;background:#D2503C;border-radius:12px;padding:4px 10px;">● En directo</span>
         <span style="flex:1;font-size:15px;font-weight:600;">Lucía contra Irene</span>
-        <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{closeLive}}" aria-label="Cerrar directo">✕</button>
+        <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{closeLive}}" aria-label="Cerrar directo"<svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.close}}" fill="currentColor"></path></svg></button>
       </div>
       <div style="background:#FFFFFF;border:2px solid #2F2A22;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:18px;">
         <div style="display:flex;align-items:center;gap:14px;">
@@ -494,20 +493,27 @@ pre{white-space:pre-wrap;margin:0}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
 const PX = (rows) => { let d = ''; rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === '#') d += 'M' + x + ' ' + y + 'h1v1h-1z'; }); return d; };
+// Iconos: Pixelarticons 1.8.1 (MIT, Gerrit Halfmann). El regalo (huevo) va con trazo, el resto con relleno.
 const IC = {
-  sala: PX(['....##....','...####...','..######..','.########.','##########','.##....##.','.##.##.##.','.##.##.##.','.##.##.##.','.########.']),
-  team: PX(['....##....','...#..#...','..#.##.#..','.#.####.#.','#.######.#','#.######.#','.#.####.#.','..#.##.#..','...#..#...','....##....']),
-  bag: PX(['...####...','..#....#..','..#....#..','.########.','#........#','#.######.#','#........#','#...##...#','#........#','.########.']),
-  cup: PX(['##########','#.######.#','#.######.#','.#.####.#.','..######..','...####...','....##....','....##....','..######..','.########.']),
-  gear: PX(['....##....','.#.####.#.','..######..','.###..###.','####..####','####..####','.###..###.','..######..','.#.####.#.','....##....']),
-  grave: PX(['...####...','..######..','.###..###.','.##....##.','.###..###.','.###..###.','.########.','.########.','##########','##########']),
-  egg: PX(['....##....','...####...','..######..','..######..','.###.####.','.##.#.###.','.########.','.########.','..######..','...####...']),
-  star: PX(['....##....','....##....','...####...','##########','.########.','..######..','..######..','.###..###.','.##....##.','##......##']),
-  swords: PX(['#........#','.#......#.','..#....#..','...#..#...','....##....','....##....','...#..#...','.##....##.','##......##','#........#']),
-  wheel: PX(['...####...','.##.##.##.','.#..##..#.','#.#.##.#.#','##########','##########','#.#.##.#.#','.#..##..#.','.##.##.##.','...####...']),
-  share: PX(['....##....','...####...','..######..','....##....','....##....','#...##...#','#........#','#........#','##########','##########']),
-  coin: PX(['..######..','.#......#.','#..####..#','#.#....#.#','#.#.##.#.#','#.#.##.#.#','#.#....#.#','#..####..#','.#......#.','..######..'])
+  sala: 'M3 3h8v2H3v12h8V5h2v12h8V5h-8V3h10v16H13v2h-2v-2H1V3h2zm16 7h-4v2h4v-2zm-4-3h4v2h-4V7zm2 6h-2v2h2v-2z',
+  team: 'M2 5h20v14H2V5zm18 12V7H4v10h16zM8 9h2v2h2v2h-2v2H8v-2H6v-2h2V9zm6 0h2v2h-2V9zm4 4h-2v2h2v-2z',
+  bag: 'M9 2h6v2H9V2zm6 4V4h2v2h4v16H3V6h4V4h2v2h6zm0 2H9v2H7V8H5v12h14V8h-2v2h-2V8z',
+  cup: 'M9 2H2v2h5v4H2v2h7V7h5v10H9v-3H2v2h5v4H2v2h7v-3h7v-6h6v-2h-6V5H9V2z',
+  gear: 'M17 4h2v10h-2V4zm0 12h-2v2h2v2h2v-2h2v-2h-4zm-4-6h-2v10h2V10zm-8 2H3v2h2v6h2v-6h2v-2H5zm8-8h-2v2H9v2h6V6h-2V4zM5 4h2v6H5V4z',
+  grave: 'M5 3h14v2H5V3zm0 16H3V5h2v14zm14 0v2H5v-2h14zm0 0h2V5h-2v14zM10 8H8v2h2V8zm4 0h2v2h-2V8zm-5 8v-2h6v2h2v-2h-2v-2H9v2H7v2h2z',
+  egg: 'M19 12v8h-7m7-8h2V8h-3m1 4H5m13-4V4h-6m6 4H6m0 0V4h6M6 8H3v4h2m0 0v8h7m0 0V4',
+  star: 'M16 3H6v2H2v10h6V5h8v10h6V5h-4V3h-2zm4 4v6h-2V7h2zM6 13H4V7h2v6zm12 2H6v2h12v-2zm-7 2h2v2h3v2H8v-2h3v-2z',
+  swords: 'M12 1h2v8h8v4h-2v-2h-8V5h-2V3h2V1zM8 7V5h2v2H8zM6 9V7h2v2H6zm-2 2V9h2v2H4zm10 8v2h-2v2h-2v-8H2v-4h2v2h8v6h2zm2-2v2h-2v-2h2zm2-2v2h-2v-2h2zm0 0h2v-2h-2v2z',
+  wheel: 'M5 3H3v18h18V3H5zm14 2v14H5V5h14zM9 7H7v2h2V7zm6 0h2v2h-2V7zm-6 8H7v2h2v-2zm6 0h2v2h-2v-2zm-2-4h-2v2h2v-2z',
+  share: 'M11 5V3h2v2h2v2h2v2h-2V7h-2v10h-2V7H9v2H7V7h2V5h2zM3 15v6h18v-6h-2v4H5v-4H3z',
+  coin: 'M6 2h12v2H6V2zM4 6V4h2v2H4zm0 12V6H2v12h2zm2 2v-2H4v2h2zm12 0v2H6v-2h12zm2-2v2h-2v-2h2zm0-12h2v12h-2V6zm0 0V4h-2v2h2zm-9-1h2v2h3v2h-6v2h6v6h-3v2h-2v-2H8v-2h6v-2H8V7h3V5z',
+  swap: 'M15 9V7h2v2h-2zm2 6v-2h-4v-2h4V9h2v2h2v2h-2v2h-2zm0 0v2h-2v-2h2zm-6-4v2H7v2H5v-2H3v-2h2V9h2v2h4zm-4 4h2v2H7v-2zm2-8v2H7V7h2z',
+  close: 'M5 5h2v2H5V5zm4 4H7V7h2v2zm2 2H9V9h2v2zm2 0h-2v2H9v2H7v2H5v2h2v-2h2v-2h2v-2h2v2h2v2h2v2h2v-2h-2v-2h-2v-2h-2v-2zm2-2v2h-2V9h2zm2-2v2h-2V7h2zm0 0V5h2v2h-2z',
+  plus: 'M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7V4z',
+  minus: 'M4 11h16v2H4z'
 };
+// Pinta un icono: relleno o trazo según el icono.
+const PAINT = (k, col) => k === 'egg' ? { fill: 'none', stroke: col } : { fill: col, stroke: 'none' };
 const MD = [
   ['...##...','..####..','.######.','########','########','.######.','..####..','...##...'],
   ['...##...','...##...','..####..','.######.','########','########','.######.','..####..'],
@@ -536,7 +542,7 @@ const P = [
     dead: [D('Musgo', 'Lotad', 'agua', 14, 'Ruta 116', 'Envenenado')] },
   { id: 'marcos', name: 'Marcos', col: '#3E8A34', medals: 3, team: [M('Grovyle', 'planta', 27, 60), M('Ninjask', 'bicho', 26, 35), M('Electrike', 'electrico', 25, 100), M('Wailmer', 'agua', 26, 90), M('Graveler', 'roca', 27, 18)],
     dead: [D('Bellota', 'Seedot', 'planta', 12, 'Ruta 102', 'Combate de entrenador'), D('Gusi', 'Wurmple', 'bicho', 8, 'Bosque Petalia', 'Golpe crítico'), D('Nariz', 'Nosepass', 'roca', 22, 'Ruta 111', 'Tormenta de arena'), D('Pinzas', 'Corphish', 'agua', 24, 'Ruta 118', 'Combate salvaje')] },
-  { id: 'irene', name: 'Irene', col: '#9C3A88', medals: 4, team: [M('Mightyena', 'siniestro', 30, 100), M('Sableye', 'siniestro', 29, 70), M('Medicham', 'lucha', 31, 95), M('Pelipper', 'agua', 30, 100), M('Roselia', 'planta', 28, 45), M('Spheal', 'hielo', 26, 100)], dead: [] }
+  { id: 'irene', name: 'Irene', col: '#8A5A00', medals: 4, team: [M('Mightyena', 'siniestro', 30, 100), M('Sableye', 'siniestro', 29, 70), M('Medicham', 'lucha', 31, 95), M('Pelipper', 'agua', 30, 100), M('Roselia', 'planta', 28, 45), M('Spheal', 'hielo', 26, 100)], dead: [] }
 ];
 const FEED = [
   { who: 'lucia', txt: 'consiguió la quinta medalla.', t: 'hace 12 min', k: 'star' },
@@ -553,7 +559,7 @@ const SEGS = [
   { label: 'Pierdes un objeto', col: '#E88070', save: true, bad: true },
   { label: 'Pokémon aleatorio', col: '#9CC4F2', save: true },
   { label: 'Nada', col: '#DCDCD0' },
-  { label: 'MT al azar', col: '#CDAAE8', save: true }
+  { label: 'MT al azar', col: '#8FD3C8', save: true }
 ];
 const BOX = [M('Poochyena', 'siniestro', 14, 100), M('Taillow', 'volador', 15, 100), M('Nincada', 'bicho', 16, 100), M('Makuhita', 'lucha', 18, 100), M('Whismur', 'normal', 15, 100), M('Aron', 'acero', 17, 100), M('Spinda', 'normal', 19, 100), M('Trapinch', 'tierra', 20, 100), M('Plusle', 'electrico', 21, 100), M('Barboach', 'agua', 22, 100)];
 const BAG = [{ n: 'Poción', q: 4 }, { n: 'Superpoción', q: 2 }, { n: 'Antídoto', q: 3 }, { n: 'Caramelo raro', q: 1 }, { n: 'Repelente', q: 5 }, { n: 'Cuerda huida', q: 1 }, { n: 'MT39 Tumba rocas', q: 1 }, { n: 'Baya zidra', q: 2 }];
@@ -592,7 +598,7 @@ class Component extends DCLogic {
   renderVals() {
     const s = this.state;
     const mon = (m) => { const ty = TYPE[m.t] || TYPE.normal; return { ...m, tok: 'background:' + ty[0] + ';color:' + ty[1], ab: m.sp.slice(0, 2), hpw: 'width:' + m.hp + '%;background:' + (m.hp > 50 ? '#4E9A3E' : m.hp > 20 ? '#D8A020' : '#D2503C') }; };
-    const medalsOf = (n) => MD.map((d, i) => ({ d, fill: i < n ? MCOL[i] : 'rgba(47,42,34,.18)', ring: i < n ? MCOL[i] : '#B8B4A8', bg: i < n ? '#FFFFFF' : 'transparent', rot: i < n ? ((i * 37) % 17) - 8 : 0, aria: 'Medalla ' + (i + 1) + (i < n ? ' conseguida' : ' pendiente') }));
+    const medalsOf = (n) => MD.map((d, i) => ({ d, fill: i < n ? MCOL[i] : 'rgba(47,42,34,.18)', ring: i < n ? MCOL[i] : '#B8B4A8', bg: i < n ? '#FFFFFF' : 'transparent', rot: 0,aria: 'Medalla ' + (i + 1) + (i < n ? ' conseguida' : ' pendiente') }));
     const tg = (key, label) => ({ label, on: !!s[key], sw: s[key] ? 'sw on' : 'sw', flip: () => this.setState({ [key]: !s[key] }) });
     const step = (key, d, lo, hi) => () => this.setState({ [key]: Math.max(lo, Math.min(hi, s[key] + d)) });
     const go = (k) => () => this.setState({ scr: k, friend: null });
@@ -610,7 +616,7 @@ class Component extends DCLogic {
     });
     const nodes = NODES.map((n, i) => ({ pos: 'left:' + (n[0] - 18) + 'px;top:' + (n[1] - 18) + 'px', d: MD[i], fill: i < s.medals ? MCOL[i] : 'rgba(47,42,34,.25)', aria: 'Gimnasio ' + (i + 1) }));
     const fr = players.find((p) => p.id === s.friend) || players[0];
-    const feedList = s.feed.concat(FEED).map((f) => { const p = P.find((x) => x.id === f.who); return { ...f, name: p.name, col: p.col, d: IC[f.k] }; });
+    const feedList = s.feed.concat(FEED).map((f) => { const p = P.find((x) => x.id === f.who); return { ...f, name: p.name, col: p.col, d: IC[f.k], ...PAINT(f.k, p.col) }; });
 
     const sdText = P[0].team.map((m) => m.nick + ' (' + m.sp + ')' + (m.itemEn ? ' @ ' + m.itemEn : '') + '\nLevel: ' + m.lv + '\n' + m.moves.map((x) => '- ' + x).join('\n')).join('\n\n');
 
@@ -638,7 +644,7 @@ class Component extends DCLogic {
       }, 3300);
     };
     const pIcon = { item: ['bag', '#6A6458'], egg: ['egg', '#B07810'], wheel: ['wheel', '#2F78D0'], bad: ['grave', '#D2503C'] };
-    const pending = s.pending.map((r) => ({ ...r, d: IC[pIcon[r.k][0]], col: pIcon[r.k][1] }));
+    const pending = s.pending.map((r) => ({ ...r, d: IC[pIcon[r.k][0]], ...PAINT(pIcon[r.k][0], pIcon[r.k][1]) }));
 
     const semis = [
       { a: 'Dani', b: 'Marcos', sa: 2, sb: 1, live: false, aStyle: 'font-weight:600', bStyle: 'color:#8A8478;text-decoration:line-through' },
@@ -670,12 +676,12 @@ class Component extends DCLogic {
       box: BOX.map(mon), bag: BAG,
       exp: s.exp, sdText, openExport: () => this.setState({ exp: true, copied: false }), closeExport: () => this.setState({ exp: false }),
       copy: () => { try { navigator.clipboard.writeText(sdText); } catch (e) {} this.setState({ copied: true }); },
-      copyLow: s.copied ? 'Copiado' : 'Copiar',
+      copyLow: s.copied ? 'Equipo copiado' : 'Copiar equipo',
       medal, pop: s.pop, newMedal: { d: MD[Math.max(0, s.medals - 1)], fill: MCOL[Math.max(0, s.medals - 1)] }, closePop: () => this.setState({ pop: false }),
       eggPips: Array.from({ length: s.eggEvery }, (_, i) => ({ fill: i < s.egg ? '#B07810' : 'rgba(47,42,34,.2)' })),
       eggText: 'Faltan ' + (s.eggEvery - s.egg) + ' medallas', monEvery: s.monEvery,
       segs, wheelStyle, spin, cantSpin: s.wheel !== 'ready', wheelDone: s.wheel === 'done',
-      spinLabel: s.wheel === 'ready' ? 'Girar' : s.wheel === 'spinning' ? 'Girando…' : 'Consigue una medalla para girar',
+      spinLabel: s.wheel === 'ready' ? 'Girar la ruleta' : s.wheel === 'spinning' ? 'Girando…' : 'Consigue una medalla para girar',
       prizeLabel: s.prize === null ? '' : SEGS[s.prize].label,
       pending, hasPending: pending.length > 0, noPending: pending.length === 0,
       applySave: () => { const n = s.pending.length; this.setState({ pending: [] }); this.say(n + (n === 1 ? ' cambio aplicado' : ' cambios aplicados') + ' a tu partida.'); },
