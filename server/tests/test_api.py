@@ -1,5 +1,6 @@
 import json
 import os
+import time
 import unittest
 import urllib.error
 import urllib.parse
@@ -36,10 +37,14 @@ def call(method, path, body=None, token=None):
 
 
 class ApiTest(unittest.TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpClass(cls):
+        # Un solo login de superusuario: *:auth tiene limite por IP (3_rate_limits.js).
         _, r = call("POST", "/api/collections/_superusers/auth-with-password",
                     {"identity": _env("PB_ADMIN_EMAIL"), "password": _env("PB_ADMIN_PASSWORD")})
-        self.admin = r["token"]
+        cls.admin = r["token"]
+
+    def setUp(self):
         self.created = []  # (collection, id), borrado en orden inverso
         self.addCleanup(self._cleanup)
 
@@ -57,8 +62,8 @@ class ApiTest(unittest.TestCase):
         pw = "pass-" + uuid.uuid4().hex
         u = self.make("users", {"email": f"{uuid.uuid4().hex[:10]}@test.local", "password": pw,
                                 "passwordConfirm": pw, "name": "T", "color": "#3E7A34"})
-        _, r = call("POST", "/api/collections/users/auth-with-password",
-                    {"identity": u["email"], "password": pw})
+        # Token por suplantacion (superusuario, sin limite) en vez de login: no gasta el cupo de *:auth.
+        _, r = call("POST", f"/api/collections/users/impersonate/{u['id']}", {"duration": 3600}, self.admin)
         return u, r["token"]
 
     def room_with_member(self, user):
@@ -164,14 +169,14 @@ class ApiTest(unittest.TestCase):
         return {"pid": pid, "otId": tid + sid * 65536 if ot is None else ot, "species": species,
                 "nickname": f"M{pid}", "isEgg": egg, "currentHp": hp}
 
-    def summary(self, party=(), box=(), badges=0, undecodable=0, grave=()):
+    def summary(self, party=(), box=(), badges=0, undecodable=0, grave=(), daycare=(), tid=1):
         boxes = [[None] * 30 for _ in range(14)]
         for i, p in enumerate(box):
             boxes[0][i] = p
         for i, p in enumerate(grave):
             boxes[13][i] = p
-        return {"badges": badges, "trainerId": 1, "secretId": 2, "party": list(party),
-                "boxes": boxes, "undecodable": undecodable}
+        return {"badges": badges, "trainerId": tid, "secretId": 2, "party": list(party),
+                "boxes": boxes, "undecodable": undecodable, "daycare": list(daycare)}
 
     def room_via_api(self):
         u, tok = self.user()
@@ -339,6 +344,67 @@ class ApiTest(unittest.TestCase):
             self.upload(tok, r["member"], self.summary(badges=i % 8))
         _, res = call("GET", f"/api/collections/snapshots/records?perPage=50&filter=member='{r['member']}'", token=self.admin)
         self.assertEqual(res["totalItems"], 10)
+
+    # ---- Revision final: guarderia, nueva base y limites ----
+    def test_party_mon_left_at_daycare_is_not_death(self):
+        _, tok, r = self.room_via_api()
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1), self.mon(2)]))
+        self.upload(tok, r["member"], self.summary(party=[self.mon(2)], daycare=[self.mon(1)]))
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1), self.mon(2)]))
+        self.assertEqual(self.events(r["room"], "death"), [])
+        self.assertEqual(self.events(r["room"], "capture"), [])
+
+    def post_snapshot(self, tok, member, summary):
+        s, r = call("POST", "/api/collections/snapshots/records", {"member": member, "summary": summary}, tok)
+        if s == 200:
+            self.created.append(("snapshots", r["id"]))
+        return s
+
+    def test_new_game_with_other_trainer_id_is_new_baseline(self):
+        _, tok, r = self.room_via_api()
+        self.upload(tok, r["member"], dict(self.summary(party=[self.mon(1), self.mon(2)], badges=3), saveIndex=50))
+        call("PATCH", f"/api/collections/members/records/{r['member']}", {"dead_pids": [9]}, self.admin)
+        # Partida nueva (otro ID): saveIndex menor, sin equipo y con un Pokemon desconocido -> aceptada sin eventos.
+        new = dict(self.summary(party=[self.mon(7, tid=5)], tid=5), saveIndex=2)
+        self.assertEqual(self.post_snapshot(tok, r["member"], new), 200)
+        self.assertEqual([e["kind"] for e in self.events(r["room"]) if e["kind"] != "joined"], [])
+        _, m = call("GET", f"/api/collections/members/records/{r['member']}", token=self.admin)
+        self.assertEqual(m["dead_pids"], [9])
+        # La misma partida sigue con la regla normal.
+        self.assertEqual(self.post_snapshot(tok, r["member"], new), 409)
+
+    def test_reset_baseline_accepts_older_save_once(self):
+        _, tok, r = self.room_via_api()
+        self.upload(tok, r["member"], dict(self.summary(party=[self.mon(1), self.mon(2)], badges=2), saveIndex=40))
+        old = dict(self.summary(party=[self.mon(2)]), saveIndex=3)
+        self.assertEqual(self.post_snapshot(tok, r["member"], old), 409)
+        s, _ = call("PATCH", f"/api/collections/members/records/{r['member']}", {"reset_baseline": True}, self.admin)
+        self.assertEqual(s, 200)
+        self.assertEqual(self.post_snapshot(tok, r["member"], old), 200)
+        self.assertEqual(self.events(r["room"], "death"), [])
+        _, m = call("GET", f"/api/collections/members/records/{r['member']}", token=self.admin)
+        self.assertEqual((m["reset_baseline"], m["dead_pids"]), (False, []))
+        self.assertEqual(self.post_snapshot(tok, r["member"], dict(old, saveIndex=2)), 409)
+
+    def test_client_cannot_set_reset_baseline(self):
+        u, tok = self.user()
+        _, member = self.room_with_member(u)
+        s, _ = call("PATCH", f"/api/collections/members/records/{member['id']}", {"reset_baseline": True}, tok)
+        self.assertIn(s, (400, 403, 404))
+        _, m = call("GET", f"/api/collections/members/records/{member['id']}", token=self.admin)
+        self.assertFalse(m["reset_baseline"])
+
+    def test_zz_rate_limits_auth_and_join(self):
+        # Ultimo por orden alfabetico: agota el cupo de la ventana (10 s) y luego la deja pasar.
+        _, tok = self.user()
+        joins = [call("POST", "/api/lockemon/join", {"invite_code": "ZZZZZZ"}, tok)[0] for _ in range(7)]
+        self.assertIn(404, joins)
+        self.assertEqual(joins[-1], 429)
+        logins = [call("POST", "/api/collections/users/auth-with-password",
+                       {"identity": "nadie@test.local", "password": "x"})[0] for _ in range(7)]
+        self.assertIn(400, logins)
+        self.assertEqual(logins[-1], 429)
+        time.sleep(11)
 
 
 if __name__ == "__main__":
