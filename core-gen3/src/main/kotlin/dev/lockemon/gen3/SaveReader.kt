@@ -10,6 +10,7 @@ object SaveReader {
         const val B2_NAME = 0x00; const val B2_TID = 0x0A; const val B2_SID = 0x0C; const val B2_TIME = 0x0E
         const val B2_DEX_OWNED = 0x28; const val B2_KEY = 0xAC
         const val B1_MAP = 0x04; const val B1_PARTY_COUNT = 0x234; const val B1_PARTY = 0x238; const val B1_MONEY = 0x490
+        const val B1_DAYCARE = 0x3030; const val DAYCARE_MON_SIZE = 0x8C // struct DayCare: 2 × DaycareMon (BoxPokemon primero)
         const val B1_FLAGS = 0x1270; const val FLAG_BADGE1 = 0x867
         const val NATIONAL_DEX = 386
         const val ST_BOXES = 0x0004; const val ST_NAMES = 0x8344
@@ -35,10 +36,10 @@ object SaveReader {
             return m
         }
         val party = (0 until partyCount).mapNotNull { decode(b1, e.B1_PARTY + it * 100, 100, true) }
+        fun boxMon(b: ByteArray, off: Int) = decode(b, off, 80, false)?.let { it.copy(level = growth(it.species).levelFor(it.experience)) }
+        val daycare = (0 until 2).mapNotNull { boxMon(b1, e.B1_DAYCARE + it * e.DAYCARE_MON_SIZE) }
         val boxes = List(14) { box ->
-            List(30) { slot ->
-                decode(st, e.ST_BOXES + (box * 30 + slot) * 80, 80, false)?.let { it.copy(level = growth(it.species).levelFor(it.experience)) }
-            }
+            List(30) { slot -> boxMon(st, e.ST_BOXES + (box * 30 + slot) * 80) }
         }
         return SaveSummary(
             version, Gen3Charset.decode(b2, e.B2_NAME, 7), u16(b2, e.B2_TID), u16(b2, e.B2_SID),
@@ -49,6 +50,7 @@ object SaveReader {
                 name to List(p.second) { BagSlot(u16(b1, p.first + it * 4), u16(b1, p.first + it * 4 + 2) xor (key and 0xFFFF).toInt()) }
             },
             saveIndex = save.saveIndex,
+            daycare = daycare,
         )
     }
 }

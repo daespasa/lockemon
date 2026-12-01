@@ -53,7 +53,10 @@ enum class GameVersion(val gameCode: String) { EMERALD_ES("BPES") }
 @Serializable
 data class BagSlot(val item: Int, val quantity: Int)
 
-/** Resumen de una partida. [boxes]: 14 × 30, `null` = hueco vacío o no descifrable. [bag]: "items","key","balls","tms","berries". */
+/**
+ * Resumen de una partida. [boxes]: 14 × 30, `null` = hueco vacío o no descifrable. [bag]: "items","key","balls","tms","berries".
+ * [daycare]: Pokémon dejados en la Guardería (0-2); siguen vivos aunque no estén en equipo ni cajas.
+ */
 @Serializable
 data class SaveSummary(
     val version: GameVersion, val trainerName: String, val trainerId: Int, val secretId: Int,
@@ -65,4 +68,6 @@ data class SaveSummary(
     val bag: Map<String, List<BagSlot>>,
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault val saveIndex: Long = 0,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault val daycare: List<Pokemon> = emptyList(),
 )

@@ -58,6 +58,17 @@ class SaveReaderTest {
         assertEquals("CAJA 1", s.boxNames[0]); assertEquals(14, s.boxNames.size)
     }
 
+    @Test fun readsDaycare() {
+        val (b1, b2, st) = base()
+        PokemonCodec.encode(mon(false, 280), false).copyInto(b1, 0x3030)          // DaycareMon[0].mon
+        PokemonCodec.encode(mon(false, 277), false).copyInto(b1, 0x3030 + 0x8C)   // DaycareMon[1].mon (sizeof DaycareMon = 0x8C)
+        val s = SaveReader.read(SaveBuilder.build(b1, b2, st), GameVersion.EMERALD_ES, growth)!!
+        assertEquals(listOf(280, 277), s.daycare.map { it.species })
+        assertEquals(30, s.daycare[0].level)
+        val empty = SaveReader.read(SaveBuilder.build(base().first, b2, st), GameVersion.EMERALD_ES, growth)!!
+        assertEquals(emptyList<Pokemon>(), empty.daycare)
+    }
+
     @Test fun partySizeIsClamped() {
         val (b1, b2, st) = base()
         put32(b1, 0x234, 7)
