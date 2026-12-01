@@ -3,12 +3,14 @@ package dev.lockemon.ui.sala
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import android.net.Uri
 import dev.lockemon.data.RoomDto
@@ -22,15 +24,18 @@ fun SalaPickerScreen(rooms: List<RoomDto>, busy: Boolean, onRoom: (String) -> Un
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onCreate(name.trim(), uri)
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(20.dp),
+    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Mis salas", style = MaterialTheme.typography.headlineLarge)
-        if (onRetry != null) InkButton("Volver a cargar salas", onRetry, enabled = !busy)
-        rooms.forEach { room -> InkButton(room.name, { onRoom(room.id) }, enabled = !busy) }
-        OutlinedTextField(code, { code = it.take(6).uppercase() }, label = { Text("Código de invitación") }, singleLine = true)
-        InkButton("Unirse a sala", { onJoin(code) }, primary = true, enabled = !busy && code.length == 6)
-        OutlinedTextField(name, { name = it.take(40) }, label = { Text("Nombre de la nueva sala") }, singleLine = true)
-        InkButton("Elegir ROM y crear sala", { picker.launch(arrayOf("*/*")) }, enabled = !busy && name.isNotBlank())
-        TextButton(onClick = onLogout, enabled = !busy) { Text("Cerrar sesión") }
+        item("title") { Text("Mis salas", style = MaterialTheme.typography.headlineLarge) }
+        if (onRetry != null) item("retry") { InkButton("Volver a cargar salas", onRetry, enabled = !busy) }
+        items(rooms, key = { it.id }) { room ->
+            InkButton(room.name, { onRoom(room.id) }, enabled = !busy,
+                modifier = Modifier.semantics { contentDescription = "Abrir sala ${room.name}" })
+        }
+        item("code") { OutlinedTextField(code, { code = it.take(6).uppercase() }, label = { Text("Código de invitación") }, singleLine = true) }
+        item("join") { InkButton("Unirse a sala", { onJoin(code) }, primary = true, enabled = !busy && code.length == 6) }
+        item("name") { OutlinedTextField(name, { name = it.take(40) }, label = { Text("Nombre de la nueva sala") }, singleLine = true) }
+        item("create") { InkButton("Elegir ROM y crear sala", { picker.launch(arrayOf("*/*")) }, enabled = !busy && name.isNotBlank()) }
+        item("logout") { InkButton("Cerrar sesión", onLogout, enabled = !busy) }
     }
 }

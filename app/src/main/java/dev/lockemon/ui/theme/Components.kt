@@ -75,6 +75,16 @@ fun InkButton(
     }
 }
 
+@Composable
+fun InkIconButton(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+        .clickable(role = Role.Button, onClickLabel = description, onClick = onClick)
+        .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(24.dp), tint = Ink.ink)
+    }
+}
+
 data class Bookmark(val label: String, val color: Color, val icon: ImageVector? = null)
 
 @Composable
@@ -176,7 +186,7 @@ private val medals = listOf(
 
 @Composable
 fun MedalBadge(index: Int, got: Boolean, modifier: Modifier = Modifier) {
-    val (color, bitmap) = medals[index]
+    val (color, bitmap) = medals.getOrNull(index) ?: return
     val description = "Medalla ${index + 1} " + if (got) "conseguida" else "pendiente"
     Canvas(modifier.size(36.dp).semantics { contentDescription = description }) {
         val stroke = 2.dp.toPx()

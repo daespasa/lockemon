@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.lockemon.data.*
 import dev.lockemon.gen3.GameData
@@ -68,7 +69,7 @@ fun DiarioScreen(state: RoomState, data: GameData, onPlay: () -> Unit) {
     }
     if (member != null) {
         ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = Ink.surface) {
-            LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+            LazyColumn(Modifier.testTag("playerSheet"), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                 item("profile") {
                     Text(member.name, style = MaterialTheme.typography.headlineLarge)
                     Text("${member.badges} de 8 medallas", style = MaterialTheme.typography.labelLarge)

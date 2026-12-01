@@ -30,7 +30,8 @@ internal fun roomFixture(save: SaveSummary? = null): RoomState {
             i == 0, i, if (i == 0) save else null, emptyList())
     }
     val event = EventDto("ev1", "r1", "m1", "badge", buildJsonObject { put("badge", 1) }, Instant.now().toString())
-    return RoomState(RoomDto("r1", "Esmeralda Hardcore"), members, listOf(event))
+    val joined = EventDto("ev0", "r1", "m0", "joined", buildJsonObject {}, Instant.now().toString())
+    return RoomState(RoomDto("r1", "Esmeralda Hardcore"), members, listOf(joined, event))
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -57,6 +58,26 @@ class DiarioScreenTest {
         compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
         compose.onNodeWithContentDescription("Dani, 0 medallas").performClick()
         compose.onNodeWithText("Equipo").assertIsDisplayed()
-        compose.onAllNodesWithText("Partida sin empezar").onLast().assertIsDisplayed()
+        compose.onNode(hasText("Partida sin empezar") and hasAnyAncestor(hasTestTag("playerSheet"))).assertIsDisplayed()
+    }
+
+    @Test
+    fun headerAndLocationBarShowStateFromSave() {
+        val save = SaveSummary(GameVersion.EMERALD_ES, "Dani", 3, 0, 0, 0, 0, 1, 0, 0,
+            emptyList(), emptyList(), emptyList(), 0, emptyMap(), 1)
+        val state = roomFixture(save)
+        compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
+        compose.onNodeWithText("Día 1").assertExists()
+        compose.onNodeWithText("Estás en Ruta 101").assertExists()
+        compose.onNodeWithText("Próximo líder Nv 15").assertExists()
+    }
+
+    @Test
+    fun locationBarWithoutSaveSaysNotStarted() {
+        val state = roomFixture()
+        compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
+        compose.onNodeWithText("Día 1").assertExists()
+        compose.onNodeWithText("Partida sin empezar").assertExists()
+        compose.onNodeWithText("Próximo líder Nv 15").assertExists()
     }
 }

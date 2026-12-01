@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.lockemon.ui.theme.InkButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -25,6 +26,6 @@ fun CreditsScreen(onBack: () -> Unit) {
         Text("Créditos", style = MaterialTheme.typography.headlineLarge)
         Text(credits)
         Text("Emulación con LibretroDroid y mGBA. Tipografías Pixelify Sans y Lexend.")
-        TextButton(onClick = onBack) { Text("Volver a la sala") }
+        InkButton("Volver a la sala", onBack)
     }
 }

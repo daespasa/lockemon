@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
@@ -60,8 +62,8 @@ fun ProgressMap(members: List<MemberView>, onPlayer: (MemberView) -> Unit) {
             val y = maxHeight * (py / 388f)
             Box(Modifier.offset(x - 18.dp, y - 18.dp)) {
                 MedalBadge(i, got = i < mine)
-                if (i < mine) Text("✓", Modifier.align(Alignment.TopEnd).background(Ink.route, RoundedCornerShape(4.dp)),
-                    color = Ink.surface, style = MaterialTheme.typography.labelSmall)
+                if (i < mine) Icon(PixelIcons.check, null, Modifier.align(Alignment.TopEnd).size(14.dp)
+                    .background(Ink.route, RoundedCornerShape(4.dp)), tint = Ink.surface)
             }
             val labelX = if (px >= 235) x - 86.dp else x + 20.dp
             Text("${i + 1} $type", Modifier.offset(labelX, y - 8.dp)
@@ -81,7 +83,7 @@ fun ProgressMap(members: List<MemberView>, onPlayer: (MemberView) -> Unit) {
                             modifier = Modifier.background(Ink.ink, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
                         else Spacer(Modifier.height(15.dp))
                         PlayerPin(member.name.firstOrNull() ?: '?', color, member.isMe,
-                            Modifier.clickable(onClickLabel = "Ver partida de ${member.name}") { onPlayer(member) }
+                            Modifier.clickable(onClickLabel = "Ver partida de ${member.name}", role = Role.Button) { onPlayer(member) }
                                 .clearAndSetSemantics { contentDescription = "${member.name}, ${member.badges} medallas" })
                     }
                 }

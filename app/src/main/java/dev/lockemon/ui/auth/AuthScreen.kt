@@ -29,8 +29,6 @@ fun AuthScreen(endpoint: String, busy: Boolean, onSubmit: (String, String, Strin
         InkButton(if (registering) "Crear cuenta" else "Iniciar sesión",
             { onSubmit(server.trim().trimEnd('/'), email.trim(), password, if (registering) name.trim() else null) },
             primary = true, enabled = !busy && email.isNotBlank() && password.isNotEmpty() && (!registering || name.isNotBlank()))
-        TextButton(onClick = { registering = !registering }, enabled = !busy) {
-            Text(if (registering) "Ya tengo cuenta" else "Registrarme")
-        }
+        InkButton(if (registering) "Usar una cuenta existente" else "Crear una cuenta", { registering = !registering }, enabled = !busy)
     }
 }

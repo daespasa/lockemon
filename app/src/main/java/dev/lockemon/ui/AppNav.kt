@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import dev.lockemon.data.*
 import dev.lockemon.game.*
 import dev.lockemon.gen3.GrowthRate
+import dev.lockemon.ui.ajustes.AjustesScreen
 import dev.lockemon.ui.ajustes.CreditsScreen
 import dev.lockemon.ui.auth.AuthScreen
 import dev.lockemon.ui.diario.DiarioScreen
@@ -40,6 +41,7 @@ fun AppNav() {
     val scope = rememberCoroutineScope()
     var session by remember { mutableStateOf<Session?>(null) }
     var initialized by remember { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var roomId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -113,9 +115,10 @@ fun AppNav() {
         val sha1 = state?.room?.romSha1
         if (uri != null && sha1 != null) act { checkedFile(importer.import(uri, sha1)); playing = true }
     }
-    BackHandler(enabled = !playing && (credits || roomId != null)) {
-        if (credits) credits = false else roomId = null
+    BackHandler(enabled = !playing && (credits || settings || roomId != null)) {
+        if (credits) credits = false else if (settings) settings = false else roomId = null
     }
+    val logout = { act { auth.logout(); session = null; playing = false; settings = false; credits = false } }
     val current = state
     val gameData = data
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
@@ -141,14 +144,15 @@ fun AppNav() {
             }
             roomId == null -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
                 { name, uri -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension) } },
-                { act { auth.logout(); session = null; playing = false } },
+                logout,
                 onRetry = if (listFailed) ({ reload++ }) else null)
             current == null || gameData == null -> Column(Modifier.padding(20.dp)) {
                 if (error == null) CircularProgressIndicator()
-                TextButton(onClick = { reload++ }) { Text("Actualizar sala") }
-                TextButton(onClick = { roomId = null }) { Text("Volver a mis salas") }
+                InkButton("Actualizar la sala", { reload++ })
+                InkButton("Volver a mis salas", { roomId = null })
             }
             credits -> CreditsScreen { credits = false }
+            settings -> AjustesScreen({ credits = true }, logout) { settings = false }
             else -> {
                 val rom = File(context.filesDir, "roms/${current.room.romSha1}.gba")
                 val me = current.members.firstOrNull { it.isMe }
@@ -160,9 +164,9 @@ fun AppNav() {
                     EmulatorScreen(rom, File(context.filesDir, "saves/$serverKey/${me.memberId}.sav"), { playing = false }, uploader::enqueue)
                 } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { roomId = null }) { Text("Mis salas") }
+                        InkButton("Abrir mis salas", { roomId = null })
                         Text("Código ${current.room.inviteCode}", modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically))
-                        TextButton(onClick = { credits = true }) { Text("Créditos") }
+                        InkIconButton(PixelIcons.gear, "Ajustes", { settings = true })
                     }
                     Box(Modifier.weight(1f)) {
                         if (tab == 0) DiarioScreen(current, gameData) {
@@ -179,5 +183,5 @@ fun AppNav() {
         }
     }
     error?.let { message -> AlertDialog(onDismissRequest = { error = null }, text = { Text(message) },
-        confirmButton = { TextButton(onClick = { error = null }) { Text("Entendido") } }) }
+        confirmButton = { InkButton("Entendido", { error = null }) }) }
 }
