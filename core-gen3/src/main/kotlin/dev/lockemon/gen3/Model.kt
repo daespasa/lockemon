@@ -1,0 +1,38 @@
+package dev.lockemon.gen3
+
+/** Orden de la estructura Gen 3: PS, Ataque, Defensa, Velocidad, Ataque especial, Defensa especial. */
+data class Stats(val hp: Int, val atk: Int, val def: Int, val spe: Int, val spa: Int, val spd: Int)
+
+/**
+ * Pokémon de Gen 3. [raw] son los bytes originales (80 o 100) con los 48 bytes de datos ya descifrados
+ * y en orden canónico G-A-E-M; [PokemonCodec.encode] parte de ellos para conservar lo no modelado.
+ * Vacío en un Pokémon nuevo. No participa en equals/hashCode/toString.
+ */
+class Pokemon(
+    val pid: Long, val otId: Long, val nickname: String, val otName: String,
+    val species: Int /* índice interno Gen 3 */, val heldItem: Int, val experience: Long,
+    val friendship: Int, val moves: List<Int>, val pp: List<Int>, val evs: Stats, val ivs: Stats,
+    val isEgg: Boolean, val abilitySlot: Int, val metLocation: Int,
+    val level: Int?, val currentHp: Int?, val maxHp: Int?, val stats: Stats?,   // null en Pokémon de caja
+    val raw: ByteArray = ByteArray(0),
+) {
+    val nature: Int get() = (pid % 25).toInt()
+
+    fun copy(
+        pid: Long = this.pid, otId: Long = this.otId, nickname: String = this.nickname, otName: String = this.otName,
+        species: Int = this.species, heldItem: Int = this.heldItem, experience: Long = this.experience,
+        friendship: Int = this.friendship, moves: List<Int> = this.moves, pp: List<Int> = this.pp,
+        evs: Stats = this.evs, ivs: Stats = this.ivs, isEgg: Boolean = this.isEgg,
+        abilitySlot: Int = this.abilitySlot, metLocation: Int = this.metLocation, level: Int? = this.level,
+        currentHp: Int? = this.currentHp, maxHp: Int? = this.maxHp, stats: Stats? = this.stats,
+        raw: ByteArray = this.raw,
+    ) = Pokemon(pid, otId, nickname, otName, species, heldItem, experience, friendship, moves, pp, evs, ivs,
+        isEgg, abilitySlot, metLocation, level, currentHp, maxHp, stats, raw)
+
+    private fun fields() = listOf(pid, otId, nickname, otName, species, heldItem, experience, friendship, moves, pp,
+        evs, ivs, isEgg, abilitySlot, metLocation, level, currentHp, maxHp, stats)
+
+    override fun equals(other: Any?) = other is Pokemon && fields() == other.fields()
+    override fun hashCode() = fields().hashCode()
+    override fun toString() = "Pokemon(${fields()})"
+}
