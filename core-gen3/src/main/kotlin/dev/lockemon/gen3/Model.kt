@@ -53,4 +53,5 @@ data class SaveSummary(
     /** Entradas de equipo (dentro del tamaño guardado) y de caja con bytes no nulos que no descifran; no equivalen a "vacío". */
     val undecodable: Int,
     val bag: Map<String, List<BagSlot>>,
+    val saveIndex: Long,
 )

@@ -48,6 +48,7 @@ object SaveReader {
             e.POCKETS.associate { (name, p) ->
                 name to List(p.second) { BagSlot(u16(b1, p.first + it * 4), u16(b1, p.first + it * 4 + 2) xor (key and 0xFFFF).toInt()) }
             },
+            saveIndex = save.saveIndex,
         )
     }
 }

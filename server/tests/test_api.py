@@ -104,10 +104,10 @@ class ApiTest(unittest.TestCase):
         _, mine = self.room_with_member(u)
         _, theirs = self.room_with_member(v)
         s, _ = call("POST", "/api/collections/snapshots/records",
-                    {"member": theirs["id"], "summary": {}}, tok)
+                    {"member": theirs["id"], "summary": {"saveIndex": 1}}, tok)
         self.assertEqual(s, 400)
         s, r = call("POST", "/api/collections/snapshots/records",
-                    {"member": mine["id"], "summary": {}}, tok)
+                    {"member": mine["id"], "summary": {"saveIndex": 1}}, tok)
         self.assertEqual(s, 200, r)
         self.created.append(("snapshots", r["id"]))
 
@@ -180,6 +180,8 @@ class ApiTest(unittest.TestCase):
         return u, tok, r
 
     def upload(self, tok, member, summary):
+        self.save_index = getattr(self, "save_index", 0) + 1
+        summary = {"saveIndex": self.save_index, **summary}
         s, r = call("POST", "/api/collections/snapshots/records", {"member": member, "summary": summary}, tok)
         self.assertEqual(s, 200, r)
         self.created.append(("snapshots", r["id"]))
@@ -259,6 +261,21 @@ class ApiTest(unittest.TestCase):
         self.upload(tok, r["member"], self.summary(party=[self.mon(1), self.mon(2)]))
         self.upload(tok, r["member"], self.summary(party=[self.mon(2)], box=[self.mon(1)]))
         self.assertEqual(self.events(r["room"], "death"), [])
+
+    def test_late_save_cannot_remove_a_party_member(self):
+        _, tok, r = self.room_via_api()
+        current = dict(self.summary(party=[self.mon(1)], badges=2), saveIndex=15)
+        self.upload(tok, r["member"], current)
+        for index in (14, 15):
+            old = dict(self.summary(), saveIndex=index)
+            status, _ = call("POST", "/api/collections/snapshots/records",
+                             {"member": r["member"], "summary": old}, tok)
+            self.assertEqual(status, 409)
+        self.upload(tok, r["member"], dict(current, saveIndex=16))
+        self.assertEqual(self.events(r["room"], "death"), [])
+        self.assertEqual(self.events(r["room"], "capture"), [])
+        _, snaps = call("GET", f"/api/collections/snapshots/records?filter=member='{r['member']}'", token=tok)
+        self.assertEqual(snaps["totalItems"], 2)
 
     def test_released_is_death(self):
         _, tok, r = self.room_via_api()
