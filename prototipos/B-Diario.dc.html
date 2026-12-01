@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Diario de entrenador</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&amp;family=Lexend:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F6A2A}a:hover{color:#1F4A1C}
+.px{font-family:'Pixelify Sans',monospace}
+.paper{background-color:#EEF1E6;background-image:linear-gradient(#DCE3D0 1px,transparent 1px),linear-gradient(90deg,#DCE3D0 1px,transparent 1px);background-size:16px 16px}
+.h{font-family:'Pixelify Sans';font-weight:700;font-size:22px;margin:0;color:#2F2A22}
+.mark{background:linear-gradient(transparent 55%,#F6E27A 55%);padding:0 2px}
+.btn{min-height:48px;padding:0 18px;border:2px solid #2F2A22;border-radius:12px;background:#FFFFFF;color:#2F2A22;font-family:'Lexend';font-weight:600;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:3px 3px 0 #2F2A22;text-decoration:none}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #2F2A22}
+.btn.pri{background:#2F6A2A;color:#FFFFFF}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:focus-visible,.tab:focus-visible,.pin:focus-visible,.bm:focus-visible,.chip:focus-visible,.sw:focus-visible{outline:3px solid #D2503C;outline-offset:3px}
+.chip{min-height:44px;padding:0 14px;border-radius:22px;border:2px solid #2F2A22;background:#FFFFFF;font-family:'Lexend';font-size:14px;cursor:pointer;color:#2F2A22}
+.chip.on{background:#2F2A22;color:#FFFFFF}
+.tab{flex:1;min-height:44px;border:2px solid #2F2A22;border-bottom:0;border-radius:10px 10px 0 0;background:#E2E7D6;font-family:'Pixelify Sans';font-size:15px;color:#2F2A22;cursor:pointer}
+.tab.on{background:#FFFFFF;transform:translateY(2px)}
+.page{background:#FFFFFF;border:2px solid #2F2A22;border-radius:0 0 12px 12px;padding:4px 14px 14px;box-sizing:border-box}
+.line{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid #CFD8C2}
+.line:last-child{border-bottom:0}
+.tok{display:flex;align-items:center;justify-content:center;border-radius:50%;font-family:'Pixelify Sans';font-weight:700;flex-shrink:0;border:2px solid #2F2A22}
+.hp{height:6px;background:#E2E7D6;border-radius:3px;overflow:hidden;border:1px solid #2F2A22}
+.hp>span{display:block;height:100%;transition:width .5s}
+.pin{position:absolute;width:34px;height:34px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);border:2px solid #2F2A22;cursor:pointer;padding:0;box-shadow:2px 2px 0 rgba(47,42,34,.35)}
+.pin>span{display:block;transform:rotate(45deg);font-family:'Pixelify Sans';font-weight:700;font-size:15px;color:#FFFFFF}
+.node{position:absolute;width:36px;height:36px;border-radius:50%;background:#FFFFFF;border:2px solid #2F2A22;display:flex;align-items:center;justify-content:center}
+.bm{flex:1;min-height:64px;border:2px solid #2F2A22;border-bottom:0;border-radius:10px 10px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-family:'Lexend';font-size:11px;color:#2F2A22;cursor:pointer;transform:translateY(10px);transition:transform .15s}
+.bm.on{transform:translateY(0);font-weight:600}
+.sw{width:54px;height:30px;flex-shrink:0;border-radius:15px;border:2px solid #2F2A22;background:#E2E7D6;position:relative;cursor:pointer}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#2F2A22;transition:left .15s}
+.sw.on{background:#9BD08E}.sw.on::after{left:27px}
+.note{background:#FFF4A8;border:2px solid #2F2A22;padding:14px;box-shadow:3px 3px 0 #2F2A22;transform:rotate(-1deg)}
+.sec{display:flex;align-items:center;width:100%;min-height:56px;border:0;border-bottom:2px solid #2F2A22;background:none;font-family:'Pixelify Sans';font-weight:700;font-size:19px;color:#2F2A22;cursor:pointer;text-align:left;padding:0}
+@keyframes stamp{0%{transform:scale(2.4) rotate(-18deg);opacity:0}70%{transform:scale(.92) rotate(-6deg);opacity:1}100%{transform:scale(1) rotate(-8deg)}}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes pulse{50%{transform:rotate(-45deg) scale(1.12)}}
+.stamp{animation:stamp .5s ease-out both}
+.up{animation:up .22s ease-out}
+.me{animation:pulse 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.stamp,.up,.me{animation:none}.bm{transition:none}}
+pre{white-space:pre-wrap;margin:0}
+</style>
+</helmet>
+<div class="paper" style="width:390px;height:844px;position:relative;overflow:hidden;font-family:'Lexend',system-ui,sans-serif;color:#2F2A22;">
+
+  <header style="position:absolute;top:0;left:0;right:0;padding:18px 16px 10px;display:flex;align-items:flex-end;gap:12px;z-index:2;">
+    <div style="flex:1;display:flex;flex-direction:column;gap:2px;">
+      <span style="font-size:13px;color:#6A6458;">Esmeralda Hardcore</span>
+      <h1 class="h" style="font-size:30px;">{{screenTitle}}</h1>
+    </div>
+    <span class="px" style="font-size:16px;font-weight:700;display:flex;align-items:center;gap:6px;padding:8px 10px;border:2px solid #2F2A22;border-radius:10px;background:#FFFFFF;">
+      <svg width="16" height="16" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.coin}}" fill="#B07810"></path></svg>{{coins}}</span>
+    <button class="btn" style="min-height:44px;width:44px;padding:0;" onClick="{{toggleSw}}" aria-label="Cambiar de propuesta">⇄</button>
+  </header>
+
+  <main style="position:absolute;top:84px;left:0;right:0;bottom:66px;overflow-y:auto;padding:8px 16px 32px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px;">
+
+    <!-- SALA: el mapa manda -->
+    <sc-if value="{{isSala}}" hint-placeholder-val="{{ true }}">
+      <section aria-label="Mapa de progreso" style="position:relative;height:392px;background:#E3EDD6;border:2px solid #2F2A22;border-radius:14px;overflow:hidden;">
+        <svg width="354" height="388" viewBox="0 0 354 388" style="position:absolute;inset:0;" aria-hidden="true">
+          <path d="M0 250 C 60 240, 90 300, 170 290 S 300 340, 354 320 L354 388 L0 388 Z" fill="#C9DEB4"></path>
+          <path d="M210 0 C 230 60, 330 60, 354 90 L354 0 Z" fill="#B8D6EC"></path>
+          <polyline points="40,350 150,316 290,290 250,214 110,196 66,122 196,92 306,40" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"></polyline>
+          <polyline points="40,350 150,316 290,290 250,214 110,196 66,122 196,92 306,40" fill="none" stroke="#8A7A5A" stroke-width="3" stroke-dasharray="7 6" stroke-linejoin="round" stroke-linecap="round"></polyline>
+        </svg>
+        <sc-for list="{{nodes}}" as="n" hint-placeholder-count="8">
+          <span class="node" style="{{n.pos}}" title="{{n.aria}}">
+            <svg width="20" height="20" viewBox="0 0 8 8" shape-rendering="crispEdges" role="img" aria-label="{{n.aria}}"><path d="{{n.d}}" fill="{{n.fill}}"></path></svg>
+          </span>
+        </sc-for>
+        <sc-for list="{{pins}}" as="p" hint-placeholder-count="4">
+          <button class="{{p.cls}}" style="{{p.pos}}" onClick="{{p.open}}" aria-label="{{p.aria}}"><span>{{p.ini}}</span></button>
+        </sc-for>
+        <span class="px" style="position:absolute;left:12px;top:10px;font-size:13px;background:#FFFFFF;border:2px solid #2F2A22;border-radius:8px;padding:4px 8px;">Toca un pin</span>
+      </section>
+
+      <section style="display:flex;flex-direction:column;gap:0;">
+        <h2 class="h" style="font-size:19px;margin-bottom:6px;">Hoy en el grupo</h2>
+        <sc-for list="{{feedList}}" as="f" hint-placeholder-count="5">
+          <div style="display:grid;grid-template-columns:62px 28px 1fr;align-items:start;gap:8px;padding:10px 0;border-bottom:1px solid #CFD8C2;">
+            <span style="font-size:12px;color:#6A6458;padding-top:3px;border-right:2px solid #E3A49A;height:100%;">{{f.t}}</span>
+            <svg width="24" height="24" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="{{f.d}}" fill="{{f.col}}"></path></svg>
+            <span style="font-size:15px;line-height:1.4;"><b style="color:{{f.col}};">{{f.name}}</b> {{f.txt}}</span>
+          </div>
+        </sc-for>
+      </section>
+    </sc-if>
+
+    <!-- PARTIDA -->
+    <sc-if value="{{isPartida}}" hint-placeholder-val="{{ false }}">
+      <div>
+        <div style="display:flex;gap:4px;padding:0 4px;" role="tablist">
+          <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+            <button class="{{t.cls}}" onClick="{{t.go}}" role="tab" aria-selected="{{t.on}}">{{t.label}}</button>
+          </sc-for>
+        </div>
+        <div class="page">
+          <sc-if value="{{tabEquipo}}" hint-placeholder-val="{{ true }}">
+            <sc-for list="{{me.team}}" as="m" hint-placeholder-count="6">
+              <div class="line">
+                <span class="tok" style="{{m.tok}};width:42px;height:42px;font-size:13px;">{{m.ab}}</span>
+                <span style="flex:1;display:flex;flex-direction:column;gap:3px;">
+                  <span style="font-weight:600;font-size:15px;">{{m.nick}} <span style="font-weight:400;color:#6A6458;">{{m.sp}}</span></span>
+                  <span class="hp" style="width:120px;"><span style="{{m.hpw}}"></span></span>
+                </span>
+                <span class="px" style="font-size:18px;font-weight:700;">{{m.lv}}</span>
+              </div>
+            </sc-for>
+          </sc-if>
+          <sc-if value="{{tabCajas}}" hint-placeholder-val="{{ false }}">
+            <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding-top:12px;">
+              <sc-for list="{{box}}" as="m" hint-placeholder-count="10">
+                <span style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+                  <span class="tok" style="{{m.tok}};width:46px;height:46px;font-size:13px;">{{m.ab}}</span>
+                  <span class="px" style="font-size:13px;">{{m.lv}}</span>
+                </span>
+              </sc-for>
+            </div>
+          </sc-if>
+          <sc-if value="{{tabMochila}}" hint-placeholder-val="{{ false }}">
+            <sc-for list="{{bag}}" as="it" hint-placeholder-count="8">
+              <div class="line" style="min-height:48px;"><span style="flex:1;font-size:15px;">{{it.n}}</span><span class="px" style="font-size:17px;font-weight:700;">{{it.q}}</span></div>
+            </sc-for>
+          </sc-if>
+          <sc-if value="{{tabCementerio}}" hint-placeholder-val="{{ false }}">
+            <sc-for list="{{me.dead}}" as="m" hint-placeholder-count="2">
+              <div class="line" style="align-items:flex-start;padding:12px 0;">
+                <svg width="34" height="34" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.grave}}" fill="#8A8478"></path></svg>
+                <span style="flex:1;display:flex;flex-direction:column;gap:3px;">
+                  <span class="px" style="font-size:18px;font-weight:700;">{{m.nick}}</span>
+                  <span style="font-size:13px;color:#6A6458;">{{m.sp}}, nivel {{m.lv}}, {{m.where}}</span>
+                  <span style="font-size:14px;font-style:italic;">{{m.cause}}</span>
+                </span>
+              </div>
+            </sc-for>
+          </sc-if>
+        </div>
+      </div>
+      <sc-if value="{{tabEquipo}}" hint-placeholder-val="{{ true }}">
+        <button class="btn pri" style="width:100%;" onClick="{{openExport}}">
+          <svg width="16" height="16" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.share}}" fill="currentColor"></path></svg>Exportar a Showdown</button>
+      </sc-if>
+    </sc-if>
+
+    <!-- PREMIOS -->
+    <sc-if value="{{isPremios}}" hint-placeholder-val="{{ false }}">
+      <section style="display:flex;flex-direction:column;gap:12px;">
+        <h2 class="h" style="font-size:19px;"><span class="mark">Sellos {{me.medals}} de 8</span></h2>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;">
+          <sc-for list="{{me.mlist}}" as="b" hint-placeholder-count="8">
+            <span style="aspect-ratio:1;border:2px dashed {{b.ring}};border-radius:50%;display:flex;align-items:center;justify-content:center;transform:rotate({{b.rot}}deg);background:{{b.bg}};">
+              <svg width="40" height="40" viewBox="0 0 8 8" shape-rendering="crispEdges" role="img" aria-label="{{b.aria}}"><path d="{{b.d}}" fill="{{b.fill}}"></path></svg>
+            </span>
+          </sc-for>
+        </div>
+        <button class="btn" onClick="{{medal}}">Simular medalla</button>
+      </section>
+
+      <section style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
+        <div style="background:#FFFFFF;border:2px solid #2F2A22;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+          <span style="display:flex;gap:4px;">
+            <sc-for list="{{eggPips}}" as="e" hint-placeholder-count="2">
+              <svg width="30" height="30" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="{{ic.egg}}" fill="{{e.fill}}"></path></svg>
+            </sc-for>
+          </span>
+          <b style="font-size:15px;">Huevo</b>
+          <span style="font-size:13px;color:#6A6458;">{{eggText}}</span>
+        </div>
+        <div style="background:#FFFFFF;border:2px solid #2F2A22;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+          <span class="px" style="font-size:26px;font-weight:700;">7<span style="font-size:16px;color:#6A6458;">/{{monEvery}}</span></span>
+          <b style="font-size:15px;">Pokémon aleatorio</b>
+          <span style="font-size:13px;color:#6A6458;">Capturas hasta el próximo</span>
+        </div>
+      </section>
+
+      <section style="display:flex;flex-direction:column;align-items:center;gap:14px;">
+        <h2 class="h" style="font-size:19px;align-self:flex-start;">Ruleta</h2>
+        <div style="position:relative;width:250px;height:258px;">
+          <svg style="position:absolute;left:113px;top:0;z-index:1;" width="24" height="26" viewBox="0 0 24 26" aria-hidden="true"><path d="M2 2 H22 L12 24 Z" fill="#D2503C" stroke="#2F2A22" stroke-width="2.5" stroke-linejoin="round"></path></svg>
+          <div style="position:absolute;left:5px;top:18px;width:236px;height:236px;border-radius:50%;border:3px solid #2F2A22;box-sizing:border-box;{{wheelStyle}}">
+            <sc-for list="{{segs}}" as="g" hint-placeholder-count="8">
+              <span class="px" style="position:absolute;left:105px;top:105px;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;{{g.pos}}">{{g.n}}</span>
+            </sc-for>
+            <span style="position:absolute;left:97px;top:97px;width:36px;height:36px;border-radius:50%;background:#FFFFFF;border:3px solid #2F2A22;box-sizing:border-box;"></span>
+          </div>
+        </div>
+        <sc-if value="{{wheelDone}}" hint-placeholder-val="{{ false }}">
+          <span class="px stamp" style="font-size:22px;font-weight:700;color:#D2503C;border:3px solid #D2503C;border-radius:8px;padding:6px 12px;">{{prizeLabel}}</span>
+        </sc-if>
+        <button class="btn pri" style="width:100%;" onClick="{{spin}}" disabled="{{cantSpin}}">{{spinLabel}}</button>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;width:100%;font-size:13px;">
+          <sc-for list="{{segs}}" as="g" hint-placeholder-count="8">
+            <span style="display:flex;gap:6px;align-items:center;"><span style="width:12px;height:12px;border-radius:50%;border:1.5px solid #2F2A22;{{g.bgc}}"></span>{{g.n}} {{g.label}}</span>
+          </sc-for>
+        </div>
+      </section>
+
+      <section class="note" style="display:flex;flex-direction:column;gap:8px;">
+        <b class="px" style="font-size:18px;">Para meter al guardar</b>
+        <sc-for list="{{pending}}" as="r" hint-placeholder-count="2">
+          <span style="display:flex;align-items:center;gap:10px;font-size:15px;min-height:36px;">
+            <svg width="20" height="20" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="{{r.d}}" fill="{{r.col}}"></path></svg>
+            <span style="flex:1;">{{r.label}}</span><span style="font-size:12px;color:#6A6458;">{{r.from}}</span>
+          </span>
+        </sc-for>
+        <sc-if value="{{noPending}}" hint-placeholder-val="{{ false }}"><span style="font-size:14px;">Nada pendiente.</span></sc-if>
+        <sc-if value="{{hasPending}}" hint-placeholder-val="{{ true }}"><button class="btn" onClick="{{applySave}}">Simular guardado</button></sc-if>
+      </section>
+    </sc-if>
+
+    <!-- TORNEO -->
+    <sc-if value="{{isTorneo}}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;gap:8px;">
+        <sc-for list="{{ttabs}}" as="t" hint-placeholder-count="3">
+          <button class="{{t.cls}}" onClick="{{t.go}}">{{t.label}}</button>
+        </sc-for>
+      </div>
+      <sc-if value="{{tCuadro}}" hint-placeholder-val="{{ true }}">
+        <section style="position:relative;background:#FFFFFF;border:2px solid #2F2A22;border-radius:14px;padding:16px 14px;">
+          <h2 class="h" style="font-size:19px;margin-bottom:14px;">Copa Medalla 5</h2>
+          <div style="display:grid;grid-template-columns:1fr 26px 1fr;align-items:center;">
+            <div style="display:flex;flex-direction:column;gap:26px;">
+              <sc-for list="{{semis}}" as="x" hint-placeholder-count="2">
+                <div style="display:flex;flex-direction:column;gap:2px;font-size:15px;">
+                  <span style="display:flex;justify-content:space-between;border-bottom:2px solid #2F2A22;padding:4px 2px;{{x.aStyle}}"><span>{{x.a}}</span><b class="px">{{x.sa}}</b></span>
+                  <span style="display:flex;justify-content:space-between;border-bottom:2px solid #2F2A22;padding:4px 2px;{{x.bStyle}}"><span>{{x.b}}</span><b class="px">{{x.sb}}</b></span>
+                  <sc-if value="{{x.live}}" hint-placeholder-val="{{ false }}">
+                    <button class="btn" style="min-height:40px;margin-top:6px;font-size:13px;color:#D2503C;border-color:#D2503C;box-shadow:2px 2px 0 #D2503C;" onClick="{{openLive}}">● Mirar en directo</button>
+                  </sc-if>
+                </div>
+              </sc-for>
+            </div>
+            <svg width="26" height="200" viewBox="0 0 26 200" aria-hidden="true"><path d="M0 40 H13 V160 H0 M13 100 H26" stroke="#2F2A22" stroke-width="2" fill="none"></path></svg>
+            <div style="display:flex;flex-direction:column;gap:2px;font-size:15px;">
+              <span class="px" style="font-size:14px;color:#6A6458;">Final</span>
+              <span style="border-bottom:2px solid #2F2A22;padding:4px 2px;font-weight:600;">Dani</span>
+              <span style="border-bottom:2px dashed #2F2A22;padding:4px 2px;color:#6A6458;">¿Lucía o Irene?</span>
+            </div>
+          </div>
+        </section>
+        <section style="font-size:15px;display:flex;flex-direction:column;gap:6px;">
+          <h2 class="h" style="font-size:17px;">Resultados</h2>
+          <span><b>Dani 2–1 Marcos</b>, semifinal 1</span>
+          <span style="color:#6A6458;">Lucía contra Irene, jugando ahora</span>
+        </section>
+      </sc-if>
+      <sc-if value="{{tReglas}}" hint-placeholder-val="{{ false }}">
+        <section style="background:#FFFFFF;border:2px solid #2F2A22;border-radius:14px;padding:4px 14px;">
+          <div class="line">
+            <span style="flex:1;font-size:15px;">Nivel máximo</span>
+            <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{lvDown}}" aria-label="Bajar nivel máximo">−</button>
+            <span class="px" style="font-size:20px;font-weight:700;width:34px;text-align:center;">{{maxLv}}</span>
+            <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{lvUp}}" aria-label="Subir nivel máximo">+</button>
+          </div>
+          <sc-for list="{{tRules}}" as="r" hint-placeholder-count="4">
+            <div class="line"><span style="flex:1;font-size:15px;">{{r.label}}</span><button class="{{r.sw}}" onClick="{{r.flip}}" aria-pressed="{{r.on}}" aria-label="{{r.label}}"></button></div>
+          </sc-for>
+        </section>
+      </sc-if>
+      <sc-if value="{{tInscripcion}}" hint-placeholder-val="{{ false }}">
+        <section style="background:#FFFFFF;border:2px solid #2F2A22;border-radius:14px;padding:4px 14px;">
+          <sc-for list="{{entrants}}" as="e" hint-placeholder-count="4">
+            <div class="line">
+              <span style="width:14px;height:14px;border-radius:50%;border:2px solid #2F2A22;{{e.dot}}"></span>
+              <span style="flex:1;font-size:15px;">{{e.name}}</span>
+              <span style="font-size:13px;font-weight:600;color:{{e.stCol}};">{{e.stLow}}</span>
+            </div>
+          </sc-for>
+        </section>
+        <button class="{{joinCls}}" onClick="{{join}}">{{joinLow}}</button>
+      </sc-if>
+    </sc-if>
+
+    <!-- ADMIN -->
+    <sc-if value="{{isAdmin}}" hint-placeholder-val="{{ false }}">
+      <sc-for list="{{aSecs}}" as="a" hint-placeholder-count="5">
+        <div>
+          <button class="sec" onClick="{{a.toggle}}" aria-expanded="{{a.open}}"><span style="flex:1;">{{a.low}}</span><span style="font-size:22px;">{{a.sign}}</span></button>
+          <sc-if value="{{a.isReglas}}" hint-placeholder-val="{{ false }}">
+            <div class="up">
+              <div class="line"><span style="flex:1;font-size:15px;">Vidas del grupo</span>
+                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{livesDown}}" aria-label="Menos vidas">−</button>
+                <span class="px" style="font-size:20px;font-weight:700;width:30px;text-align:center;">{{lives}}</span>
+                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{livesUp}}" aria-label="Más vidas">+</button></div>
+              <sc-for list="{{lRules}}" as="r" hint-placeholder-count="4">
+                <div class="line"><span style="flex:1;font-size:15px;">{{r.label}}</span><button class="{{r.sw}}" onClick="{{r.flip}}" aria-pressed="{{r.on}}" aria-label="{{r.label}}"></button></div>
+              </sc-for>
+            </div>
+          </sc-if>
+          <sc-if value="{{a.isHuevos}}" hint-placeholder-val="{{ false }}">
+            <div class="up">
+              <div class="line"><span style="flex:1;font-size:15px;">Un huevo cada <b class="px" style="font-size:19px;">{{eggEvery}}</b> medallas</span>
+                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{eggDown}}" aria-label="Menos medallas">−</button>
+                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{eggUp}}" aria-label="Más medallas">+</button></div>
+              <div class="line"><span style="flex:1;font-size:15px;">Pokémon aleatorio cada <b class="px" style="font-size:19px;">{{monEvery}}</b> capturas</span>
+                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{monDown}}" aria-label="Menos capturas">−</button>
+                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{monUp}}" aria-label="Más capturas">+</button></div>
+              <div class="line"><span style="flex:1;font-size:15px;">Sin legendarios en el sorteo</span><button class="{{noLegSw.sw}}" onClick="{{noLegSw.flip}}" aria-pressed="{{noLegSw.on}}" aria-label="Sin legendarios"></button></div>
+            </div>
+          </sc-if>
+          <sc-if value="{{a.isRuleta}}" hint-placeholder-val="{{ false }}">
+            <div class="up">
+              <sc-for list="{{segs}}" as="g" hint-placeholder-count="8">
+                <div class="line" style="gap:8px;">
+                  <span style="width:14px;height:14px;border-radius:50%;border:1.5px solid #2F2A22;{{g.bgc}}"></span>
+                  <span style="flex:1;font-size:14px;">{{g.label}}</span>
+                  <span class="px" style="font-size:15px;width:38px;text-align:right;">{{g.pct}}</span>
+                  <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{g.dec}}" aria-label="Menos probabilidad">−</button>
+                  <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{g.inc}}" aria-label="Más probabilidad">+</button>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+          <sc-if value="{{a.isRandom}}" hint-placeholder-val="{{ false }}">
+            <div class="up" style="padding-top:12px;">
+              <div style="display:flex;gap:10px;align-items:center;">
+                <span class="px" style="flex:1;font-size:20px;font-weight:700;padding:10px;border:2px dashed #2F2A22;border-radius:10px;text-align:center;background:#FFFFFF;">{{seed}}</span>
+                <button class="btn" onClick="{{reseed}}">Nueva</button>
+              </div>
+              <sc-for list="{{rOpts}}" as="r" hint-placeholder-count="5">
+                <div class="line"><span style="flex:1;font-size:15px;">{{r.label}}</span><button class="{{r.sw}}" onClick="{{r.flip}}" aria-pressed="{{r.on}}" aria-label="{{r.label}}"></button></div>
+              </sc-for>
+            </div>
+          </sc-if>
+          <sc-if value="{{a.isGuardado}}" hint-placeholder-val="{{ false }}">
+            <div class="up" style="display:flex;flex-direction:column;gap:12px;padding-top:12px;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <sc-for list="{{tgts}}" as="t" hint-placeholder-count="4">
+                  <button class="{{t.chip}}" onClick="{{t.pick}}">{{t.name}}</button>
+                </sc-for>
+              </div>
+              <div style="background:#FFFFFF;border:2px solid #2F2A22;border-radius:12px;padding:0 10px;">
+                <sc-for list="{{tgtTeam}}" as="m" hint-placeholder-count="6">
+                  <button class="line" onClick="{{m.pick}}" style="width:100%;border-left:0;border-right:0;border-top:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:left;{{m.selStyle}}">
+                    <span class="tok" style="{{m.tok}};width:32px;height:32px;font-size:11px;">{{m.ab}}</span>
+                    <span style="flex:1;font-size:15px;">{{m.sp}}</span>
+                    <span class="px" style="font-size:18px;font-weight:700;">{{m.lv}}</span>
+                  </button>
+                </sc-for>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="flex:1;font-size:14px;">Nivel de {{selMon}}</span>
+                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{eLvDown}}" aria-label="Bajar nivel">−</button>
+                <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{eLvUp}}" aria-label="Subir nivel">+</button>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <sc-for list="{{giveItems}}" as="g" hint-placeholder-count="5">
+                  <button class="{{g.chip}}" onClick="{{g.pick}}">{{g.n}}</button>
+                </sc-for>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
+                <button class="btn" onClick="{{give}}">Dar objeto</button>
+                <button class="btn" onClick="{{giveMon}}">Dar Pokémon</button>
+              </div>
+              <sc-if value="{{hasQueue}}" hint-placeholder-val="{{ false }}">
+                <div class="note" style="display:flex;flex-direction:column;gap:4px;font-size:14px;">
+                  <sc-for list="{{queue}}" as="q" hint-placeholder-count="2"><span>{{q.t}}</span></sc-for>
+                </div>
+                <button class="btn pri" onClick="{{sendQueue}}">Enviar a {{tgtName}}</button>
+              </sc-if>
+            </div>
+          </sc-if>
+        </div>
+      </sc-for>
+    </sc-if>
+  </main>
+
+  <!-- Marcapáginas -->
+  <nav style="position:absolute;left:0;right:0;bottom:0;height:66px;display:flex;gap:4px;padding:0 8px;box-sizing:border-box;align-items:flex-end;overflow:hidden;z-index:3;" aria-label="Secciones">
+    <sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
+      <button class="{{n.cls}}" style="{{n.bg}}" onClick="{{n.go}}" aria-current="{{n.cur}}">
+        <svg width="20" height="20" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="{{n.d}}" fill="#2F2A22"></path></svg>{{n.low}}</button>
+    </sc-for>
+  </nav>
+
+  <!-- Ficha de amigo -->
+  <sc-if value="{{hasFriend}}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:0;background:rgba(47,42,34,.35);z-index:5;" onClick="{{closeFriend}}"></div>
+    <section class="up" style="position:absolute;left:0;right:0;bottom:0;max-height:620px;overflow-y:auto;background:#FFFFFF;border-top:3px solid #2F2A22;border-radius:20px 20px 0 0;padding:16px 18px 24px;z-index:6;display:flex;flex-direction:column;gap:12px;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span style="width:18px;height:18px;border-radius:50%;border:2px solid #2F2A22;{{fr.dot}}"></span>
+        <h2 class="h" style="flex:1;">{{fr.name}}</h2>
+        <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{closeFriend}}" aria-label="Cerrar">✕</button>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <sc-for list="{{fr.mlist}}" as="b" hint-placeholder-count="8">
+          <svg width="24" height="24" viewBox="0 0 8 8" shape-rendering="crispEdges" role="img" aria-label="{{b.aria}}"><path d="{{b.d}}" fill="{{b.fill}}"></path></svg>
+        </sc-for>
+      </div>
+      <div>
+        <sc-for list="{{fr.team}}" as="m" hint-placeholder-count="6">
+          <div class="line" style="min-height:48px;">
+            <span class="tok" style="{{m.tok}};width:34px;height:34px;font-size:11px;">{{m.ab}}</span>
+            <span style="flex:1;font-size:15px;">{{m.sp}}</span>
+            <span class="hp" style="width:60px;"><span style="{{m.hpw}}"></span></span>
+            <span class="px" style="font-size:17px;font-weight:700;width:26px;text-align:right;">{{m.lv}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <sc-if value="{{fr.hasDead}}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <b class="px" style="font-size:17px;">Bajas</b>
+          <sc-for list="{{fr.dead}}" as="m" hint-placeholder-count="2">
+            <span style="font-size:14px;color:#6A6458;"><s>{{m.nick}}</s> ({{m.sp}}), {{m.where}}</span>
+          </sc-for>
+        </div>
+      </sc-if>
+    </section>
+  </sc-if>
+
+  <!-- Cambiar de propuesta -->
+  <sc-if value="{{sw}}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:0;background:rgba(47,42,34,.35);z-index:7;" onClick="{{toggleSw}}"></div>
+    <nav class="up" style="position:absolute;right:16px;top:72px;z-index:8;background:#FFFFFF;border:2px solid #2F2A22;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;box-shadow:3px 3px 0 #2F2A22;" aria-label="Propuestas">
+      <a class="btn" style="box-shadow:none;justify-content:flex-start;" href="Main.dc.html">Inicio</a>
+      <a class="btn" style="box-shadow:none;justify-content:flex-start;" href="A-Menus.dc.html">1 Menús GBA</a>
+      <a class="btn" style="box-shadow:none;justify-content:flex-start;" href="C-Liga.dc.html">3 Liga de amigos</a>
+    </nav>
+  </sc-if>
+
+  <!-- Sello de medalla -->
+  <sc-if value="{{pop}}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:0;background:rgba(238,241,230,.92);z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;">
+      <span class="stamp" style="width:170px;height:170px;border-radius:50%;border:5px solid {{newMedal.fill}};display:flex;align-items:center;justify-content:center;background:#FFFFFF;">
+        <svg width="110" height="110" viewBox="0 0 8 8" shape-rendering="crispEdges" role="img" aria-label="Medalla nueva"><path d="{{newMedal.d}}" fill="{{newMedal.fill}}"></path></svg>
+      </span>
+      <span class="h" style="font-size:30px;">Medalla {{me.medals}}</span>
+      <span style="font-size:15px;color:#6A6458;">Tienes una tirada de ruleta.</span>
+      <button class="btn pri" style="width:100%;" onClick="{{closePop}}">Ir a la ruleta</button>
+    </div>
+  </sc-if>
+
+  <!-- Exportar -->
+  <sc-if value="{{exp}}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:0;background:rgba(47,42,34,.35);z-index:9;"></div>
+    <section class="up" style="position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;border-top:3px solid #2F2A22;border-radius:20px 20px 0 0;padding:18px;z-index:10;display:flex;flex-direction:column;gap:12px;">
+      <h2 class="h">Tu equipo para Showdown</h2>
+      <pre style="font-family:ui-monospace,monospace;font-size:12px;line-height:1.45;background:#EEF1E6;border:1px solid #CFD8C2;border-radius:8px;padding:10px;max-height:380px;overflow-y:auto;">{{sdText}}</pre>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
+        <button class="btn" onClick="{{closeExport}}">Cerrar</button>
+        <button class="btn pri" onClick="{{copy}}">{{copyLow}}</button>
+      </div>
+    </section>
+  </sc-if>
+
+  <!-- Directo -->
+  <sc-if value="{{live}}" hint-placeholder-val="{{ false }}">
+    <div class="paper" style="position:absolute;inset:0;z-index:11;display:flex;flex-direction:column;gap:14px;padding:18px 16px;box-sizing:border-box;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="font-size:13px;font-weight:600;color:#FFFFFF;background:#D2503C;border-radius:12px;padding:4px 10px;">● En directo</span>
+        <span style="flex:1;font-size:15px;font-weight:600;">Lucía contra Irene</span>
+        <button class="btn" style="width:44px;min-height:44px;padding:0;" onClick="{{closeLive}}" aria-label="Cerrar directo">✕</button>
+      </div>
+      <div style="background:#FFFFFF;border:2px solid #2F2A22;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:18px;">
+        <div style="display:flex;align-items:center;gap:14px;">
+          <span class="tok" style="width:72px;height:72px;font-size:20px;{{tokB}}">MED</span>
+          <span style="flex:1;display:flex;flex-direction:column;gap:6px;"><b>Medicham <span class="px">31</span></b><span class="hp" style="height:10px;"><span style="{{hpB}}"></span></span><span style="font-size:12px;color:#6A6458;">Irene</span></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;flex-direction:row-reverse;">
+          <span class="tok" style="width:72px;height:72px;font-size:20px;{{tokA}}">MAR</span>
+          <span style="flex:1;display:flex;flex-direction:column;gap:6px;text-align:right;"><b>Marshtomp <span class="px">32</span></b><span class="hp" style="height:10px;"><span style="{{hpA}}"></span></span><span style="font-size:12px;color:#6A6458;">Lucía</span></span>
+        </div>
+      </div>
+      <div style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:0;">
+        <sc-for list="{{logLines}}" as="l" hint-placeholder-count="3">
+          <div style="display:grid;grid-template-columns:54px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid #CFD8C2;font-size:15px;line-height:1.4;">
+            <span class="px" style="font-size:14px;color:#6A6458;">T{{l.n}}</span><span>{{l.t}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
+        <button class="btn" onClick="{{toast_sd}}">Abrir Showdown</button>
+        <button class="btn pri" onClick="{{nextTurn}}" disabled="{{lastTurn}}">Siguiente turno</button>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+    <div class="note up" role="status" style="position:absolute;left:16px;right:16px;top:86px;z-index:12;font-size:15px;font-weight:600;">{{toast}}</div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const PX = (rows) => { let d = ''; rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === '#') d += 'M' + x + ' ' + y + 'h1v1h-1z'; }); return d; };
+const IC = {
+  sala: PX(['....##....','...####...','..######..','.########.','##########','.##....##.','.##.##.##.','.##.##.##.','.##.##.##.','.########.']),
+  team: PX(['....##....','...#..#...','..#.##.#..','.#.####.#.','#.######.#','#.######.#','.#.####.#.','..#.##.#..','...#..#...','....##....']),
+  bag: PX(['...####...','..#....#..','..#....#..','.########.','#........#','#.######.#','#........#','#...##...#','#........#','.########.']),
+  cup: PX(['##########','#.######.#','#.######.#','.#.####.#.','..######..','...####...','....##....','....##....','..######..','.########.']),
+  gear: PX(['....##....','.#.####.#.','..######..','.###..###.','####..####','####..####','.###..###.','..######..','.#.####.#.','....##....']),
+  grave: PX(['...####...','..######..','.###..###.','.##....##.','.###..###.','.###..###.','.########.','.########.','##########','##########']),
+  egg: PX(['....##....','...####...','..######..','..######..','.###.####.','.##.#.###.','.########.','.########.','..######..','...####...']),
+  star: PX(['....##....','....##....','...####...','##########','.########.','..######..','..######..','.###..###.','.##....##.','##......##']),
+  swords: PX(['#........#','.#......#.','..#....#..','...#..#...','....##....','....##....','...#..#...','.##....##.','##......##','#........#']),
+  wheel: PX(['...####...','.##.##.##.','.#..##..#.','#.#.##.#.#','##########','##########','#.#.##.#.#','.#..##..#.','.##.##.##.','...####...']),
+  share: PX(['....##....','...####...','..######..','....##....','....##....','#...##...#','#........#','#........#','##########','##########']),
+  coin: PX(['..######..','.#......#.','#..####..#','#.#....#.#','#.#.##.#.#','#.#.##.#.#','#.#....#.#','#..####..#','.#......#.','..######..'])
+};
+const MD = [
+  ['...##...','..####..','.######.','########','########','.######.','..####..','...##...'],
+  ['...##...','...##...','..####..','.######.','########','########','.######.','..####..'],
+  ['....###.','...###..','..###...','.######.','...###..','..###...','.###....','.##.....'],
+  ['...#....','..##..#.','..###.#.','.#####..','.######.','########','########','.######.'],
+  ['########','########','##.##.##','########','.######.','.######.','..####..','...##...'],
+  ['#......#','##....##','###..###','########','.######.','..####..','..####..','...##...'],
+  ['..####..','.######.','###..###','##....##','##....##','###..###','.######.','..####..'],
+  ['#..##..#','#..##..#','##.##.##','########','########','.######.','.######.','########']
+].map(PX);
+const MCOL = ['#7C849C','#2F78D0','#C89A10','#D85A24','#8A6236','#3A9CC8','#9450C8','#C83C6C'];
+const NODES = [[40, 350], [150, 316], [290, 290], [250, 214], [110, 196], [66, 122], [196, 92], [306, 40]];
+const TYPE = { fuego:['#F28A6A','#2F2A22'], agua:['#86B4EE','#2F2A22'], planta:['#94CC84','#2F2A22'], electrico:['#F6DA6A','#2F2A22'], psiquico:['#EE9AC2','#2F2A22'], normal:['#D6D0BC','#2F2A22'], volador:['#BCCDF2','#2F2A22'], lucha:['#D88A74','#2F2A22'], roca:['#D6C488','#2F2A22'], acero:['#CCD4DC','#2F2A22'], veneno:['#C49AD6','#2F2A22'], siniestro:['#9A8C88','#2F2A22'], hielo:['#BCE8EE','#2F2A22'], tierra:['#E6CC98','#2F2A22'], bicho:['#C6D676','#2F2A22'] };
+const M = (sp, t, lv, hp, nick, item, itemEn, moves) => ({ sp, t, lv, hp, nick: nick || '', item: item || '', itemEn: itemEn || '', moves: moves || [] });
+const D = (nick, sp, t, lv, where, cause) => ({ nick, sp, t, lv, where, cause, hp: 0 });
+const P = [
+  { id: 'dani', name: 'Dani', me: true, col: '#D2503C', medals: 4, team: [
+    M('Combusken', 'fuego', 31, 100, 'Brasa', 'Carbón', 'Charcoal', ['Double Kick', 'Ember', 'Peck', 'Bulk Up']),
+    M('Kirlia', 'psiquico', 28, 64, 'Nube', 'Cuchara torcida', 'Twisted Spoon', ['Confusion', 'Double Team', 'Calm Mind', 'Magical Leaf']),
+    M('Breloom', 'planta', 30, 88, 'Seta', 'Cinta focus', 'Focus Band', ['Mach Punch', 'Mega Drain', 'Headbutt', 'Stun Spore']),
+    M('Swellow', 'volador', 29, 41, 'Flecha', '', '', ['Wing Attack', 'Quick Attack', 'Endeavor', 'Double Team']),
+    M('Manectric', 'electrico', 30, 100, 'Chispa', 'Imán', 'Magnet', ['Spark', 'Bite', 'Thunder Wave', 'Quick Attack']),
+    M('Lombre', 'agua', 27, 15, 'Charco', 'Restos', 'Leftovers', ['Fake Out', 'Water Gun', 'Nature Power', 'Mega Drain'])
+  ], dead: [D('Pelusa', 'Zigzagoon', 'normal', 9, 'Ruta 104', 'Golpe crítico de un Taillow'), D('Gaviota', 'Wingull', 'agua', 17, 'Gimnasio de Azuliza', 'Combate contra el líder')] },
+  { id: 'lucia', name: 'Lucía', col: '#2F78D0', medals: 5, team: [M('Marshtomp', 'agua', 32, 90), M('Lairon', 'acero', 30, 72), M('Swablu', 'volador', 29, 100), M('Numel', 'fuego', 28, 55), M('Hariyama', 'lucha', 31, 80), M('Tentacool', 'agua', 28, 100)],
+    dead: [D('Musgo', 'Lotad', 'agua', 14, 'Ruta 116', 'Envenenado')] },
+  { id: 'marcos', name: 'Marcos', col: '#3E8A34', medals: 3, team: [M('Grovyle', 'planta', 27, 60), M('Ninjask', 'bicho', 26, 35), M('Electrike', 'electrico', 25, 100), M('Wailmer', 'agua', 26, 90), M('Graveler', 'roca', 27, 18)],
+    dead: [D('Bellota', 'Seedot', 'planta', 12, 'Ruta 102', 'Combate de entrenador'), D('Gusi', 'Wurmple', 'bicho', 8, 'Bosque Petalia', 'Golpe crítico'), D('Nariz', 'Nosepass', 'roca', 22, 'Ruta 111', 'Tormenta de arena'), D('Pinzas', 'Corphish', 'agua', 24, 'Ruta 118', 'Combate salvaje')] },
+  { id: 'irene', name: 'Irene', col: '#9C3A88', medals: 4, team: [M('Mightyena', 'siniestro', 30, 100), M('Sableye', 'siniestro', 29, 70), M('Medicham', 'lucha', 31, 95), M('Pelipper', 'agua', 30, 100), M('Roselia', 'planta', 28, 45), M('Spheal', 'hielo', 26, 100)], dead: [] }
+];
+const FEED = [
+  { who: 'lucia', txt: 'consiguió la quinta medalla.', t: 'hace 12 min', k: 'star' },
+  { who: 'marcos', txt: 'perdió a Pinzas (Corphish) en la Ruta 118.', t: 'hace 40 min', k: 'grave' },
+  { who: 'irene', txt: 'abrió un huevo: Spheal.', t: 'hace 1 h', k: 'egg' },
+  { who: 'dani', txt: 'ganó la semifinal 2–1 a Marcos.', t: 'hace 2 h', k: 'swords' },
+  { who: 'lucia', txt: 'giró la ruleta y le tocó Revivir.', t: 'hace 3 h', k: 'wheel' }
+];
+const SEGS = [
+  { label: 'Caramelo raro', col: '#F6DA6A', save: true },
+  { label: 'Huevo misterioso', col: '#FFFFFF', save: true },
+  { label: 'Revivir', col: '#F2A27A', save: true },
+  { label: '+300 monedas', col: '#A8D894', coins: 300 },
+  { label: 'Pierdes un objeto', col: '#E88070', save: true, bad: true },
+  { label: 'Pokémon aleatorio', col: '#9CC4F2', save: true },
+  { label: 'Nada', col: '#DCDCD0' },
+  { label: 'MT al azar', col: '#CDAAE8', save: true }
+];
+const BOX = [M('Poochyena', 'siniestro', 14, 100), M('Taillow', 'volador', 15, 100), M('Nincada', 'bicho', 16, 100), M('Makuhita', 'lucha', 18, 100), M('Whismur', 'normal', 15, 100), M('Aron', 'acero', 17, 100), M('Spinda', 'normal', 19, 100), M('Trapinch', 'tierra', 20, 100), M('Plusle', 'electrico', 21, 100), M('Barboach', 'agua', 22, 100)];
+const BAG = [{ n: 'Poción', q: 4 }, { n: 'Superpoción', q: 2 }, { n: 'Antídoto', q: 3 }, { n: 'Caramelo raro', q: 1 }, { n: 'Repelente', q: 5 }, { n: 'Cuerda huida', q: 1 }, { n: 'MT39 Tumba rocas', q: 1 }, { n: 'Baya zidra', q: 2 }];
+const LIVE = [
+  { t: 'Lucía saca a Marshtomp. Irene saca a Medicham.', a: 100, b: 100 },
+  { t: 'Medicham usa Puño hielo. Marshtomp aguanta.', a: 58, b: 100 },
+  { t: 'Marshtomp usa Disparo lodo. Medicham pierde velocidad.', a: 58, b: 71 },
+  { t: 'Medicham usa Confusión.', a: 31, b: 71 },
+  { t: 'Marshtomp usa Golpe roca. ¡Golpe crítico!', a: 31, b: 22 },
+  { t: 'Medicham usa Confusión. Marshtomp se debilita. Lucía elige su siguiente Pokémon.', a: 0, b: 22 }
+];
+const TABS = ['Equipo', 'Cajas', 'Mochila', 'Bajas'];
+const TTABS = ['Cuadro', 'Reglas', 'Inscripción'];
+const GIVE = ['Poción', 'Caramelo raro', 'Revivir', 'Restos', 'Baya zidra'];
+const NAV = [['sala', 'Diario', 'sala', '#CFE6BE'], ['partida', 'Partida', 'team', '#C6DAF4'], ['premios', 'Premios', 'star', '#F8E89A'], ['torneo', 'Torneos', 'cup', '#F4C2B6'], ['admin', 'Admin', 'gear', '#E0DCD0']];
+const TITLES = { sala: 'Día 12', partida: 'Mi partida', premios: 'Premios', torneo: 'Torneos', admin: 'Normas' };
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      scr: 'sala', sw: false, friend: null, tab: 0, exp: false, copied: false,
+      medals: 4, egg: 1, coins: 1240, pop: false, wheel: 'idle', rot: 0, prize: null,
+      pending: [{ id: 1, label: 'Caramelo raro', from: 'Tienda', k: 'item' }], feed: [], toast: '',
+      tt: 0, joined: false, maxLv: 35, pick4: true, sleep: true, species: true, items: true, live: false, turn: 0,
+      aOpen: 'guardado', lives: 6, nickReq: true, dupes: true, noItems: true, lvCap: true, eggEvery: 2, monEvery: 10, noLeg: true,
+      w: [3, 2, 1, 2, 1, 2, 2, 1], seed: 'LCK-7Q2M-91', rEnc: true, rTypes: false, rStats: true, rTrainers: true, rItems: false,
+      tgt: 'lucia', mon: 0, lvd: {}, gi: 0, queue: []
+    };
+  }
+  say(msg) {
+    this.setState({ toast: msg });
+    clearTimeout(this._t);
+    this._t = setTimeout(() => this.setState({ toast: '' }), 2600);
+  }
+  renderVals() {
+    const s = this.state;
+    const mon = (m) => { const ty = TYPE[m.t] || TYPE.normal; return { ...m, tok: 'background:' + ty[0] + ';color:' + ty[1], ab: m.sp.slice(0, 2), hpw: 'width:' + m.hp + '%;background:' + (m.hp > 50 ? '#4E9A3E' : m.hp > 20 ? '#D8A020' : '#D2503C') }; };
+    const medalsOf = (n) => MD.map((d, i) => ({ d, fill: i < n ? MCOL[i] : 'rgba(47,42,34,.18)', ring: i < n ? MCOL[i] : '#B8B4A8', bg: i < n ? '#FFFFFF' : 'transparent', rot: i < n ? ((i * 37) % 17) - 8 : 0, aria: 'Medalla ' + (i + 1) + (i < n ? ' conseguida' : ' pendiente') }));
+    const tg = (key, label) => ({ label, on: !!s[key], sw: s[key] ? 'sw on' : 'sw', flip: () => this.setState({ [key]: !s[key] }) });
+    const step = (key, d, lo, hi) => () => this.setState({ [key]: Math.max(lo, Math.min(hi, s[key] + d)) });
+    const go = (k) => () => this.setState({ scr: k, friend: null });
+
+    const players = P.map((p) => {
+      const medals = p.me ? s.medals : p.medals;
+      return { ...p, medals, mlist: medalsOf(medals), team: p.team.map(mon), dead: p.dead.map(mon), hasDead: p.dead.length > 0, dot: 'background:' + p.col };
+    });
+    const me = players[0];
+    const byNode = {};
+    const pins = players.map((p) => {
+      const ni = Math.max(0, p.medals - 1); const k = byNode[ni] || 0; byNode[ni] = k + 1;
+      const n = NODES[ni];
+      return { ini: p.name[0], aria: p.name + ', ' + p.medals + ' medallas', cls: p.me ? 'pin me' : 'pin', pos: 'left:' + (n[0] - 17 + k * 26 - 6) + 'px;top:' + (n[1] - 50 - k * 6) + 'px;background:' + p.col, open: () => this.setState({ friend: p.id }) };
+    });
+    const nodes = NODES.map((n, i) => ({ pos: 'left:' + (n[0] - 18) + 'px;top:' + (n[1] - 18) + 'px', d: MD[i], fill: i < s.medals ? MCOL[i] : 'rgba(47,42,34,.25)', aria: 'Gimnasio ' + (i + 1) }));
+    const fr = players.find((p) => p.id === s.friend) || players[0];
+    const feedList = s.feed.concat(FEED).map((f) => { const p = P.find((x) => x.id === f.who); return { ...f, name: p.name, col: p.col, d: IC[f.k] }; });
+
+    const sdText = P[0].team.map((m) => m.nick + ' (' + m.sp + ')' + (m.itemEn ? ' @ ' + m.itemEn : '') + '\nLevel: ' + m.lv + '\n' + m.moves.map((x) => '- ' + x).join('\n')).join('\n\n');
+
+    const tot = s.w.reduce((a, b) => a + b, 0);
+    const segs = SEGS.map((g, i) => ({ ...g, n: i + 1, bgc: 'background:' + g.col, pos: 'transform:rotate(' + (i * 45 + 22.5) + 'deg) translateY(-84px) rotate(' + (-(i * 45 + 22.5)) + 'deg)', pct: tot ? Math.round(s.w[i] / tot * 100) + '%' : '0%', inc: () => { const w = s.w.slice(); w[i] = Math.min(9, w[i] + 1); this.setState({ w }); }, dec: () => { const w = s.w.slice(); w[i] = Math.max(0, w[i] - 1); this.setState({ w }); } }));
+    const wheelBg = 'conic-gradient(' + SEGS.map((g, i) => g.col + ' ' + (i * 45) + 'deg ' + ((i + 1) * 45) + 'deg').join(',') + ')';
+    const wheelStyle = 'background:' + wheelBg + ';transform:rotate(' + s.rot + 'deg);transition:' + (s.wheel === 'spinning' ? 'transform 3.2s cubic-bezier(.15,.7,.2,1)' : 'none');
+
+    const medal = () => {
+      if (s.medals >= 8) return this.say('Ya tienes las 8 medallas.');
+      const n = s.medals + 1; let egg = s.egg + 1; let pending = s.pending;
+      if (egg >= s.eggEvery) { egg = 0; pending = pending.concat([{ id: Date.now(), label: 'Huevo misterioso', from: 'Cada ' + s.eggEvery + ' medallas', k: 'egg' }]); }
+      this.setState({ medals: n, egg, pending, pop: true, wheel: 'ready', prize: null, feed: [{ who: 'dani', txt: 'consiguió la medalla ' + n + '.', t: 'ahora', k: 'star' }].concat(s.feed) });
+    };
+    const spin = () => {
+      if (s.wheel !== 'ready') return;
+      let k = 6;
+      if (tot > 0) { let r = Math.random() * tot; k = 0; while (r >= s.w[k]) { r -= s.w[k]; k++; } }
+      const target = (360 - (k * 45 + 22.5)) % 360;
+      const rot = s.rot + 1440 + ((target - (s.rot % 360)) + 360) % 360;
+      this.setState({ wheel: 'spinning', rot, prize: k });
+      setTimeout(() => {
+        const g = SEGS[k];
+        this.setState((st) => ({ wheel: 'done', coins: st.coins + (g.coins || 0), pending: g.save ? st.pending.concat([{ id: Date.now(), label: g.label, from: 'Ruleta', k: g.bad ? 'bad' : 'wheel' }]) : st.pending, feed: [{ who: 'dani', txt: 'giró la ruleta y le tocó ' + g.label + '.', t: 'ahora', k: 'wheel' }].concat(st.feed) }));
+      }, 3300);
+    };
+    const pIcon = { item: ['bag', '#6A6458'], egg: ['egg', '#B07810'], wheel: ['wheel', '#2F78D0'], bad: ['grave', '#D2503C'] };
+    const pending = s.pending.map((r) => ({ ...r, d: IC[pIcon[r.k][0]], col: pIcon[r.k][1] }));
+
+    const semis = [
+      { a: 'Dani', b: 'Marcos', sa: 2, sb: 1, live: false, aStyle: 'font-weight:600', bStyle: 'color:#8A8478;text-decoration:line-through' },
+      { a: 'Lucía', b: 'Irene', sa: 1, sb: 0, live: true, aStyle: '', bStyle: '' }
+    ];
+    const entrants = P.map((p) => { const ok = p.me ? s.joined : true; return { name: p.name, dot: 'background:' + p.col, stLow: ok ? 'Inscrito' : 'Sin inscribir', stCol: ok ? '#3E8A34' : '#B03A28' }; });
+    const cur = LIVE[s.turn];
+    const tgtP = P.find((p) => p.id === s.tgt);
+    const tgtTeam = tgtP.team.map((m, i) => ({ ...mon(m), lv: m.lv + (s.lvd[s.tgt + i] || 0), pick: () => this.setState({ mon: i }), selStyle: i === s.mon ? 'background:#FFF4A8' : '' }));
+    const selM = tgtTeam[Math.min(s.mon, tgtTeam.length - 1)];
+    const eLv = (d) => () => {
+      const key = s.tgt + s.mon; const lvd = { ...s.lvd, [key]: (s.lvd[key] || 0) + d };
+      this.setState({ lvd, queue: s.queue.concat([{ t: selM.sp + ': nivel ' + selM.lv + ' a ' + (selM.lv + d) }]) });
+    };
+    const aSecs = [['reglas', 'Reglas del locke'], ['huevos', 'Huevos y recompensas'], ['ruleta', 'Ruleta'], ['random', 'Randomizer'], ['guardado', 'Editar una partida']].map(([k, low]) => {
+      const open = s.aOpen === k;
+      return { low, open, sign: open ? '−' : '+', toggle: () => this.setState({ aOpen: open ? null : k }), isReglas: open && k === 'reglas', isHuevos: open && k === 'huevos', isRuleta: open && k === 'ruleta', isRandom: open && k === 'random', isGuardado: open && k === 'guardado' };
+    });
+
+    return {
+      ic: IC, coins: s.coins, screenTitle: TITLES[s.scr],
+      isSala: s.scr === 'sala', isPartida: s.scr === 'partida', isPremios: s.scr === 'premios', isTorneo: s.scr === 'torneo', isAdmin: s.scr === 'admin',
+      sw: s.sw, toggleSw: () => this.setState({ sw: !s.sw }),
+      nav: NAV.map(([k, low, ic, bg]) => ({ low, d: IC[ic], cls: s.scr === k ? 'bm on' : 'bm', bg: 'background:' + bg, cur: s.scr === k ? 'page' : 'false', go: go(k) })),
+      players, me, pins, nodes, feedList, fr, hasFriend: !!s.friend, closeFriend: () => this.setState({ friend: null }),
+      openLive: () => this.setState({ live: true, turn: 0 }), closeLive: () => this.setState({ live: false }),
+      tabs: TABS.map((label, i) => ({ label, on: i === s.tab, cls: i === s.tab ? 'tab on' : 'tab', go: () => this.setState({ tab: i }) })),
+      tabEquipo: s.tab === 0, tabCajas: s.tab === 1, tabMochila: s.tab === 2, tabCementerio: s.tab === 3,
+      box: BOX.map(mon), bag: BAG,
+      exp: s.exp, sdText, openExport: () => this.setState({ exp: true, copied: false }), closeExport: () => this.setState({ exp: false }),
+      copy: () => { try { navigator.clipboard.writeText(sdText); } catch (e) {} this.setState({ copied: true }); },
+      copyLow: s.copied ? 'Copiado' : 'Copiar',
+      medal, pop: s.pop, newMedal: { d: MD[Math.max(0, s.medals - 1)], fill: MCOL[Math.max(0, s.medals - 1)] }, closePop: () => this.setState({ pop: false }),
+      eggPips: Array.from({ length: s.eggEvery }, (_, i) => ({ fill: i < s.egg ? '#B07810' : 'rgba(47,42,34,.2)' })),
+      eggText: 'Faltan ' + (s.eggEvery - s.egg) + ' medallas', monEvery: s.monEvery,
+      segs, wheelStyle, spin, cantSpin: s.wheel !== 'ready', wheelDone: s.wheel === 'done',
+      spinLabel: s.wheel === 'ready' ? 'Girar' : s.wheel === 'spinning' ? 'Girando…' : 'Consigue una medalla para girar',
+      prizeLabel: s.prize === null ? '' : SEGS[s.prize].label,
+      pending, hasPending: pending.length > 0, noPending: pending.length === 0,
+      applySave: () => { const n = s.pending.length; this.setState({ pending: [] }); this.say(n + (n === 1 ? ' cambio aplicado' : ' cambios aplicados') + ' a tu partida.'); },
+      ttabs: TTABS.map((label, i) => ({ label, cls: i === s.tt ? 'chip on' : 'chip', go: () => this.setState({ tt: i }) })),
+      tCuadro: s.tt === 0, tReglas: s.tt === 1, tInscripcion: s.tt === 2, semis,
+      maxLv: s.maxLv, lvDown: step('maxLv', -1, 5, 100), lvUp: step('maxLv', 1, 5, 100),
+      tRules: [tg('pick4', 'Llevas 6, eliges 4'), tg('sleep', 'Cláusula de sueño'), tg('species', 'Cláusula de especie'), tg('items', 'Objetos equipados')],
+      entrants, join: () => { this.setState({ joined: !s.joined }); this.say(s.joined ? 'Has salido del torneo.' : 'Inscrito. Tu equipo se exporta al empezar.'); },
+      joinLow: s.joined ? 'Salir del torneo' : 'Inscribirme', joinCls: s.joined ? 'btn' : 'btn pri',
+      live: s.live, lastTurn: s.turn >= LIVE.length - 1,
+      logLines: LIVE.slice(0, s.turn + 1).map((l, i) => ({ n: i + 1, t: l.t })).reverse(),
+      nextTurn: () => this.setState({ turn: Math.min(LIVE.length - 1, s.turn + 1) }),
+      hpA: 'width:' + cur.a + '%;background:' + (cur.a > 50 ? '#4E9A3E' : cur.a > 20 ? '#D8A020' : '#D2503C'),
+      hpB: 'width:' + cur.b + '%;background:' + (cur.b > 50 ? '#4E9A3E' : cur.b > 20 ? '#D8A020' : '#D2503C'),
+      tokA: 'background:' + TYPE.agua[0] + ';color:#2F2A22', tokB: 'background:' + TYPE.lucha[0] + ';color:#2F2A22',
+      toast_sd: () => this.say('En la app se abre el visor de Showdown aquí mismo.'),
+      aSecs, lives: s.lives, livesDown: step('lives', -1, 0, 20), livesUp: step('lives', 1, 0, 20),
+      lRules: [tg('nickReq', 'Apodo obligatorio'), tg('dupes', 'Cláusula de duplicados'), tg('noItems', 'Sin objetos en combate'), tg('lvCap', 'Tope de nivel del próximo líder')],
+      eggEvery: s.eggEvery, eggDown: () => this.setState({ eggEvery: Math.max(1, s.eggEvery - 1), egg: 0 }), eggUp: () => this.setState({ eggEvery: Math.min(8, s.eggEvery + 1) }),
+      monDown: step('monEvery', -5, 5, 30), monUp: step('monEvery', 5, 5, 30), noLegSw: tg('noLeg', 'Sin legendarios'),
+      seed: s.seed, reseed: () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const r = (n) => Array.from({ length: n }, () => c[Math.floor(Math.random() * c.length)]).join(''); this.setState({ seed: 'LCK-' + r(4) + '-' + r(2) }); },
+      rOpts: [tg('rEnc', 'Encuentros salvajes'), tg('rTypes', 'Tipos'), tg('rStats', 'Estadísticas base'), tg('rTrainers', 'Equipos rivales'), tg('rItems', 'Objetos del suelo')],
+      tgts: P.map((p) => ({ name: p.name, chip: p.id === s.tgt ? 'chip on' : 'chip', pick: () => this.setState({ tgt: p.id, mon: 0, queue: [] }) })),
+      tgtTeam, selMon: selM.sp, eLvDown: eLv(-1), eLvUp: eLv(1),
+      giveItems: GIVE.map((n, i) => ({ n, chip: i === s.gi ? 'chip on' : 'chip', pick: () => this.setState({ gi: i }) })),
+      give: () => this.setState({ queue: s.queue.concat([{ t: 'Dar ' + GIVE[s.gi] }]) }),
+      giveMon: () => this.setState({ queue: s.queue.concat([{ t: 'Dar un Pokémon aleatorio (sin legendarios)' }]) }),
+      queue: s.queue, hasQueue: s.queue.length > 0, tgtName: tgtP.name,
+      sendQueue: () => { this.setState({ queue: [] }); this.say('Enviado. Se aplica cuando ' + tgtP.name + ' guarde.'); },
+      toast: s.toast, hasToast: !!s.toast
+    };
+  }
+}
+</script>
+</body>
+</html>

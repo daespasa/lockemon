@@ -1,0 +1,9 @@
+.DS_Store
+node_modules/
+.env
+.env.*
+*.gba
+*.nds
+*.3ds
+*.sav
+.taste-skill/
