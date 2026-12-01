@@ -37,4 +37,19 @@ class PartidaScreenTest {
         val clipboard = RuntimeEnvironment.getApplication().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         assertEquals(expected, clipboard.primaryClip!!.getItemAt(0).text.toString())
     }
+
+    @Test
+    fun duplicatePidsRenderWithoutCrashing() {
+        val zero = Stats(0, 0, 0, 0, 0, 0)
+        val mon = Pokemon(1, 3, "Hoja", "Dani", 1, 0, 100, 70, List(4) { 0 }, List(4) { 0 },
+            zero, zero, false, 0, 0, 5, 18, 19, null)
+        val save = SaveSummary(GameVersion.EMERALD_ES, "Dani", 3, 0, 0, 0, 0, 1, 0, 0,
+            listOf(mon, mon.copy(nickname = "Copia")), emptyList(), emptyList(), 0, emptyMap(), 1)
+        val state = roomFixture(save).let { s -> s.copy(members = s.members.map { if (it.isMe) it.copy(deadPids = listOf(7, 7)) else it }) }
+        compose.setContent { LockemonTheme { PartidaScreen(state, TestGameData) } }
+        compose.onNodeWithText("Hoja", substring = true).assertExists()
+        compose.onNodeWithText("Copia", substring = true).assertExists()
+        compose.onNodeWithText("Bajas").performClick()
+        compose.waitForIdle()
+    }
 }

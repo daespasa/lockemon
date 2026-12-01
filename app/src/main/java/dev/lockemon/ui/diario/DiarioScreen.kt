@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -80,9 +81,9 @@ fun DiarioScreen(state: RoomState, data: GameData, onPlay: () -> Unit) {
                 }
                 val party = member.summary?.party.orEmpty()
                 if (party.isEmpty()) item("empty") { Text("Partida sin empezar") }
-                items(party, key = { "party-${it.pid}" }) { PokemonLine(it, data) }
+                itemsIndexed(party, key = { i, m -> "party-$i-${m.pid}" }) { _, m -> PokemonLine(m, data) }
                 item("losses") { Text("Bajas · ${member.deadPids.size}", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleLarge) }
-                items(member.deadPids, key = { "death-$it" }) { DeathLine(it, state.events, member, data) }
+                itemsIndexed(member.deadPids, key = { i, pid -> "death-$i-$pid" }) { _, pid -> DeathLine(pid, state.events, member, data) }
             }
         }
     }

@@ -27,6 +27,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
+import dev.lockemon.gen3.GameVersion
+import dev.lockemon.gen3.SaveSummary
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,6 +52,8 @@ class RoomRepositoryTest {
     private val eventTopic = CompletableDeferred<String>()
     private val eventVisible = AtomicBoolean(false)
     private var joinBody: String? = null
+    private var memberRecords = emptyList<String>()
+    private var snapshotRecords: (filter: String) -> List<String> = { emptyList() }
     private lateinit var db: LocalDb
     private lateinit var pb: PocketBaseClient
     private lateinit var repository: RoomRepository
@@ -92,7 +96,8 @@ class RoomRepositoryTest {
                             if (eventFetches.incrementAndGet() == 2) afterHandshakeRefresh.complete(Unit)
                             items
                         }
-                        "/api/collections/members/records", "/api/collections/snapshots/records" -> emptyList()
+                        "/api/collections/members/records" -> memberRecords
+                        "/api/collections/snapshots/records" -> snapshotRecords(request.url.parameters["filter"].orEmpty())
                         else -> error("Petición inesperada: $path")
                     }
                     val page = """{"items":[${records.joinToString()}],"page":1,"perPage":100,"totalPages":1,"totalItems":${records.size}}"""
@@ -152,5 +157,21 @@ class RoomRepositoryTest {
         // La fila corrupta se sustituyó por el estado remoto válido.
         val row = checkNotNull(db.roomCache().get(pb.endpoint, userId, roomId))
         assertEquals("Sala remota", Json.decodeFromString(RoomState.serializer(), row.stateJson).room.name)
+    }
+
+    @Test
+    fun malformedSummaryOnlyBlanksThatMember() = runBlocking {
+        val good = SaveSummary(GameVersion.EMERALD_ES, "Rojo", 1, 2, 0, 0, 3, 0, 0, 0,
+            emptyList(), emptyList(), emptyList(), 0, emptyMap(), 5)
+        memberRecords = listOf(
+            """{"id":"memberbad000001","user":"other0000000001","badges":1}""",
+            """{"id":"$memberId","user":"$userId","badges":3}""",
+        )
+        snapshotRecords = { filter ->
+            if ("memberbad000001" in filter) listOf("""{"summary":{"party":"roto"}}""")
+            else listOf("""{"summary":${Json.encodeToString(SaveSummary.serializer(), good)}}""")
+        }
+        val state = withTimeout(60_000) { repository.room(roomId).take(1).toList() }.single()
+        assertEquals(listOf(null, good), state.members.map { it.summary })
     }
 }

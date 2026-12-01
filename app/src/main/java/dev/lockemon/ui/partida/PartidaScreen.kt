@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -91,7 +92,7 @@ fun PartidaScreen(state: RoomState, data: GameData) {
                     0 -> {
                         val party = save!!.party
                         if (party.isEmpty()) item("empty") { Text("Partida sin empezar") }
-                        items(party, key = { it.pid }) { PokemonLine(it, data) }
+                        itemsIndexed(party, key = { i, m -> "party-$i-${m.pid}" }) { _, m -> PokemonLine(m, data) }
                         if (party.any { !it.isEgg && data.species(it.species) != null }) {
                             item("export") { InkButton("Exportar a Showdown", { export = true }) }
                         }
@@ -120,7 +121,7 @@ fun PartidaScreen(state: RoomState, data: GameData) {
                     }
                     3 -> {
                         if (member == null || member.deadPids.isEmpty()) item("empty") { Text("Sin bajas registradas") }
-                        else items(member.deadPids, key = { it }) { DeathLine(it, state.events, member, data) }
+                        else itemsIndexed(member.deadPids, key = { i, pid -> "death-$i-$pid" }) { _, pid -> DeathLine(pid, state.events, member, data) }
                     }
                 }
             }

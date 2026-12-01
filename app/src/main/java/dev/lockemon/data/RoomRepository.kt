@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -69,8 +70,9 @@ private data class MemberRecord(
     val expand: ExpandedUser? = null,
 )
 
+/** El resumen se descifra aparte por miembro: uno ilegible no debe tumbar la sala entera. */
 @Serializable
-private data class SnapshotRecord(val summary: SaveSummary? = null)
+private data class SnapshotRecord(val summary: JsonElement? = null)
 
 class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -134,7 +136,7 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
             val summary = pb.list(
                 "snapshots", "member = '${recordId(member.id)}'", SnapshotRecord.serializer(),
                 sort = "-created,-id", limit = 1,
-            ).firstOrNull()?.summary
+            ).firstOrNull()?.summary?.let { runCatching { json.decodeFromJsonElement(SaveSummary.serializer(), it) }.getOrNull() }
             val profile = member.expand?.user
             MemberView(member.id, profile?.name.orEmpty(), profile?.color.orEmpty(),
                 member.user == userId, member.badges, summary, member.deadPids.orEmpty())
