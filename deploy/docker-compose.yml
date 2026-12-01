@@ -1,0 +1,27 @@
+services:
+  pocketbase:
+    build:
+      context: ../server
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8090:8090"
+    volumes:
+      - pb_data:/pb/pb_data
+      - ../server/pb_migrations:/pb/pb_migrations
+      - ../server/pb_hooks:/pb/pb_hooks
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      - pocketbase
+    ports:
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+volumes:
+  pb_data:
+  caddy_data:

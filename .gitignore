@@ -12,3 +12,8 @@ local.properties
 build/
 app/src/main/jniLibs/
 tools/assets/.cache/
+
+# Servidor
+deploy/.env
+__pycache__/
+!deploy/.env.example
