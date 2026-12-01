@@ -110,6 +110,46 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(s, 200, r)
         self.created.append(("snapshots", r["id"]))
 
+    def test_member_cannot_touch_dead_pids_or_delete_member(self):
+        u, tok = self.user()
+        _, member = self.room_with_member(u)
+        path = f"/api/collections/members/records/{member['id']}"
+        s, _ = call("PATCH", path, {"dead_pids": [1]}, tok)
+        self.assertIn(s, (400, 403, 404))
+        s, r = call("PATCH", path, {"emulator_mode": "external"}, tok)
+        self.assertEqual(s, 200, r)
+        s, _ = call("DELETE", path, token=tok)
+        self.assertIn(s, (403, 404))
+
+    def test_sav_file_is_protected(self):
+        u, tok = self.user()
+        _, other = self.user()
+        _, member = self.room_with_member(u)
+        boundary = "xBOUNDARYx"
+        body = (f'--{boundary}\r\nContent-Disposition: form-data; name="member"\r\n\r\n{member["id"]}\r\n'
+                f'--{boundary}\r\nContent-Disposition: form-data; name="sav"; filename="a.sav.bin"\r\n'
+                f'Content-Type: application/octet-stream\r\n\r\nDATA\r\n--{boundary}--\r\n').encode()
+        req = urllib.request.Request(BASE + "/api/collections/snapshots/records", body, method="POST",
+                                     headers={"Authorization": tok,
+                                              "Content-Type": "multipart/form-data; boundary=" + boundary})
+        with urllib.request.urlopen(req) as r:
+            snap = json.loads(r.read())
+        self.created.append(("snapshots", snap["id"]))
+        url = f"/api/files/snapshots/{snap['id']}/{snap['sav']}"
+
+        def get(path):
+            try:
+                with urllib.request.urlopen(BASE + path) as r:
+                    return r.status
+            except urllib.error.HTTPError as e:
+                return e.code
+
+        self.assertIn(get(url), (403, 404))
+        _, t = call("POST", "/api/files/token", {}, other)
+        self.assertIn(get(url + "?token=" + t["token"]), (403, 404))
+        _, t = call("POST", "/api/files/token", {}, tok)
+        self.assertEqual(get(url + "?token=" + t["token"]), 200)
+
     def test_client_cannot_create_events(self):
         u, tok = self.user()
         room, member = self.room_with_member(u)

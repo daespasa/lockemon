@@ -8,4 +8,4 @@ RUN apk add --no-cache ca-certificates unzip wget \
 WORKDIR /pb
 EXPOSE 8090
 # El superusuario sale de PB_ADMIN_EMAIL / PB_ADMIN_PASSWORD en cada arranque.
-CMD ["sh", "-c", "/pb/pocketbase superuser upsert \"$PB_ADMIN_EMAIL\" \"$PB_ADMIN_PASSWORD\" && exec /pb/pocketbase serve --http=0.0.0.0:8090"]
+CMD ["sh", "-c", "[ -n \"$PB_ADMIN_PASSWORD\" ] && [ \"$PB_ADMIN_PASSWORD\" != cambia-esta-clave ] || { echo 'ERROR: define PB_ADMIN_PASSWORD en .env (no vacia ni la de .env.example)' >&2; exit 1; }; /pb/pocketbase superuser upsert \"$PB_ADMIN_EMAIL\" \"$PB_ADMIN_PASSWORD\" && exec /pb/pocketbase serve --http=0.0.0.0:8090"]

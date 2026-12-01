@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      - "8090:8090"
+      - "${PB_BIND:-127.0.0.1}:8090:8090"
     volumes:
       - pb_data:/pb/pb_data
       - ../server/pb_migrations:/pb/pb_migrations

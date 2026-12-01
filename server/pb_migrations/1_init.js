@@ -49,7 +49,7 @@ migrate((app) => {
     fields: [
       { type: "relation", name: "member", required: true, maxSelect: 1, cascadeDelete: true, collectionId: members.id },
       { type: "json", name: "summary", maxSize: 1000000 },
-      { type: "file", name: "sav", maxSelect: 1, maxSize: 262144 },
+      { type: "file", name: "sav", maxSelect: 1, protected: true, maxSize: 262144 },
       { type: "autodate", name: "created", onCreate: true },
     ],
     indexes: ["CREATE INDEX idx_snapshots_member ON snapshots (member, created)"],
@@ -76,8 +76,7 @@ migrate((app) => {
 
   members.listRule = members.viewRule = inRoom("room");
   members.updateRule =
-    `user = ${ME} && @request.body.room:isset = false && @request.body.user:isset = false && @request.body.badges:isset = false`;
-  members.deleteRule = `user = ${ME}`;
+    `user = ${ME} && @request.body.room:isset = false && @request.body.user:isset = false && @request.body.badges:isset = false && @request.body.dead_pids:isset = false`;
   app.save(members);
 
   snapshots.listRule = snapshots.viewRule = inRoom("member.room");
