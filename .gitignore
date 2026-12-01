@@ -11,3 +11,4 @@ local.properties
 .gradle/
 build/
 app/src/main/jniLibs/
+tools/assets/.cache/
