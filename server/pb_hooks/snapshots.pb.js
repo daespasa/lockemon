@@ -1,7 +1,8 @@
 /// <reference path="../pb_data/types.d.ts" />
 // Tras subir una snapshot: compara con la anterior del miembro y crea eventos
 // (badge, capture, death). Las bajas son el registro permanente del Nuzlocke:
-// ante la duda no se genera ninguna.
+// ante la duda no se genera ninguna. Una snapshot de "nueva base" (otra partida o
+// reset_baseline) no genera eventos y conserva dead_pids.
 onRecordCreateExecute((e) => {
   const originalApp = e.app;
   originalApp.runInTransaction((app) => {
@@ -22,7 +23,10 @@ onRecordCreateExecute((e) => {
       if ((!Number.isInteger(cur.saveIndex) || cur.saveIndex < 0 || cur.saveIndex > 0xffffffff)) {
         throw new BadRequestError("El resumen necesita un saveIndex de la partida");
       }
-      if (prev && Number.isInteger(prev.saveIndex)) {
+      // Nueva base (sin eventos): otra partida (cambia el ID de entrenador) o reinicio pedido por el admin.
+      const otherGame = (k) => prev && Number.isInteger(prev[k]) && Number.isInteger(cur[k]) && prev[k] !== cur[k];
+      const baseline = !!prev && (otherGame("trainerId") || otherGame("secretId") || member.getBool("reset_baseline"));
+      if (prev && Number.isInteger(prev.saveIndex) && !baseline) {
         const delta = (cur.saveIndex - prev.saveIndex) >>> 0;
         if (delta === 0 || delta >= 0x80000000) {
           throw new ApiError(409, "Partida duplicada o anterior a la vigente");
@@ -33,15 +37,19 @@ onRecordCreateExecute((e) => {
 
       const party = (s) => (s && Array.isArray(s.party) ? s.party : []);
       const boxes = (s) => (s && Array.isArray(s.boxes) ? s.boxes : []);
+      // La Guarderia cuenta como presente: ni baja ni captura nueva.
+      const daycare = (s) => (s && Array.isArray(s.daycare) ? s.daycare : []);
       const pidsOf = (s) => {
         const set = {};
         party(s).forEach((p) => { if (p) set[p.pid >>> 0] = true; });
         boxes(s).forEach((b) => (b || []).forEach((p) => { if (p) set[p.pid >>> 0] = true; }));
+        daycare(s).forEach((p) => { if (p) set[p.pid >>> 0] = true; });
         return set;
       };
 
       const events = [];
-      if (cur && prev && Number.isInteger(prev.saveIndex)) {
+      member.set("reset_baseline", false);
+      if (cur && prev && Number.isInteger(prev.saveIndex) && !baseline) {
         for (let b = Math.max(0, prev.badges || 0) + 1; b <= Math.min(8, cur.badges || 0); b++) events.push(["badge", { badge: b }]);
 
         const known = pidsOf(prev);

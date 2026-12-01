@@ -23,6 +23,7 @@ import dev.lockemon.gen3.SaveSummary
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
@@ -32,6 +33,13 @@ class PendingSnapshot(
     val endpoint: String, val userId: String, val memberId: String,
     val saveIndex: Long, val summary: String, val sram: ByteArray,
 )
+
+/** 409: el servidor ya tiene una partida igual o más reciente; se avisa una vez al jugador. */
+@Entity(tableName = "upload_conflicts", primaryKeys = ["endpoint", "userId", "memberId"])
+class UploadConflict(val endpoint: String, val userId: String, val memberId: String)
+
+const val UPLOAD_CONFLICT_MESSAGE =
+    "Tu partida es más antigua que la del servidor; pide al admin que la reinicie si has reinstalado la app"
 
 @Dao
 interface PendingSnapshotDao {
@@ -47,6 +55,15 @@ interface PendingSnapshotDao {
     @Query("""DELETE FROM pending_snapshots WHERE endpoint = :endpoint AND userId = :userId
         AND memberId = :memberId AND saveIndex = :saveIndex""")
     suspend fun acknowledge(endpoint: String, userId: String, memberId: String, saveIndex: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun markConflict(conflict: UploadConflict)
+
+    @Query("SELECT COUNT(*) FROM upload_conflicts WHERE endpoint = :endpoint AND userId = :userId")
+    fun conflicts(endpoint: String, userId: String): Flow<Int>
+
+    @Query("DELETE FROM upload_conflicts WHERE endpoint = :endpoint AND userId = :userId")
+    suspend fun clearConflicts(endpoint: String, userId: String)
 }
 
 class SnapshotUploader internal constructor(
@@ -127,6 +144,8 @@ private suspend fun flushPending(pb: PocketBaseClient, db: LocalDb, userId: Stri
             }, "sav" to pending.sram)
         } catch (e: PocketBaseException) {
             if (e.status != 409) throw e
+            // Se descarta igualmente (reintentar daría 409 siempre), pero el jugador lo tiene que saber.
+            queue.markConflict(UploadConflict(pb.endpoint, userId, memberId))
         }
         // Otro guardado puede haber reemplazado la fila mientras se subía esta copia.
         queue.acknowledge(pb.endpoint, userId, memberId, pending.saveIndex)
@@ -150,12 +169,13 @@ class SnapshotWorker(context: Context, parameters: WorkerParameters) : Coroutine
         val memberId = inputData.getString("member") ?: return Result.failure()
         PocketBaseClient(endpoint, OkHttp.create()).use { pb ->
             try {
-                if (AuthRepository(pb, applicationContext).restore()?.userId == userId) {
-                    flushPending(pb, LocalDb.open(applicationContext), userId, memberId)
-                }
+                // Sin sesión (o caducada, o de otro usuario) la cola espera: reintentar, no fallar.
+                if (AuthRepository(pb, applicationContext).restore()?.userId != userId) return Result.retry()
+                flushPending(pb, LocalDb.open(applicationContext), userId, memberId)
                 return Result.success()
             } catch (e: IOException) {
-                return if (e.isRetryablePocketBaseFailure()) Result.retry() else Result.failure()
+                val expired = e is PocketBaseException && e.status == 401
+                return if (expired || e.isRetryablePocketBaseFailure()) Result.retry() else Result.failure()
             }
         }
     }

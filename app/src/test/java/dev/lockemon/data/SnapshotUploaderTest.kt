@@ -8,6 +8,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -119,5 +120,9 @@ class SnapshotUploaderTest {
         uploader.offer(started(2))
         assertEquals(1, payloads.size)
         assertNull(db.pendingSnapshots().get(pb.endpoint, "user", memberId))
+        // El 409 no se traga en silencio: queda un aviso para la UI hasta que se muestra.
+        assertEquals(1, db.pendingSnapshots().conflicts(pb.endpoint, "user").first())
+        db.pendingSnapshots().clearConflicts(pb.endpoint, "user")
+        assertEquals(0, db.pendingSnapshots().conflicts(pb.endpoint, "user").first())
     }
 }

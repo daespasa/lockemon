@@ -30,3 +30,7 @@ python3 -m unittest discover -s ../server/tests -v
 4. `docker compose up -d --build`.
 
 Las migraciones (`server/pb_migrations`) se aplican solas al arrancar. Los hooks van en `server/pb_hooks` (Task 9).
+
+## Reiniciar la partida de un jugador
+
+Si alguien reinstala la app o pierde su partida local, el servidor rechaza sus guardados (son más antiguos que el último) y la app le avisa. Para aceptarlo, entra en el panel (`/_/`), abre `members`, busca su fila y marca `reset_baseline`. Su siguiente guardado se acepta como nueva base, sin bajas ni capturas, y la marca se quita sola.

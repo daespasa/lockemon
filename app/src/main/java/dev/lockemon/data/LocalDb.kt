@@ -29,7 +29,7 @@ interface RoomCacheDao {
     suspend fun remove(endpoint: String, userId: String, roomId: String)
 }
 
-@Database(entities = [CachedRoom::class, PendingSnapshot::class], version = 2, exportSchema = false)
+@Database(entities = [CachedRoom::class, PendingSnapshot::class, UploadConflict::class], version = 3, exportSchema = false)
 abstract class LocalDb : RoomDatabase() {
     private val refreshLocks = ConcurrentHashMap<Triple<String, String, String>, Mutex>()
 
@@ -49,6 +49,12 @@ abstract class LocalDb : RoomDatabase() {
                         db.execSQL("""CREATE TABLE pending_snapshots (
                             endpoint TEXT NOT NULL, userId TEXT NOT NULL, memberId TEXT NOT NULL,
                             saveIndex INTEGER NOT NULL, summary TEXT NOT NULL, sram BLOB NOT NULL,
+                            PRIMARY KEY(endpoint, userId, memberId))""")
+                    }
+                }, object : Migration(2, 3) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("""CREATE TABLE upload_conflicts (
+                            endpoint TEXT NOT NULL, userId TEXT NOT NULL, memberId TEXT NOT NULL,
                             PRIMARY KEY(endpoint, userId, memberId))""")
                     }
                 }).build().also { instance = it }
