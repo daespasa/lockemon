@@ -15,7 +15,7 @@ El primer comando escribe los perfiles de ART en `app/src/`. Conserva los archiv
 
 | Prueba | Medida | Objetivo | Resultado en dispositivo |
 |---|---|---|---|
-| Cinco arranques en frío de MainActivity | Mediana de timeToInitialDisplayMs | < 1000 ms | Pendiente |
-| Tres desplazamientos del Diario por iteración | Percentil 90 de frameOverrunMs | < 0 ms | Pendiente |
+| Cinco arranques en frío de MainActivity | Mediana de timeToInitialDisplayMs | < 1000 ms | **254 ms** (mín. 248, máx. 279) |
+| Tres desplazamientos del Diario por iteración | Percentil 90 de frameOverrunMs | < 0 ms | **−6,1 ms** (P50 −8,3, P99 −2,7) |
 
-El 1 de diciembre de 2026 el generador completó sus dos recorridos en un CPH2797 con Android 17. Los perfiles están en `app/src/release/generated/baselineProfiles/`. El usuario pidió pausar durante la optimización R8 del APK de benchmark. Las mediciones siguen pendientes.
+El 1 de diciembre de 2026 el generador completó sus dos recorridos en un CPH2797 con Android 17. Los perfiles están en `app/src/release/generated/baselineProfiles/`. El 2 de diciembre de 2026 se midió en el mismo CPH2797 (Android 17) con la variante `benchmarkRelease` optimizada por R8 y `CompilationMode.Partial()`. Los dos objetivos se cumplen. El arranque mide hasta la primera pantalla de MainActivity (inicio de sesión, sin servidor). La compilación R8 de `release` y `benchmarkRelease` termina sin avisos de clases ausentes.

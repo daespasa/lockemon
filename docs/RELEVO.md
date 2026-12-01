@@ -5,21 +5,24 @@ Rama de integración local `fase-1`. El [plan de implementación](superpowers/pl
 | Tareas | Estado | Evidencia |
 | --- | --- | --- |
 | 1–8 | Implementadas y revisadas | Toolchain Android, lector de Esmeralda, exportación Showdown, datos y sprites, esquema y reglas de PocketBase. Última corrección de esta serie en `2424ad8`. |
-| 9 | Implementada. Corregida la llegada de guardados antiguos | `9160e7e` y `8d6fe38`. 21 pruebas del servidor en una instancia local y suite de core-gen3 correcta. El análisis automático de seguridad señalado sigue pendiente. |
-| 10 | Implementada | La prueba SSE pasó en la primera ejecución. En la última agotó el plazo de 10 s. El test ahora espera 60 s y comunica la etapa si falla. Pendiente repetir la suite. |
-| 11 | Implementada y probada | Las tres pruebas de componentes pasaron en la última ejecución. Fuentes y sprites empaquetados. |
-| 12 | Implementada, pendiente de juego real | Las pruebas de importación y estabilidad de SRAM pasaron. ROM privada BPES de 16 MiB verificada, todavía sin abrir el juego en el móvil. |
-| 13 | Implementada y probada localmente | Pasaron las cinco pruebas de la cola y la subida con WorkManager/Room y servidor simulado. |
-| 14 | Implementada, pendiente de aceptación completa | Pruebas del Diario y Partida correctas. El recorrido del perfil abrió ambas pantallas de demostración en un móvil físico. Falta crear/unirse a una sala desde la app y comprobar un guardado real en otro cliente. |
-| 15 | Perfil generado; macrobenchmark interrumpido | Perfiles de arranque y ejecución en `app/src/release/generated/baselineProfiles/`. Dos recorridos correctos en CPH2797, Android 17. Sin cifras de rendimiento todavía. |
+| 9 | Implementada y revisada | `5810ed3`…`4e20cdc` más la corrección de Codex `8d6fe38`. Exige resumen, valida antes de guardar, `addMember` compartido. Ronda final: nueva base al cambiar de partida o con `reset_baseline`, Guardería y límites de peticiones. 29 pruebas del servidor correctas. |
+| 10 | Implementada y revisada | Caché recuperable si no decodifica, reconexión SSE con espera que se reinicia y lectura de 6 min (PocketBase corta a los 5 min sin mensajes), red fuera del hilo principal, renovación de sesión. |
+| 11 | Implementada y revisada | Botones del sistema de diseño (44 dp, verbo y objeto), `InkIconButton`, iconos Pixelarticons. |
+| 12 | Implementada, revisada y probada en móvil | Mando físico, núcleo mGBA con SHA-256 fijado, sin re-subir al abrir, SRAM estable guardada siempre. En CPH2797: el juego arranca, guarda (SRAM de 131072 bytes) y vuelve a cargar la partida al reabrirlo. |
+| 13 | Implementada y revisada | 409 visible para el jugador; el trabajo reintenta si la sesión falta o caduca. |
+| 14 | Implementada, revisada y probada en parte en móvil | En CPH2797: registro, creación de sala con la ROM BPES, código de invitación, Diario en directo (un segundo jugador por API se unió y apareció al instante). Pendiente: subida de una partida con Pokémon y evento de medalla en otro cliente (una partida sin Pokémon no se sube, por diseño). |
+| 15 | Hecha | Arranque en frío 254 ms (objetivo < 1000) y P90 de frameOverrunMs −6,1 ms (objetivo < 0) en CPH2797 con R8. Ver [rendimiento](perf/fase-1.md). |
 
-## Marca de pausa · 1 de diciembre de 2026
+## Estado · 2 de diciembre de 2026
 
-**Retomar en la verificación de la tarea 15.** Por petición del usuario se detuvo Gradle en `:app:minifyBenchmarkReleaseWithR8`. Ya se añadieron a `app/proguard-rules.pro` las cuatro exclusiones de anotaciones Error Prone de Tink indicadas por R8. Falta verificar esa corrección. La biblioteca de instrumentación se actualizó a 1.4.1 porque la 1.3.4 solicitaba un permiso de almacenamiento obsoleto.
+Las tareas 1–15 están implementadas y revisadas, incluida la revisión final de la rama y su ronda de arreglos. Suites: core-gen3 47 (1 omitida sin partida real), app 38, servidor 29.
 
-1. Ejecuta `./gradlew --max-workers=1 :app:testDebugUnitTest :core-gen3:test`. Última suite Android: 21 de 22 pasaron antes del ajuste de tiempo de SSE. Suite JVM registrada: 43 pasaron y una prueba con partida privada se omitió. Suite API local: 21 de 21. Si falta memoria, usa `-Pkotlin.compiler.execution.strategy=in-process` y `-Dorg.gradle.jvmargs="-Xmx1350m -XX:ActiveProcessorCount=2 -Dfile.encoding=UTF-8"` y ejecuta un build cada vez.
-2. Con el móvil conectado y desbloqueado, ejecuta `./gradlew --max-workers=1 :benchmark:connectedBenchmarkAndroidTest`. El perfil ya está generado. Registra los valores reales en [rendimiento](perf/fase-1.md) y contrástalos con los umbrales.
-3. Para el E2E, arranca PocketBase de pruebas, prepara mGBA con `bash tools/fetch-core.sh` e instala debug según el README. Pide la ROM privada al usuario si hace falta. Comprueba importación desde la app, juego y guardado, y recepción de la medalla en otro cliente en menos de cinco segundos. El servidor temporal y el reenvío USB de esta sesión se retiraron.
+Pendiente antes de dar el APK a amigos:
+
+1. Jugar hasta el primer Pokémon (Ruta 101) y comprobar que la partida sube y aparece la captura en otro cliente; después, una medalla en menos de 5 s.
+2. Investigar un cierre de la pantalla de juego sin error durante la prueba en móvil (el proceso siguió vivo y la app volvió al Diario).
+3. Copia `.bak` antes de sobrescribir un `.sav` legible con una SRAM ilegible (riesgo residual de la revisión final).
+4. HTTPS o firma para la variante `release` (hoy solo la debug habla HTTP con el servidor local).
 
 ## Contratos para las siguientes tareas
 
