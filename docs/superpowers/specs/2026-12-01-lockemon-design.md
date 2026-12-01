@@ -23,7 +23,7 @@ Es para un grupo privado de amigos. Se instala por APK, sin Google Play, y el se
 **No objetivos (por ahora)**
 - iOS.
 - Juegos de DS y 3DS: van después. La primera versión es GBA, empezando por Pokémon Esmeralda. La arquitectura deja sitio para otras generaciones (lector de partida, parcheador de ROM y núcleo de emulador por generación).
-- Publicación en tiendas, usuarios públicos, moderación.
+- Monetización de cualquier tipo (anuncios, pagos, suscripciones).
 - Integración con Twitch, overlays de OBS, wiki o Pokédex.
 
 **Antiobjetivos (si pasa esto, ha fracasado aunque funcione)**
@@ -132,7 +132,7 @@ El grupo quiere la iconografía y la información originales: sprites de cada Po
 - **Retratos de entrenador:** los de Showdown, como foto de perfil.
 - **Todo dentro de la app, sin descargas en uso:** un script del repo (`tools/assets/`) descarga y procesa los datos y sprites de las versiones soportadas y los empaqueta en el APK (base de datos SQLite de solo lectura y sprites en WebP sin pérdida, escalados con vecino más cercano para que el píxel se vea nítido). Así la app no depende de servicios externos y pinta al instante. Una generación de sprites ocupa pocos MB.
 - **Pantalla de créditos:** en Ajustes, con PokeAPI, PokeAPI/sprites, WikiDex (con su licencia), Pokémon Showdown/Smogon y Pixelarticons. Si se usa, también Universal Pokémon Randomizer.
-- **Propiedad intelectual:** los sprites y nombres son de Nintendo, Game Freak y The Pokémon Company. El uso es privado, en un grupo de amigos, sin distribución pública ni ánimo de lucro, igual que PokeLocke. Si algún día se publicara, habría que revisarlo.
+- **Propiedad intelectual (decisión del 2026-12-02):** la app se publicará al público cuando esté completa. Se mantienen los sprites y datos de la comunidad dentro del APK, como hace PokeLocke, asumiendo el riesgo de una retirada. Condiciones: crédito visible a cada fuente (pantalla de créditos y repositorio), aviso de que Pokémon y sus gráficos pertenecen a Nintendo, Game Freak y The Pokémon Company, y declaración de que el proyecto es un fan-made sin ánimo de lucro: sin anuncios, sin pagos y sin venta. La app nunca incluye ni descarga ROMs.
 
 ## 6. Fases
 
