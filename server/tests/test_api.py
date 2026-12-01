@@ -2,6 +2,7 @@ import json
 import os
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -156,6 +157,141 @@ class ApiTest(unittest.TestCase):
         s, _ = call("POST", "/api/collections/events/records",
                     {"room": room["id"], "member": member["id"], "kind": "badge", "payload": {}}, tok)
         self.assertIn(s, (400, 403))
+
+    # ---- Task 9: unirse y eventos desde snapshots ----
+    def mon(self, pid, hp=10, egg=False, ot=None, species=277, tid=1, sid=2):
+        return {"pid": pid, "otId": tid + sid * 65536 if ot is None else ot, "species": species,
+                "nickname": f"M{pid}", "isEgg": egg, "currentHp": hp}
+
+    def summary(self, party=(), box=(), badges=0, undecodable=0, grave=()):
+        boxes = [[None] * 30 for _ in range(14)]
+        for i, p in enumerate(box):
+            boxes[0][i] = p
+        for i, p in enumerate(grave):
+            boxes[13][i] = p
+        return {"badges": badges, "trainerId": 1, "secretId": 2, "party": list(party),
+                "boxes": boxes, "undecodable": undecodable}
+
+    def room_via_api(self):
+        u, tok = self.user()
+        s, r = call("POST", "/api/lockemon/rooms", {"name": "Sala", "rom_sha1": "a" * 40}, tok)
+        self.assertEqual(s, 200, r)
+        self.created += [("rooms", r["room"])]
+        return u, tok, r
+
+    def upload(self, tok, member, summary):
+        s, r = call("POST", "/api/collections/snapshots/records", {"member": member, "summary": summary}, tok)
+        self.assertEqual(s, 200, r)
+        self.created.append(("snapshots", r["id"]))
+        return r
+
+    def events(self, room, kind=None):
+        f = f"room='{room}'" + (f"&&kind='{kind}'" if kind else "")
+        _, r = call("GET", f"/api/collections/events/records?perPage=200&sort=created&filter=" + urllib.parse.quote(f"({f})"), token=self.admin)
+        return r["items"]
+
+    def test_create_room_validates_and_creates_member(self):
+        u, tok = self.user()
+        for body in ({"name": "", "rom_sha1": "a" * 40}, {"name": "x" * 41, "rom_sha1": "a" * 40},
+                     {"name": "ok", "rom_sha1": "zz"}):
+            self.assertEqual(call("POST", "/api/lockemon/rooms", body, tok)[0], 400)
+        self.assertEqual(call("POST", "/api/lockemon/rooms", {"name": "ok", "rom_sha1": "a" * 40})[0], 401)
+        _, tok, r = self.room_via_api()
+        self.assertRegex(r["invite_code"], "^[A-HJ-NP-Z2-9]{6}$")
+        _, room = call("GET", f"/api/collections/rooms/records/{r['room']}", token=tok)
+        self.assertEqual((room["game"], room["graveyard_box"]), ("emerald-es", 14))
+        self.assertEqual([e["kind"] for e in self.events(r["room"])], ["joined"])
+
+    def test_join_with_code_creates_member_and_event(self):
+        _, _, r = self.room_via_api()
+        v, tok = self.user()
+        s, j = call("POST", "/api/lockemon/join", {"invite_code": r["invite_code"].lower()}, tok)
+        self.assertEqual(s, 200, j)
+        self.assertEqual(j["room"], r["room"])
+        s, m = call("GET", f"/api/collections/members/records/{j['member']}", token=self.admin)
+        self.assertEqual((m["user"], m["dead_pids"], m["badges"], m["emulator_mode"]),
+                         (v["id"], [], 0, "integrated"))
+        self.assertEqual(len(self.events(r["room"], "joined")), 2)
+        s, j2 = call("POST", "/api/lockemon/join", {"invite_code": r["invite_code"]}, tok)
+        self.assertEqual(j2["member"], j["member"])
+        self.assertEqual(len(self.events(r["room"], "joined")), 2)
+
+    def test_join_unknown_code_404(self):
+        _, tok = self.user()
+        self.assertEqual(call("POST", "/api/lockemon/join", {"invite_code": "ZZZZZZ"}, tok)[0], 404)
+
+    def test_new_badges_create_events(self):
+        _, tok, r = self.room_via_api()
+        self.upload(tok, r["member"], self.summary(badges=3))
+        self.assertEqual(self.events(r["room"], "badge"), [])
+        self.upload(tok, r["member"], self.summary(badges=5))
+        self.assertEqual([e["payload"]["badge"] for e in self.events(r["room"], "badge")], [4, 5])
+        _, m = call("GET", f"/api/collections/members/records/{r['member']}", token=self.admin)
+        self.assertEqual(m["badges"], 5)
+
+    def test_capture_event_and_first_snapshot_silent(self):
+        _, tok, r = self.room_via_api()
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1)]))
+        self.assertEqual(self.events(r["room"], "capture"), [])
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1)], box=[self.mon(2, species=300)]))
+        ev = self.events(r["room"], "capture")
+        self.assertEqual([(e["payload"]["species"], e["payload"]["nickname"]) for e in ev], [(300, "M2")])
+
+    def test_fainted_party_member_is_death_once(self):
+        _, tok, r = self.room_via_api()
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1), self.mon(2)]))
+        dead = self.summary(party=[self.mon(1, hp=0), self.mon(2)])
+        self.upload(tok, r["member"], dead)
+        self.upload(tok, r["member"], dead)
+        ev = self.events(r["room"], "death")
+        self.assertEqual([e["payload"]["pid"] for e in ev], [1])
+        _, m = call("GET", f"/api/collections/members/records/{r['member']}", token=self.admin)
+        self.assertEqual(m["dead_pids"], [1])
+
+    def test_moved_to_graveyard_box_is_death(self):
+        _, tok, r = self.room_via_api()
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1), self.mon(2)]))
+        self.upload(tok, r["member"], self.summary(party=[self.mon(2)], grave=[self.mon(1)]))
+        self.assertEqual([e["payload"]["pid"] for e in self.events(r["room"], "death")], [1])
+
+    def test_moved_to_normal_box_is_not_death(self):
+        _, tok, r = self.room_via_api()
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1), self.mon(2)]))
+        self.upload(tok, r["member"], self.summary(party=[self.mon(2)], box=[self.mon(1)]))
+        self.assertEqual(self.events(r["room"], "death"), [])
+
+    def test_released_is_death(self):
+        _, tok, r = self.room_via_api()
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1), self.mon(2)]))
+        self.upload(tok, r["member"], self.summary(party=[self.mon(2)]))
+        self.assertEqual([e["payload"]["pid"] for e in self.events(r["room"], "death")], [1])
+
+    def test_undecodable_snapshot_generates_no_deaths(self):
+        _, tok, r = self.room_via_api()
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1), self.mon(2)], badges=1))
+        self.upload(tok, r["member"], self.summary(party=[self.mon(2, hp=0)], badges=2, undecodable=1))
+        self.assertEqual(self.events(r["room"], "death"), [])
+        self.assertEqual(len(self.events(r["room"], "badge")), 1)
+
+    def test_eggIsNotCaptureOrDeath(self):
+        _, tok, r = self.room_via_api()
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1), self.mon(9, egg=True, hp=0)]))
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1)], box=[self.mon(8, egg=True)]))
+        self.assertEqual(self.events(r["room"], "death"), [])
+        self.assertEqual(self.events(r["room"], "capture"), [])
+
+    def test_tradedIsNotCapture(self):
+        _, tok, r = self.room_via_api()
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1)]))
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1), self.mon(2, ot=0xFFFFFFFF)]))
+        self.assertEqual(self.events(r["room"], "capture"), [])
+
+    def test_keeps_last_10_snapshots(self):
+        _, tok, r = self.room_via_api()
+        for i in range(12):
+            self.upload(tok, r["member"], self.summary(badges=i % 8))
+        _, res = call("GET", f"/api/collections/snapshots/records?perPage=50&filter=member='{r['member']}'", token=self.admin)
+        self.assertEqual(res["totalItems"], 10)
 
 
 if __name__ == "__main__":
