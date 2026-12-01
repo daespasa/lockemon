@@ -60,9 +60,29 @@ class SaveReaderTest {
 
     @Test fun partySizeIsClamped() {
         val (b1, b2, st) = base()
-        put32(b1, 0x234, 99)
+        put32(b1, 0x234, 7)
+        for (i in 0 until 7) PokemonCodec.encode(mon(true, 277 + i), true).copyInto(b1, 0x238 + i * 100)
         val s = SaveReader.read(SaveBuilder.build(b1, b2, st), GameVersion.EMERALD_ES, growth)!!
-        assertEquals(0, s.party.size) // ninguno descifrable, pero no revienta
+        assertEquals(6, s.party.size)
+    }
+
+    @Test fun undecodableEntriesAreCounted() {
+        val (b1, b2, st) = base()
+        put32(b1, 0x234, 2)
+        val bad = PokemonCodec.encode(mon(true, 277), true).also { it[0x20] = (it[0x20] + 1).toByte() } // rompe el checksum
+        bad.copyInto(b1, 0x238)
+        PokemonCodec.encode(mon(true, 280), true).copyInto(b1, 0x238 + 100)
+        ByteArray(80) { 0x5A }.copyInto(st, 0x0004 + 7 * 80)
+        val s = SaveReader.read(SaveBuilder.build(b1, b2, st), GameVersion.EMERALD_ES, growth)!!
+        assertEquals(1, s.party.size)
+        assertEquals(280, s.party[0].species)
+        assertNull(s.boxes[0][7])
+        assertEquals(2, s.undecodable)
+    }
+
+    @Test fun emptySlotsAreNotUndecodable() {
+        val (b1, b2, st) = base()
+        assertEquals(0, SaveReader.read(SaveBuilder.build(b1, b2, st), GameVersion.EMERALD_ES, growth)!!.undecodable)
     }
 
     @Test fun invalidSramIsNull() = assertNull(SaveReader.read(ByteArray(0x20000), GameVersion.EMERALD_ES, growth))

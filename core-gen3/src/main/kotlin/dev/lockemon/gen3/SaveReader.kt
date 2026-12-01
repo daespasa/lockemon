@@ -28,17 +28,23 @@ object SaveReader {
         val flags = e.FLAG_BADGE1.let { f -> (0 until 8).count { i -> (u8(b1, e.B1_FLAGS + (f + i) / 8) shr ((f + i) % 8)) and 1 == 1 } }
         val owned = (0 until e.NATIONAL_DEX).count { (u8(b2, e.B2_DEX_OWNED + it / 8) shr (it % 8)) and 1 == 1 }
         val partyCount = u32(b1, e.B1_PARTY_COUNT).coerceIn(0, 6).toInt()
-        val party = (0 until partyCount).mapNotNull { PokemonCodec.decode(b1, e.B1_PARTY + it * 100, true) }
+        var undecodable = 0
+        fun decode(b: ByteArray, off: Int, size: Int, isParty: Boolean): Pokemon? {
+            val m = PokemonCodec.decode(b, off, isParty)
+            if (m == null && (off until off + size).any { b[it] != 0.toByte() }) undecodable++
+            return m
+        }
+        val party = (0 until partyCount).mapNotNull { decode(b1, e.B1_PARTY + it * 100, 100, true) }
         val boxes = List(14) { box ->
             List(30) { slot ->
-                PokemonCodec.decode(st, e.ST_BOXES + (box * 30 + slot) * 80, false)?.let { it.copy(level = growth(it.species).levelFor(it.experience)) }
+                decode(st, e.ST_BOXES + (box * 30 + slot) * 80, 80, false)?.let { it.copy(level = growth(it.species).levelFor(it.experience)) }
             }
         }
         return SaveSummary(
             version, Gen3Charset.decode(b2, e.B2_NAME, 7), u16(b2, e.B2_TID), u16(b2, e.B2_SID),
             u16(b2, e.B2_TIME) * 3600L + u8(b2, e.B2_TIME + 2) * 60L + u8(b2, e.B2_TIME + 3),
             u32(b1, e.B1_MONEY) xor key, flags, owned, u8(b1, e.B1_MAP), u8(b1, e.B1_MAP + 1),
-            party, boxes, List(14) { Gen3Charset.decode(st, e.ST_NAMES + it * 9, 8) },
+            party, boxes, List(14) { Gen3Charset.decode(st, e.ST_NAMES + it * 9, 8) }, undecodable,
             e.POCKETS.associate { (name, p) ->
                 name to List(p.second) { BagSlot(u16(b1, p.first + it * 4), u16(b1, p.first + it * 4 + 2) xor (key and 0xFFFF).toInt()) }
             },

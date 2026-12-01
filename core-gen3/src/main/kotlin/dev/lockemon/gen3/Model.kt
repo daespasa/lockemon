@@ -50,5 +50,7 @@ data class SaveSummary(
     val playSeconds: Long, val money: Long, val badges: Int, val pokedexOwned: Int,
     val mapGroup: Int, val mapNum: Int,
     val party: List<Pokemon>, val boxes: List<List<Pokemon?>>, val boxNames: List<String>,
+    /** Entradas de equipo (dentro del tamaño guardado) y de caja con bytes no nulos que no descifran; no equivalen a "vacío". */
+    val undecodable: Int,
     val bag: Map<String, List<BagSlot>>,
 )
