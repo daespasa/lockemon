@@ -3,7 +3,6 @@ package dev.lockemon.data
 import dev.lockemon.gen3.SaveSummary
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
@@ -12,7 +11,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.retryWhen
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -93,7 +91,12 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
     fun room(roomId: String): Flow<RoomState> = flow {
         val userId = requireNotNull(pb.session).userId
         val cache = db.roomCache()
-        cache.get(pb.endpoint, userId, roomId)?.let { emit(json.decodeFromString(RoomState.serializer(), it.stateJson)) }
+        cache.get(pb.endpoint, userId, roomId)?.let { row ->
+            // Una caché de una versión anterior de la app puede no deserializar: se descarta y se sigue con la red.
+            runCatching { json.decodeFromString(RoomState.serializer(), row.stateJson) }
+                .onSuccess { emit(it) }
+                .onFailure { cache.remove(pb.endpoint, userId, roomId) }
+        }
 
         // Cada conexión confirmada vuelve a consultar los cambios ocurridos durante la desconexión.
         val filter = "room = '${recordId(roomId)}'"
@@ -101,19 +104,17 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
             "rooms/$roomId", roomTopic("members", filter), roomTopic("events", filter),
             roomTopic("snapshots", "member.$filter"), roomTopic("users", "members_via_user.room ?= '$roomId'"),
         )
+        val backoff = Backoff()
         pb.subscribe(topics).map { Unit }.onStart { emit(Unit) }.conflate().map {
             db.refreshLock(pb.endpoint, userId, roomId).withLock {
                 check(pb.session?.userId == userId)
                 val state = fetch(roomId, userId)
                 check(pb.session?.userId == userId)
                 cache.put(CachedRoom(pb.endpoint, userId, roomId, json.encodeToString(RoomState.serializer(), state)))
+                backoff.reset()
                 state
             }
-        }.retryWhen { cause, attempt ->
-            if (!cause.isRetryablePocketBaseFailure()) return@retryWhen false
-            delay((1_000L shl attempt.coerceAtMost(5).toInt()).coerceAtMost(30_000L))
-            true
-        }.collect { emit(it) }
+        }.retryWithBackoff(backoff).collect { emit(it) }
     }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     private suspend fun fetch(roomId: String, userId: String): RoomState {

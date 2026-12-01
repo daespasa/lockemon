@@ -3,7 +3,6 @@ package dev.lockemon.data
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.*
 import io.ktor.client.request.forms.MultiPartFormDataContent
@@ -13,10 +12,14 @@ import io.ktor.http.*
 import io.ktor.utils.io.readUTF8Line
 import java.io.Closeable
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.*
 
@@ -34,8 +37,38 @@ internal fun Throwable.isRetryablePocketBaseFailure(): Boolean = when (this) {
     else -> false
 }
 
+/** Espera exponencial 1 s..30 s; [reset] al confirmar una conexión/lectura correcta para no acumular fallos viejos. */
+internal class Backoff(private val sleep: suspend (Long) -> Unit = { delay(it) }) {
+    private var failures = 0
+
+    fun reset() { failures = 0 }
+
+    suspend fun wait() {
+        sleep(minOf(30_000L, 1_000L shl minOf(failures, 5)))
+        failures++
+    }
+}
+
+internal fun <T> Flow<T>.retryWithBackoff(backoff: Backoff): Flow<T> = retryWhen { cause, _ ->
+    if (!cause.isRetryablePocketBaseFailure()) return@retryWhen false
+    backoff.wait()
+    true
+}
+
+/**
+ * PocketBase cierra la conexión SSE tras 5 min sin actividad; 6 min de lectura sin bytes implica
+ * una conexión semiabierta (p. ej. cambio Wi-Fi/móvil), que se corta y se reconecta.
+ */
+private const val SSE_READ_TIMEOUT_MS = 6 * 60_000L
+
 /** Takes ownership of the supplied engine until [close]. */
-class PocketBaseClient(baseUrl: String, private val engine: HttpClientEngine) : Closeable {
+class PocketBaseClient internal constructor(
+    baseUrl: String,
+    private val engine: HttpClientEngine,
+    private val sleep: suspend (Long) -> Unit,
+) : Closeable {
+    constructor(baseUrl: String, engine: HttpClientEngine) : this(baseUrl, engine, { delay(it) })
+
     internal val endpoint = baseUrl.trimEnd('/')
     private val http = HttpClient(engine) {
         followRedirects = false
@@ -46,16 +79,16 @@ class PocketBaseClient(baseUrl: String, private val engine: HttpClientEngine) : 
     @Volatile
     var session: Session? = null
 
-    suspend fun authWithPassword(email: String, password: String): Session {
+    suspend fun authWithPassword(email: String, password: String): Session = withContext(Dispatchers.IO) {
         val response = http.post("$endpoint/api/collections/users/auth-with-password") {
             jsonBody(buildJsonObject { put("identity", email); put("password", password) })
         }.objectBody()
-        return Session(response.getValue("token").jsonPrimitive.content,
+        Session(response.getValue("token").jsonPrimitive.content,
             response.getValue("record").jsonObject.getValue("id").jsonPrimitive.content)
             .also { session = it }
     }
 
-    suspend fun register(email: String, password: String, name: String) {
+    suspend fun register(email: String, password: String, name: String): Unit = withContext(Dispatchers.IO) {
         http.post("$endpoint/api/collections/users/records") {
             jsonBody(buildJsonObject {
                 put("email", email)
@@ -64,14 +97,15 @@ class PocketBaseClient(baseUrl: String, private val engine: HttpClientEngine) : 
                 put("name", name)
             })
         }.objectBody()
+        Unit
     }
 
     suspend fun <T> list(
         collection: String, filter: String, serializer: KSerializer<T>,
         sort: String = "", expand: String = "", limit: Int? = null,
-    ): List<T> {
+    ): List<T> = withContext(Dispatchers.IO) {
         require(limit == null || limit >= 0)
-        if (limit == 0) return emptyList()
+        if (limit == 0) return@withContext emptyList()
         val records = mutableListOf<T>()
         val pageSize = minOf(limit ?: 100, 100)
         var page = 1
@@ -86,20 +120,20 @@ class PocketBaseClient(baseUrl: String, private val engine: HttpClientEngine) : 
             }.objectBody()
             for (record in result.getValue("items").jsonArray) {
                 records += json.decodeFromJsonElement(serializer, record)
-                if (records.size == limit) return records
+                if (records.size == limit) return@withContext records
             }
             val totalPages = result.getValue("totalPages").jsonPrimitive.int
             page++
         } while (page <= totalPages)
-        return records
+        records
     }
 
     suspend fun create(
         collection: String, body: JsonObject, file: Pair<String, ByteArray>? = null,
-    ): JsonObject {
+    ): JsonObject = withContext(Dispatchers.IO) {
         val path = "/api/collections/$collection/records"
-        if (file == null) return post(path, body)
-        return http.post(endpoint + path) {
+        if (file == null) return@withContext post(path, body)
+        http.post(endpoint + path) {
             authenticate()
             setBody(MultiPartFormDataContent(formData {
                 body.forEach { (key, value) ->
@@ -113,16 +147,22 @@ class PocketBaseClient(baseUrl: String, private val engine: HttpClientEngine) : 
         }.objectBody()
     }
 
-    suspend fun post(path: String, body: JsonObject): JsonObject =
+    suspend fun post(path: String, body: JsonObject): JsonObject = withContext(Dispatchers.IO) {
         http.post(endpoint + path) {
             authenticate()
             jsonBody(body)
         }.objectBody()
+    }
 
     fun subscribe(topics: List<String>): Flow<RealtimeEvent> = flow {
+        val backoff = Backoff(sleep)
+        emitAll(connect(topics, backoff).retryWithBackoff(backoff))
+    }.flowOn(Dispatchers.IO)
+
+    private fun connect(topics: List<String>, backoff: Backoff): Flow<RealtimeEvent> = flow {
         http.prepareGet("$endpoint/api/realtime") {
             accept(ContentType.Text.EventStream)
-            timeout { socketTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS }
+            timeout { socketTimeoutMillis = SSE_READ_TIMEOUT_MS }
         }.execute { response ->
             response.checkStatus()
             val channel = response.bodyAsChannel()
@@ -141,6 +181,7 @@ class PocketBaseClient(baseUrl: String, private val engine: HttpClientEngine) : 
                                     put("clientId", payload.getValue("clientId"))
                                     put("subscriptions", JsonArray(topics.map { JsonPrimitive(it) }))
                                 })
+                                backoff.reset()
                                 emit(RealtimeEvent(topic, "connect", JsonObject(emptyMap())))
                             } else if (payload.containsKey("record")) {
                                 emit(RealtimeEvent(topic, payload.getValue("action").jsonPrimitive.content,
@@ -153,10 +194,6 @@ class PocketBaseClient(baseUrl: String, private val engine: HttpClientEngine) : 
                 }
             }
         }
-    }.retryWhen { failure, attempt ->
-        if (!failure.isRetryablePocketBaseFailure()) return@retryWhen false
-        delay(minOf(30_000L, 1_000L shl minOf(attempt, 5L).toInt()))
-        true
     }
 
     private fun HttpRequestBuilder.authenticate() {

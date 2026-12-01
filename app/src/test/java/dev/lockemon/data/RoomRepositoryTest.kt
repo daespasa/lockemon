@@ -143,4 +143,14 @@ class RoomRepositoryTest {
         assertEquals(roomId, repository.join("ABC123"))
         assertEquals(buildJsonObject { put("invite_code", "ABC123") }, Json.parseToJsonElement(checkNotNull(joinBody)))
     }
+
+    @Test
+    fun undecodableCacheIsDroppedAndRemoteStillEmitted() = runBlocking {
+        db.roomCache().put(CachedRoom(pb.endpoint, userId, roomId, """{"room":{"id":1}}"""))
+        val first = withTimeout(60_000) { repository.room(roomId).take(1).toList() }
+        assertEquals(listOf("Sala remota"), first.map { it.room.name })
+        // La fila corrupta se sustituyó por el estado remoto válido.
+        val row = checkNotNull(db.roomCache().get(pb.endpoint, userId, roomId))
+        assertEquals("Sala remota", Json.decodeFromString(RoomState.serializer(), row.stateJson).room.name)
+    }
 }
