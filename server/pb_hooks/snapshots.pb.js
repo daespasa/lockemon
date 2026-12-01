@@ -12,11 +12,9 @@ onRecordAfterCreateSuccess((e) => {
   const json = (v) => (v == null || v === "" ? null : JSON.parse(String(v)));
   const cur = json(snap.get("summary"));
 
-  let prev = null;
-  try {
-    const p = app.findRecordsByFilter("snapshots", "member = {:m} && id != {:id}", "-@rowid", 1, 0, { m: member.id, id: snap.id });
-    prev = p.length ? json(p[0].get("summary")) : null;
-  } catch (_) { /* primera snapshot */ }
+  // Vacio si es la primera snapshot; un error real no se traga.
+  const p = app.findRecordsByFilter("snapshots", "member = {:m} && id != {:id}", "-@rowid", 1, 0, { m: member.id, id: snap.id });
+  const prev = p.length ? json(p[0].get("summary")) : null;
 
   const party = (s) => (s && Array.isArray(s.party) ? s.party : []);
   const boxes = (s) => (s && Array.isArray(s.boxes) ? s.boxes : []);
