@@ -15,10 +15,12 @@ class SaveWatcher(
     private val read: suspend () -> ByteArray?,
     private val clock: TimeSource = TimeSource.Monotonic,
     private val pollMs: Long = 2_000,
+    /** SRAM already persisted (loaded at launch); an identical read is not a change. */
+    seed: ByteArray? = null,
 ) {
     private val lock = Mutex()
     private var previous: ByteArray? = null
-    private var emitted: ByteArray? = null
+    private var emitted: ByteArray? = seed?.let { MessageDigest.getInstance("SHA-1").digest(it) }
 
     suspend fun sample(): ByteArray? = withContext(Dispatchers.IO) {
         lock.withLock {

@@ -37,4 +37,15 @@ class SaveWatcherTest {
         assertArrayEquals(bytes, watcher.sample())
         assertNull(watcher.sample())
     }
+
+    @Test
+    fun seededWatcherDoesNotReemitInitialSram() = runBlocking {
+        var bytes = sram(1)
+        val watcher = SaveWatcher(read = { bytes.copyOf() }, seed = bytes.copyOf())
+        assertNull(watcher.sample())
+        assertNull(watcher.sample())
+        bytes = sram(2)
+        assertNull(watcher.sample())
+        assertArrayEquals(bytes, watcher.sample())
+    }
 }

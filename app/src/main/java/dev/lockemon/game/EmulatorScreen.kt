@@ -49,6 +49,7 @@ private val pendingSaves = ConcurrentHashMap<File, Job>()
 private class GameSession(
     val view: GLRetroView,
     private val save: AtomicFile,
+    initial: ByteArray?,
     private val onSave: suspend (ByteArray) -> Unit,
     private val reportError: (String) -> Unit,
 ) : LifecycleOwner {
@@ -62,7 +63,7 @@ private class GameSession(
     private val writer = CoroutineScope(Dispatchers.IO).launch {
         // Consume results in the same order as native reads, even across a pause/resume.
         var captured: ByteArray? = null
-        val watcher = SaveWatcher(read = { captured })
+        val watcher = SaveWatcher(read = { captured }, seed = initial)
         var pending: ByteArray? = null
         for (request in queue) {
             captured = withTimeoutOrNull(2_000) { request.bytes.await() }
@@ -102,6 +103,7 @@ private class GameSession(
     fun resume() {
         if (lifecycle.currentState == Lifecycle.State.DESTROYED || poll != null) return
         lifecycle.currentState = Lifecycle.State.RESUMED
+        GamepadInput.target = view
         view.requestFocus()
         poll = main.launch {
             while (isActive) {
@@ -115,6 +117,7 @@ private class GameSession(
         if (lifecycle.currentState != Lifecycle.State.RESUMED) return
         poll?.cancel()
         poll = null
+        if (GamepadInput.target === view) GamepadInput.target = null
         // Both reads are queued before the render observer pauses the native core.
         capture()
         capture()
@@ -182,7 +185,7 @@ fun EmulatorScreen(
                 saveRAMState = initial
                 shader = ShaderConfig.Sharp
             }
-            session = GameSession(GLRetroView(context, config), file, { saveCallback(it) }, { error = it })
+            session = GameSession(GLRetroView(context, config), file, initial, { saveCallback(it) }, { error = it })
         } catch (e: IOException) {
             error = "No se pudo abrir la partida guardada"
         } catch (e: UnsatisfiedLinkError) {
