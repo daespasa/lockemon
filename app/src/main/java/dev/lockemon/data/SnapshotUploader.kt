@@ -1,0 +1,162 @@
+package dev.lockemon.data
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.withTransaction
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.await
+import androidx.work.workDataOf
+import dev.lockemon.gen3.GameVersion
+import dev.lockemon.gen3.GrowthRate
+import dev.lockemon.gen3.SaveReader
+import dev.lockemon.gen3.SaveSummary
+import io.ktor.client.engine.okhttp.OkHttp
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.*
+
+@Entity(tableName = "pending_snapshots", primaryKeys = ["endpoint", "userId", "memberId"])
+class PendingSnapshot(
+    val endpoint: String, val userId: String, val memberId: String,
+    val saveIndex: Long, val summary: String, val sram: ByteArray,
+)
+
+@Dao
+interface PendingSnapshotDao {
+    @Query("SELECT * FROM pending_snapshots WHERE endpoint = :endpoint AND userId = :userId AND memberId = :memberId")
+    suspend fun get(endpoint: String, userId: String, memberId: String): PendingSnapshot?
+
+    @Query("SELECT memberId FROM pending_snapshots WHERE endpoint = :endpoint AND userId = :userId")
+    suspend fun members(endpoint: String, userId: String): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun put(snapshot: PendingSnapshot)
+
+    @Query("""DELETE FROM pending_snapshots WHERE endpoint = :endpoint AND userId = :userId
+        AND memberId = :memberId AND saveIndex = :saveIndex""")
+    suspend fun acknowledge(endpoint: String, userId: String, memberId: String, saveIndex: Long)
+}
+
+class SnapshotUploader internal constructor(
+    private val pb: PocketBaseClient,
+    private val db: LocalDb,
+    private val memberId: String,
+    private val growth: (Int) -> GrowthRate,
+    private val schedule: suspend () -> Unit,
+) {
+    private val userId = requireNotNull(pb.session).userId
+
+    companion object {
+        fun forMember(context: Context, pb: PocketBaseClient, db: LocalDb, memberId: String, growth: (Int) -> GrowthRate): SnapshotUploader {
+            val userId = requireNotNull(pb.session).userId
+            val app = context.applicationContext
+            return SnapshotUploader(pb, db, memberId, growth) {
+                SnapshotWorker.enqueue(app, pb.endpoint, userId, memberId)
+            }
+        }
+
+        suspend fun resume(context: Context, pb: PocketBaseClient, db: LocalDb) {
+            val userId = pb.session?.userId ?: return
+            for (memberId in db.pendingSnapshots().members(pb.endpoint, userId)) {
+                SnapshotWorker.enqueue(context, pb.endpoint, userId, memberId)
+            }
+        }
+    }
+
+    /** El emulador espera el guardado local y la programación persistente, sin esperar a la red. */
+    suspend fun enqueue(sram: ByteArray) {
+        persist(sram)
+    }
+
+    private suspend fun persist(sram: ByteArray): Boolean {
+        if (pb.session?.userId != userId) return false
+        val row = withContext(Dispatchers.Default) {
+            val summary = SaveReader.read(sram, GameVersion.EMERALD_ES, growth) ?: return@withContext null
+            if (summary.party.isEmpty() && summary.boxes.all { box -> box.all { it == null } }) return@withContext null
+            PendingSnapshot(pb.endpoint, userId, memberId, summary.saveIndex,
+                Json.encodeToString(SaveSummary.serializer(), summary), sram)
+        } ?: return false
+        val queue = db.pendingSnapshots()
+        db.withTransaction {
+            val previous = queue.get(pb.endpoint, userId, memberId)
+            // El contador de SRAM es un entero sin signo de 32 bits con vuelta a cero.
+            if (previous == null || ((row.saveIndex - previous.saveIndex) and 0xffffffffL) in 1..0x7fffffffL) {
+                queue.put(row)
+            }
+        }
+        schedule()
+        return true
+    }
+
+    suspend fun offer(sram: ByteArray) {
+        if (!persist(sram)) return
+        try {
+            flush()
+        } catch (e: IOException) {
+            if (!e.isRetryablePocketBaseFailure()) throw e
+            // El trabajo persistido reintentará con red disponible.
+        }
+    }
+
+    suspend fun flush() {
+        flushPending(pb, db, userId, memberId)
+    }
+}
+
+private suspend fun flushPending(pb: PocketBaseClient, db: LocalDb, userId: String, memberId: String) =
+    db.uploadLock(pb.endpoint, userId, memberId).withLock {
+        if (pb.session?.userId != userId) return@withLock
+        val queue = db.pendingSnapshots()
+        val pending = queue.get(pb.endpoint, userId, memberId) ?: return@withLock
+        try {
+            pb.create("snapshots", buildJsonObject {
+                put("member", memberId)
+                put("summary", Json.parseToJsonElement(pending.summary))
+            }, "sav" to pending.sram)
+        } catch (e: PocketBaseException) {
+            if (e.status != 409) throw e
+        }
+        // Otro guardado puede haber reemplazado la fila mientras se subía esta copia.
+        queue.acknowledge(pb.endpoint, userId, memberId, pending.saveIndex)
+    }
+
+class SnapshotWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    companion object {
+        internal suspend fun enqueue(context: Context, endpoint: String, userId: String, memberId: String) {
+            val work = OneTimeWorkRequestBuilder<SnapshotWorker>()
+                .setInputData(workDataOf("endpoint" to endpoint, "user" to userId, "member" to memberId))
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(context)
+                .enqueueUniqueWork("snapshot/$endpoint/$userId/$memberId", ExistingWorkPolicy.REPLACE, work).await()
+        }
+    }
+
+    override suspend fun doWork(): Result {
+        val endpoint = inputData.getString("endpoint") ?: return Result.failure()
+        val userId = inputData.getString("user") ?: return Result.failure()
+        val memberId = inputData.getString("member") ?: return Result.failure()
+        PocketBaseClient(endpoint, OkHttp.create()).use { pb ->
+            try {
+                if (AuthRepository(pb, applicationContext).restore()?.userId == userId) {
+                    flushPending(pb, LocalDb.open(applicationContext), userId, memberId)
+                }
+                return Result.success()
+            } catch (e: IOException) {
+                return if (e.isRetryablePocketBaseFailure()) Result.retry() else Result.failure()
+            }
+        }
+    }
+}

@@ -1,0 +1,44 @@
+package dev.lockemon.game
+
+import dev.lockemon.gen3.SaveFile
+import java.security.MessageDigest
+import kotlin.time.TimeSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+class SaveWatcher(
+    private val read: suspend () -> ByteArray?,
+    private val clock: TimeSource = TimeSource.Monotonic,
+    private val pollMs: Long = 2_000,
+) {
+    private val lock = Mutex()
+    private var previous: ByteArray? = null
+    private var emitted: ByteArray? = null
+
+    suspend fun sample(): ByteArray? = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val bytes = read()
+            val hash = bytes?.let { MessageDigest.getInstance("SHA-1").digest(it) }
+            val stable = hash != null && hash.contentEquals(previous)
+            previous = hash
+            if (stable && !hash.contentEquals(emitted) && SaveFile.parse(bytes!!) != null) {
+                emitted = hash
+                bytes
+            } else null
+        }
+    }
+
+    fun changes(): Flow<ByteArray> = flow {
+        require(pollMs > 0)
+        while (true) {
+            val start = clock.markNow()
+            sample()?.let { emit(it) }
+            delay((pollMs - start.elapsedNow().inWholeMilliseconds).coerceAtLeast(1))
+        }
+    }
+}

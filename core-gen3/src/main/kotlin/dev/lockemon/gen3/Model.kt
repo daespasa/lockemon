@@ -1,6 +1,12 @@
 package dev.lockemon.gen3
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+
 /** Orden de la estructura Gen 3: PS, Ataque, Defensa, Velocidad, Ataque especial, Defensa especial. */
+@Serializable
 data class Stats(val hp: Int, val atk: Int, val def: Int, val spe: Int, val spa: Int, val spd: Int)
 
 /**
@@ -9,13 +15,14 @@ data class Stats(val hp: Int, val atk: Int, val def: Int, val spe: Int, val spa:
  * Vacío en un Pokémon nuevo.
  * [stats] (solo equipo): su `hp` refleja [maxHp] al decodificar y se ignora al codificar; [maxHp] es la única fuente de 0x58. No participa en equals/hashCode/toString.
  */
+@Serializable
 class Pokemon(
     val pid: Long, val otId: Long, val nickname: String, val otName: String,
     val species: Int /* índice interno Gen 3 */, val heldItem: Int, val experience: Long,
     val friendship: Int, val moves: List<Int>, val pp: List<Int>, val evs: Stats, val ivs: Stats,
     val isEgg: Boolean, val abilitySlot: Int, val metLocation: Int,
     val level: Int?, val currentHp: Int?, val maxHp: Int?, val stats: Stats?,   // null en Pokémon de caja
-    val raw: ByteArray = ByteArray(0),
+    @Transient val raw: ByteArray = ByteArray(0),
 ) {
     init { require(moves.size == 4 && pp.size == 4) { "moves y pp deben tener 4 elementos (moves=${moves.size}, pp=${pp.size})" } }
 
@@ -40,11 +47,14 @@ class Pokemon(
     override fun toString() = "Pokemon(${fields()})"
 }
 
+@Serializable
 enum class GameVersion(val gameCode: String) { EMERALD_ES("BPES") }
 
+@Serializable
 data class BagSlot(val item: Int, val quantity: Int)
 
 /** Resumen de una partida. [boxes]: 14 × 30, `null` = hueco vacío o no descifrable. [bag]: "items","key","balls","tms","berries". */
+@Serializable
 data class SaveSummary(
     val version: GameVersion, val trainerName: String, val trainerId: Int, val secretId: Int,
     val playSeconds: Long, val money: Long, val badges: Int, val pokedexOwned: Int,
@@ -53,5 +63,6 @@ data class SaveSummary(
     /** Entradas de equipo (dentro del tamaño guardado) y de caja con bytes no nulos que no descifran; no equivalen a "vacío". */
     val undecodable: Int,
     val bag: Map<String, List<BagSlot>>,
-    val saveIndex: Long,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault val saveIndex: Long = 0,
 )

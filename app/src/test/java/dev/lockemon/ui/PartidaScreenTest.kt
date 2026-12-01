@@ -1,0 +1,40 @@
+package dev.lockemon.ui
+
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import dev.lockemon.gen3.*
+import dev.lockemon.ui.partida.PartidaScreen
+import dev.lockemon.ui.theme.LockemonTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
+class PartidaScreenTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun exportShowsShowdownTextAndCopies() {
+        val zero = Stats(0, 0, 0, 0, 0, 0)
+        val mon = Pokemon(1, 3, "Hoja", "Dani", 1, 0, 100, 70, List(4) { 0 }, List(4) { 0 },
+            zero, Stats(31, 31, 31, 31, 31, 31), false, 0, 0, 5, 18, 19, null)
+        val save = SaveSummary(GameVersion.EMERALD_ES, "Dani", 3, 0, 0, 0, 0, 1, 0, 0,
+            listOf(mon), emptyList(), emptyList(), 0, emptyMap(), 1)
+        val state = roomFixture(save)
+        compose.setContent { LockemonTheme { PartidaScreen(state, TestGameData) } }
+        compose.onNodeWithText("Exportar a Showdown").performClick()
+        val expected = "Hoja (Bulbasaur)\nLevel: 5\nLonely Nature"
+        compose.onNodeWithText(expected).assertExists()
+        compose.onNodeWithText("Copiar equipo").performClick()
+        compose.onNodeWithText("Equipo copiado").assertExists()
+        val clipboard = RuntimeEnvironment.getApplication().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        assertEquals(expected, clipboard.primaryClip!!.getItemAt(0).text.toString())
+    }
+}

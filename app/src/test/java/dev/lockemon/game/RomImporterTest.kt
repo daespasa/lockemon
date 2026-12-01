@@ -1,0 +1,66 @@
+package dev.lockemon.game
+
+import android.net.Uri
+import java.io.File
+import java.security.MessageDigest
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], manifest = Config.NONE)
+class RomImporterTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val context get() = RuntimeEnvironment.getApplication()
+    private val roms get() = File(context.filesDir, "roms")
+
+    private fun fixture(code: String): ByteArray = ByteArray(512).also {
+        code.toByteArray(Charsets.US_ASCII).copyInto(it, 0xAC)
+    }
+
+    private fun uri(bytes: ByteArray): Uri = Uri.fromFile(folder.newFile().also { it.writeBytes(bytes) })
+
+    private fun sha1(bytes: ByteArray): String = MessageDigest.getInstance("SHA-1")
+        .digest(bytes).joinToString("") { "%02x".format(it) }
+
+    @Test
+    fun importRejectsWrongSha1() = runBlocking {
+        val bytes = fixture("BPES")
+        val result = RomImporter(context).import(uri(bytes), "0".repeat(40))
+        assertEquals(ImportResult.WrongRom(sha1(bytes)), result)
+        assertTrue(roms.list().isNullOrEmpty())
+    }
+
+    @Test
+    fun importRejectsOtherGameCodeEvenWithMatchingHash() = runBlocking {
+        val bytes = fixture("BPEE")
+        val result = RomImporter(context).import(uri(bytes), sha1(bytes))
+        assertEquals(ImportResult.WrongRom(sha1(bytes)), result)
+        assertTrue(roms.list().isNullOrEmpty())
+    }
+
+    @Test
+    fun importRejectsNonGba() = runBlocking {
+        val bytes = "Esto no es una cabecera GBA".encodeToByteArray()
+        assertEquals(ImportResult.NotGba, RomImporter(context).import(uri(bytes), sha1(bytes)))
+        assertTrue(roms.list().isNullOrEmpty())
+    }
+
+    @Test
+    fun importCopiesValidRom() = runBlocking {
+        val bytes = fixture("BPES")
+        val digest = sha1(bytes)
+        val expected = File(roms, "$digest.gba")
+        assertEquals(ImportResult.Ok(expected), RomImporter(context).import(uri(bytes), digest))
+        assertArrayEquals(bytes, expected.readBytes())
+        assertEquals(listOf(expected.name), roms.list()?.toList())
+    }
+}

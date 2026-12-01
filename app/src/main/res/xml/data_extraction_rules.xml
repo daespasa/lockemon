@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="lockemon_sessions.xml" />
+        <exclude domain="database" path="." />
+        <exclude domain="file" path="roms/" />
+        <exclude domain="file" path="saves/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="lockemon_sessions.xml" />
+        <exclude domain="database" path="." />
+        <exclude domain="file" path="roms/" />
+        <exclude domain="file" path="saves/" />
+    </device-transfer>
+</data-extraction-rules>

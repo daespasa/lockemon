@@ -1,5 +1,8 @@
 plugins {
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.android.application)
+    alias(libs.plugins.baselineprofile)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
@@ -12,18 +15,59 @@ android {
 
     defaultConfig {
         applicationId = "dev.lockemon"
+        ndk.abiFilters += listOf("arm64-v8a", "x86_64")
         minSdk = 26
         targetSdk = 35
         versionCode = 1
         versionName = "0.1"
     }
 
+    buildTypes.getByName("release") {
+        isMinifyEnabled = true
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
+
+    testOptions.unitTests.isIncludeAndroidResources = true
+
     buildFeatures { compose = true }
 }
 
+// Both measurement targets exercise the same offline room. Production stays on the server-backed flow.
+androidComponents.finalizeDsl { extension ->
+    listOf("nonMinifiedRelease", "benchmarkRelease").forEach { variant ->
+        extension.sourceSets.maybeCreate(variant).apply {
+            java.srcDir("src/benchmark/java")
+            manifest.srcFile("src/benchmark/AndroidManifest.xml")
+        }
+    }
+}
+
+baselineProfile {
+    automaticGenerationDuringBuild = false
+    filter { exclude("dev.lockemon.benchmark.**") }
+}
+
 dependencies {
+    implementation(libs.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
+    implementation(libs.libretrodroid)
+    implementation(libs.work.runtime)
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    implementation(libs.security.crypto)
+    ksp(libs.room.compiler)
+    testImplementation(libs.ktor.client.mock)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.kotlin.test)
     implementation(project(":core-gen3"))
     implementation(platform(libs.compose.bom))
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.compose.activity)

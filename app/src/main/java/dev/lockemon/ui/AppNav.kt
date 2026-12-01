@@ -1,0 +1,183 @@
+package dev.lockemon.ui
+
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import dev.lockemon.data.*
+import dev.lockemon.game.*
+import dev.lockemon.gen3.GrowthRate
+import dev.lockemon.ui.ajustes.CreditsScreen
+import dev.lockemon.ui.auth.AuthScreen
+import dev.lockemon.ui.diario.DiarioScreen
+import dev.lockemon.ui.partida.PartidaScreen
+import dev.lockemon.ui.sala.SalaPickerScreen
+import dev.lockemon.ui.theme.*
+import io.ktor.client.engine.okhttp.OkHttp
+import java.io.File
+import java.net.URI
+import kotlinx.coroutines.*
+
+@Composable
+fun AppNav() {
+    val context = LocalContext.current.applicationContext
+    val prefs = remember { context.getSharedPreferences("connection", 0) }
+    val debug = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+    val isEmulator = android.os.Build.FINGERPRINT.startsWith("generic") || android.os.Build.MODEL.contains("sdk_gphone")
+    val localUrl = if (isEmulator) "http://10.0.2.2:8090" else "http://127.0.0.1:8090"
+    val defaultUrl = prefs.getString("server", if (debug) localUrl else "")!!
+    var pb by remember { mutableStateOf(PocketBaseClient(defaultUrl, OkHttp.create())) }
+    val auth = remember(pb) { AuthRepository(pb, context) }
+    val db = remember { LocalDb.open(context) }
+    val repo = remember(pb) { RoomRepository(pb, db) }
+    val scope = rememberCoroutineScope()
+    var session by remember { mutableStateOf<Session?>(null) }
+    var initialized by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var roomId by rememberSaveable { mutableStateOf<String?>(null) }
+    var tab by rememberSaveable(roomId) { mutableIntStateOf(0) }
+    var credits by rememberSaveable { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
+    var reload by remember { mutableIntStateOf(0) }
+    var listFailed by remember(pb, session, roomId) { mutableStateOf(false) }
+    var rooms by remember(pb, session) { mutableStateOf(emptyList<RoomDto>()) }
+    var state by remember(roomId, pb, session) { mutableStateOf<RoomState?>(null) }
+    val data by produceState<AssetGameData?>(null, roomId != null) {
+        if (roomId != null && value == null) value = withContext(Dispatchers.IO) { AssetGameData(context) }
+    }
+    val importer = remember { RomImporter(context) }
+
+    fun fail(e: Exception) {
+        if (e is CancellationException) throw e
+        error = when (e) {
+            is PocketBaseException -> when (e.status) {
+                401, 403 -> "Comprueba la sesión y tus permisos."
+                400 -> "Revisa los datos introducidos."
+                404 -> "La sala o el código no existe."
+                else -> "El servidor respondió con el código ${e.status}."
+            }
+            is java.io.IOException -> "No se pudo conectar o leer el archivo."
+            else -> e.localizedMessage ?: "No se pudo completar la operación."
+        }
+    }
+    fun act(block: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try { block() } catch (e: Exception) { fail(e) } finally { busy = false }
+        }
+    }
+    fun checkedFile(result: ImportResult): File = when (result) {
+        is ImportResult.Ok -> result.file
+        is ImportResult.WrongRom -> throw IllegalArgumentException("Esta ROM no es la de la sala (Esmeralda en español)")
+        ImportResult.NotGba -> throw IllegalArgumentException("Elige una ROM de Game Boy Advance")
+    }
+    DisposableEffect(pb) { onDispose { pb.close() } }
+    LaunchedEffect(Unit) {
+        try {
+            session = auth.restore()
+            if (session != null && roomId == null) roomId = prefs.getString("last/${pb.endpoint}/${session!!.userId}", null)
+        } catch (e: Exception) { fail(e) } finally { initialized = true }
+    }
+    LaunchedEffect(pb, session) {
+        if (session != null) try { SnapshotUploader.resume(context, pb, db) } catch (e: Exception) { fail(e) }
+    }
+    LaunchedEffect(pb, session, roomId, playing, reload) {
+        val user = session ?: return@LaunchedEffect
+        val id = roomId
+        prefs.edit().putString("last/${pb.endpoint}/${user.userId}", id).apply()
+        if (!playing) try {
+            if (id == null) {
+                rooms = pb.list("rooms", "", RoomDto.serializer(), sort = "name")
+                listFailed = false
+            } else repo.room(id).collect { state = it }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            if (id == null) listFailed = true
+            else if (e is NoSuchElementException || e is PocketBaseException && e.status in setOf(401, 403, 404)) {
+                state = null
+                roomId = null
+            }
+            fail(e)
+        }
+    }
+    val roomPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        val sha1 = state?.room?.romSha1
+        if (uri != null && sha1 != null) act { checkedFile(importer.import(uri, sha1)); playing = true }
+    }
+    BackHandler(enabled = !playing && (credits || roomId != null)) {
+        if (credits) credits = false else roomId = null
+    }
+    val current = state
+    val gameData = data
+    Column(Modifier.fillMaxSize().systemBarsPadding()) {
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        when {
+            !initialized -> CircularProgressIndicator()
+            session == null -> AuthScreen(pb.endpoint, busy) { url, email, password, name ->
+                act {
+                    val address = URI(url)
+                    require(address.scheme in setOf("http", "https") && address.host != null &&
+                        address.userInfo == null && address.query == null && address.fragment == null) { "Introduce la dirección del servidor" }
+                    val client = if (url == pb.endpoint) pb else PocketBaseClient(url, OkHttp.create())
+                    try {
+                        val accounts = if (client === pb) auth else AuthRepository(client, context)
+                        if (name != null) accounts.register(email, password, name)
+                        val signedIn = accounts.login(email, password)
+                        prefs.edit().putString("server", url).apply()
+                        pb = client
+                        session = signedIn
+                        roomId = null
+                    } finally { if (client !== pb) client.close() }
+                }
+            }
+            roomId == null -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
+                { name, uri -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension) } },
+                { act { auth.logout(); session = null; playing = false } },
+                onRetry = if (listFailed) ({ reload++ }) else null)
+            current == null || gameData == null -> Column(Modifier.padding(20.dp)) {
+                if (error == null) CircularProgressIndicator()
+                TextButton(onClick = { reload++ }) { Text("Actualizar sala") }
+                TextButton(onClick = { roomId = null }) { Text("Volver a mis salas") }
+            }
+            credits -> CreditsScreen { credits = false }
+            else -> {
+                val rom = File(context.filesDir, "roms/${current.room.romSha1}.gba")
+                val me = current.members.firstOrNull { it.isMe }
+                if (playing && me != null) {
+                    val uploader = remember(pb, me.memberId) {
+                        SnapshotUploader.forMember(context, pb, db, me.memberId) { gameData.species(it)?.growthRate ?: GrowthRate.MEDIUM_FAST }
+                    }
+                    val serverKey = java.util.UUID.nameUUIDFromBytes(pb.endpoint.toByteArray())
+                    EmulatorScreen(rom, File(context.filesDir, "saves/$serverKey/${me.memberId}.sav"), { playing = false }, uploader::enqueue)
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = { roomId = null }) { Text("Mis salas") }
+                        Text("Código ${current.room.inviteCode}", modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically))
+                        TextButton(onClick = { credits = true }) { Text("Créditos") }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        if (tab == 0) DiarioScreen(current, gameData) {
+                            if (me == null) {
+                                error = "Actualiza la sala para cargar tu jugador"
+                                reload++
+                            } else if (rom.isFile) playing = true else roomPicker.launch(arrayOf("*/*"))
+                        } else PartidaScreen(current, gameData)
+                    }
+                    Bookmarks(listOf(Bookmark("Diario", Ink.diario, PixelIcons.map),
+                        Bookmark("Partida", Ink.partida, PixelIcons.team)), tab) { tab = it }
+                }
+            }
+        }
+    }
+    error?.let { message -> AlertDialog(onDismissRequest = { error = null }, text = { Text(message) },
+        confirmButton = { TextButton(onClick = { error = null }) { Text("Entendido") } }) }
+}

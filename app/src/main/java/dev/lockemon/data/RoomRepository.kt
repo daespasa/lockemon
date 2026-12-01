@@ -1,0 +1,159 @@
+package dev.lockemon.data
+
+import dev.lockemon.gen3.SaveSummary
+import java.net.URLEncoder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+
+@Serializable
+data class RoomDto(
+    val id: String,
+    val name: String,
+    @SerialName("rom_sha1") val romSha1: String = "",
+    @SerialName("invite_code") val inviteCode: String = "",
+    val owner: String = "",
+    val admins: List<String> = emptyList(),
+    @SerialName("graveyard_box") val graveyardBox: Int = 14,
+)
+
+@Serializable
+data class EventDto(
+    val id: String,
+    val room: String,
+    val member: String,
+    val kind: String,
+    val payload: JsonObject,
+    val created: String,
+)
+
+@Serializable
+data class MemberView(
+    val memberId: String,
+    val name: String,
+    val color: String,
+    val isMe: Boolean,
+    val badges: Int,
+    val summary: SaveSummary?,
+    val deadPids: List<Long>,
+)
+
+@Serializable
+data class RoomState(val room: RoomDto, val members: List<MemberView>, val events: List<EventDto>)
+
+@Serializable
+private data class UserProfile(val name: String, val color: String = "")
+
+@Serializable
+private data class ExpandedUser(val user: UserProfile? = null)
+
+@Serializable
+private data class MemberRecord(
+    val id: String,
+    val user: String,
+    val badges: Int = 0,
+    @SerialName("dead_pids") val deadPids: List<Long>? = null,
+    val expand: ExpandedUser? = null,
+)
+
+@Serializable
+private data class SnapshotRecord(val summary: SaveSummary? = null)
+
+class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    suspend fun create(name: String, romSha1: String): String {
+        val result = pb.post("/api/lockemon/rooms", buildJsonObject {
+            put("name", name)
+            put("rom_sha1", romSha1)
+        })
+        return result.getValue("room").jsonPrimitive.content
+    }
+
+    suspend fun join(code: String): String {
+        val result = pb.post("/api/lockemon/join", buildJsonObject { put("invite_code", code.trim().uppercase()) })
+        return result.getValue("room").jsonPrimitive.content
+    }
+
+    fun room(roomId: String): Flow<RoomState> = flow {
+        val userId = requireNotNull(pb.session).userId
+        val cache = db.roomCache()
+        cache.get(pb.endpoint, userId, roomId)?.let { emit(json.decodeFromString(RoomState.serializer(), it.stateJson)) }
+
+        // Cada conexión confirmada vuelve a consultar los cambios ocurridos durante la desconexión.
+        val filter = "room = '${recordId(roomId)}'"
+        val topics = listOf(
+            "rooms/$roomId", roomTopic("members", filter), roomTopic("events", filter),
+            roomTopic("snapshots", "member.$filter"), roomTopic("users", "members_via_user.room ?= '$roomId'"),
+        )
+        pb.subscribe(topics).map { Unit }.onStart { emit(Unit) }.conflate().map {
+            db.refreshLock(pb.endpoint, userId, roomId).withLock {
+                check(pb.session?.userId == userId)
+                val state = fetch(roomId, userId)
+                check(pb.session?.userId == userId)
+                cache.put(CachedRoom(pb.endpoint, userId, roomId, json.encodeToString(RoomState.serializer(), state)))
+                state
+            }
+        }.retryWhen { cause, attempt ->
+            if (!cause.isRetryablePocketBaseFailure()) return@retryWhen false
+            delay((1_000L shl attempt.coerceAtMost(5).toInt()).coerceAtMost(30_000L))
+            true
+        }.collect { emit(it) }
+    }.distinctUntilChanged().flowOn(Dispatchers.IO)
+
+    private suspend fun fetch(roomId: String, userId: String): RoomState {
+        val roomFilter = "room = '${recordId(roomId)}'"
+        val room = try {
+            pb.list("rooms", "id = '$roomId'", RoomDto.serializer()).singleOrNull()
+        } catch (e: PocketBaseException) {
+            if (e.status in setOf(401, 403, 404)) db.roomCache().remove(pb.endpoint, userId, roomId)
+            throw e
+        }
+        if (room == null) {
+            db.roomCache().remove(pb.endpoint, userId, roomId)
+            throw NoSuchElementException("La sala ya no está disponible")
+        }
+        val members = pb.list("members", roomFilter, MemberRecord.serializer(), sort = "id", expand = "user")
+        val views = members.map { member ->
+            val summary = pb.list(
+                "snapshots", "member = '${recordId(member.id)}'", SnapshotRecord.serializer(),
+                sort = "-created,-id", limit = 1,
+            ).firstOrNull()?.summary
+            val profile = member.expand?.user
+            MemberView(member.id, profile?.name.orEmpty(), profile?.color.orEmpty(),
+                member.user == userId, member.badges, summary, member.deadPids.orEmpty())
+        }
+        val events = pb.list("events", roomFilter, EventDto.serializer(), sort = "-created,-id")
+        return RoomState(if (room.graveyardBox == 0) room.copy(graveyardBox = 14) else room, views, events)
+    }
+
+    private fun roomTopic(collection: String, filter: String): String {
+        val options = buildJsonObject {
+            put("query", buildJsonObject {
+                put("filter", filter)
+                put("fields", "id")
+            })
+        }
+        return "$collection/*?options=" + URLEncoder.encode(options.toString(), "UTF-8")
+    }
+
+    private fun recordId(id: String): String {
+        require(id.matches(Regex("[a-zA-Z0-9]+"))) { "Identificador de PocketBase inválido" }
+        return id
+    }
+}

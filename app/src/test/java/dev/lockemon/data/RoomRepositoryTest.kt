@@ -1,0 +1,146 @@
+package dev.lockemon.data
+
+import androidx.room.Room
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.writeStringUtf8
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], manifest = Config.NONE)
+class RoomRepositoryTest {
+    private val roomId = "room00000000001"
+    private val userId = "user00000000001"
+    private val memberId = "member000000001"
+    private val eventId = "event0000000001"
+    private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
+    private val stream = ByteChannel(autoFlush = true)
+    private val eventFetches = AtomicInteger()
+    private val afterHandshakeRefresh = CompletableDeferred<Unit>()
+    private val eventTopic = CompletableDeferred<String>()
+    private val eventVisible = AtomicBoolean(false)
+    private var joinBody: String? = null
+    private lateinit var db: LocalDb
+    private lateinit var pb: PocketBaseClient
+    private lateinit var repository: RoomRepository
+
+    private val eventRecord
+        get() = """{"id":"$eventId","collectionName":"events","room":"$roomId","member":"$memberId","kind":"joined","payload":{},"created":"2026-12-01 10:00:00.000Z"}"""
+
+    @Before
+    fun setUp() = runBlocking {
+        db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), LocalDb::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val engine = MockEngine { request ->
+            val path = request.url.encodedPath
+            when {
+                path.endsWith("/auth-with-password") ->
+                    respond("""{"token":"test-token","record":{"id":"$userId","name":"Rojo","color":"#3E7A34"}}""", headers = jsonHeaders)
+                path == "/api/lockemon/join" -> {
+                    assertEquals(HttpMethod.Post, request.method)
+                    joinBody = request.body.toByteArray().decodeToString()
+                    respond("""{"room":"$roomId","member":"$memberId"}""", headers = jsonHeaders)
+                }
+                path == "/api/realtime" && request.method == HttpMethod.Get ->
+                    respond(stream, headers = headersOf(HttpHeaders.ContentType, "text/event-stream"))
+                path == "/api/realtime" && request.method == HttpMethod.Post -> {
+                    val body = Json.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonObject
+                    assertEquals("client1", body.getValue("clientId").jsonPrimitive.content)
+                    val topics = body.getValue("subscriptions").jsonArray.map { it.jsonPrimitive.content }
+                    eventTopic.complete(topics.single { it.substringBefore('?') == "events/*" })
+                    respond("", HttpStatusCode.NoContent)
+                }
+                else -> {
+                    assertEquals(HttpMethod.Get, request.method)
+                    val records = when (path) {
+                        "/api/collections/rooms/records" -> listOf(
+                            """{"id":"$roomId","name":"Sala remota","game":"emerald-es","owner":"$userId","admins":["$userId"],"rom_sha1":"${"a".repeat(40)}","graveyard_box":14,"invite_code":"ABC123"}"""
+                        )
+                        "/api/collections/events/records" -> {
+                            val items = if (eventVisible.get()) listOf(eventRecord) else emptyList()
+                            if (eventFetches.incrementAndGet() == 2) afterHandshakeRefresh.complete(Unit)
+                            items
+                        }
+                        "/api/collections/members/records", "/api/collections/snapshots/records" -> emptyList()
+                        else -> error("Petición inesperada: $path")
+                    }
+                    val page = """{"items":[${records.joinToString()}],"page":1,"perPage":100,"totalPages":1,"totalItems":${records.size}}"""
+                    respond(page, headers = jsonHeaders)
+                }
+            }
+        }
+        pb = PocketBaseClient("https://lockemon.test", engine)
+        pb.authWithPassword("rojo@example.test", "password")
+        repository = RoomRepository(pb, db)
+    }
+
+    @After
+    fun tearDown() {
+        pb.close()
+        db.close()
+    }
+
+    @Test
+    fun roomEmitsCachedThenRemote() = runBlocking {
+        val cached = RoomState(RoomDto(id = roomId, name = "Sala guardada"), emptyList(), emptyList())
+        db.roomCache().put(CachedRoom(pb.endpoint, userId, roomId, Json.encodeToString(cached)))
+        val states = withTimeout(60_000) { repository.room(roomId).take(2).toList() }
+        assertEquals(listOf("Sala guardada", "Sala remota"), states.map { it.room.name })
+    }
+
+    @Test
+    fun realtimeEventAppendsToEvents() = runBlocking {
+        val states = withTimeoutOrNull(60_000) {
+            val firstState = CompletableDeferred<Unit>()
+            launch {
+                firstState.await()
+                stream.writeStringUtf8("event: PB_CONNECT\ndata: {\"clientId\":\"client1\"}\n\n")
+                val topic = eventTopic.await()
+                afterHandshakeRefresh.await()
+                eventVisible.set(true)
+                stream.writeStringUtf8("event: $topic\ndata: {\"action\":\"create\",\"record\":$eventRecord}\n\n")
+            }
+            repository.room(roomId).onEach { firstState.complete(Unit) }.take(2).toList()
+        }
+        checkNotNull(states) { "Sin actualización SSE: suscripción=${eventTopic.isCompleted}, lecturas=${eventFetches.get()}, evento publicado=${eventVisible.get()}" }
+        assertEquals(emptyList<String>(), states.first().events.map { it.id })
+        assertEquals(listOf(eventId), states.last().events.map { it.id })
+    }
+
+    @Test
+    fun joinPostsInviteCode() = runBlocking {
+        assertEquals(roomId, repository.join("ABC123"))
+        assertEquals(buildJsonObject { put("invite_code", "ABC123") }, Json.parseToJsonElement(checkNotNull(joinBody)))
+    }
+}

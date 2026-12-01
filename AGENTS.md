@@ -19,6 +19,8 @@ Lockemon es una app Android nativa para jugar un Nuzlocke en grupo. La primera f
 
 Mantén las ROM, partidas privadas y credenciales fuera de Git. La publicación, el despliegue y los avisos externos requieren autorización específica.
 
+Para instalar el APK de juego, ejecuta primero `bash tools/fetch-core.sh` y sigue [Probar la app en local](README.md#probar-la-app-en-local). Los módulos `baselineprofile/` y `benchmark/` se ejecutan según [el procedimiento de rendimiento](docs/perf/fase-1.md).
+
 ## Al cerrar una tarea
 
 Actualiza [docs/RELEVO.md](docs/RELEVO.md) con el resultado, las pruebas ejecutadas, cualquier limitación y la siguiente acción concreta. Distingue implementación, revisión y pruebas manuales. Si el trabajo queda a medias, identifica lo que falta. Si usas Superpowers o Segundo Cerebro, enlaza o resume este mismo estado en su registro local.
