@@ -10,7 +10,7 @@ Rama de integración local `fase-1`. El [plan de implementación](superpowers/pl
 | 11 | Implementada y revisada | Botones del sistema de diseño (44 dp, verbo y objeto), `InkIconButton`, iconos Pixelarticons. |
 | 12 | Implementada, revisada y probada en móvil | Mando físico, núcleo mGBA con SHA-256 fijado, sin re-subir al abrir, SRAM estable guardada siempre. En CPH2797: el juego arranca, guarda (SRAM de 131072 bytes) y vuelve a cargar la partida al reabrirlo. |
 | 13 | Implementada y revisada | 409 visible para el jugador; el trabajo reintenta si la sesión falta o caduca. |
-| 14 | Implementada, revisada y probada en parte en móvil | En CPH2797: registro, creación de sala con la ROM BPES, código de invitación, Diario en directo (un segundo jugador por API se unió y apareció al instante). Pendiente: subida de una partida con Pokémon y evento de medalla en otro cliente (una partida sin Pokémon no se sube, por diseño). |
+| 14 | Implementada, revisada y aceptada en móvil | En CPH2797: registro, sala creada con la ROM BPES, unión por código, Diario en directo. Partida real subida 0,6 s después de guardar (Torchic nv 5 leído bien). Captura de Zigzagoon: guardado 00:44:20,42 → evento en el servidor 00:44:20,93 → visto por el otro jugador 0,5 s después (menos de 1,5 s en total). Falta repetir con una medalla. |
 | 15 | Hecha | Arranque en frío 254 ms (objetivo < 1000) y P90 de frameOverrunMs −6,1 ms (objetivo < 0) en CPH2797 con R8. Ver [rendimiento](perf/fase-1.md). |
 
 ## Estado · 2 de diciembre de 2026
@@ -19,7 +19,7 @@ Las tareas 1–15 están implementadas y revisadas, incluida la revisión final 
 
 Pendiente antes de dar el APK a amigos:
 
-1. Jugar hasta el primer Pokémon (Ruta 101) y comprobar que la partida sube y aparece la captura en otro cliente; después, una medalla en menos de 5 s.
+1. Comprobar el evento de medalla en otro cliente al ganar el primer gimnasio (la captura ya llega en menos de 1,5 s).
 2. Investigar un cierre de la pantalla de juego sin error durante la prueba en móvil (el proceso siguió vivo y la app volvió al Diario).
 3. Copia `.bak` antes de sobrescribir un `.sav` legible con una SRAM ilegible (riesgo residual de la revisión final).
 4. HTTPS o firma para la variante `release` (hoy solo la debug habla HTTP con el servidor local).
