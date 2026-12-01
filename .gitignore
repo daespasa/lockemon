@@ -7,3 +7,7 @@ node_modules/
 *.3ds
 *.sav
 .taste-skill/
+local.properties
+.gradle/
+build/
+app/src/main/jniLibs/
