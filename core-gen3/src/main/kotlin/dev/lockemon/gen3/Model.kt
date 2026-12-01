@@ -39,3 +39,16 @@ class Pokemon(
     override fun hashCode() = fields().hashCode()
     override fun toString() = "Pokemon(${fields()})"
 }
+
+enum class GameVersion(val gameCode: String) { EMERALD_ES("BPES") }
+
+data class BagSlot(val item: Int, val quantity: Int)
+
+/** Resumen de una partida. [boxes]: 14 × 30, `null` = hueco vacío o no descifrable. [bag]: "items","key","balls","tms","berries". */
+data class SaveSummary(
+    val version: GameVersion, val trainerName: String, val trainerId: Int, val secretId: Int,
+    val playSeconds: Long, val money: Long, val badges: Int, val pokedexOwned: Int,
+    val mapGroup: Int, val mapNum: Int,
+    val party: List<Pokemon>, val boxes: List<List<Pokemon?>>, val boxNames: List<String>,
+    val bag: Map<String, List<BagSlot>>,
+)
