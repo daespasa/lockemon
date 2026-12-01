@@ -80,7 +80,7 @@ object PokemonCodec {
         if (fresh || oldNick != p.nickname) Gen3Charset.encode(p.nickname, 10).copyInto(b, 0x08)
         if (fresh || oldOt != p.otName) Gen3Charset.encode(p.otName, 7).copyInto(b, 0x14)
         // bits de BoxPokemon en 0x13: bit1 hasSpecies, bit2 isEgg
-        b[0x13] = ((u8(b, 0x13) or 0x02) and 0x04.inv() or (if (p.isEgg) 0x04 else 0)).toByte()
+        b[0x13] = ((u8(b, 0x13) and 0x06.inv()) or (if (p.species != 0) 0x02 else 0) or (if (p.isEgg) 0x04 else 0)).toByte()
         val g = DATA; val a = DATA + 12; val e = DATA + 24; val m = DATA + 36
         put16(b, g, p.species); put16(b, g + 2, p.heldItem); put32(b, g + 4, p.experience); b[g + 9] = p.friendship.toByte()
         for (i in 0 until 4) { put16(b, a + i * 2, p.moves[i]); b[a + 8 + i] = p.pp[i].toByte() }

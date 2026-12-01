@@ -2,6 +2,7 @@ package dev.lockemon.gen3
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -60,6 +61,28 @@ class PokemonCodecTest {
         assertEquals(33, p.moves[0]); assertEquals(35, p.pp[0]); assertEquals(16, p.metLocation)
         assertEquals(Stats(1, 2, 3, 4, 5, 6), p.evs); assertEquals(Stats(1, 2, 3, 4, 5, 6), p.ivs)
         assertTrue(p.isEgg); assertEquals(1, p.abilitySlot)
+    }
+
+    @Test fun decodesHandBuiltPartyBlock() {
+        val b = ByteArray(100)
+        fun w16(o: Int, v: Int) { b[o] = v.toByte(); b[o + 1] = (v shr 8).toByte() }
+        // pid 0 y otId 0: clave 0 y orden GAEM, sin cifrado efectivo
+        w16(0x20, 277)                       // especie
+        w16(0x1C, 277)                       // checksum
+        b[0x54] = 22; w16(0x56, 60); w16(0x58, 65)
+        w16(0x5A, 40); w16(0x5C, 30); w16(0x5E, 35); w16(0x60, 50); w16(0x62, 33)
+        val p = assertNotNull(PokemonCodec.decode(b, 0, true))
+        assertEquals(22, p.level); assertEquals(60, p.currentHp); assertEquals(65, p.maxHp)
+        assertEquals(Stats(65, 40, 30, 35, 50, 33), p.stats)
+    }
+
+    @Test fun hasSpeciesFlagFollowsSpecies() {
+        assertEquals(0x02, PokemonCodec.encode(mon(false), false)[0x13].toInt() and 0x06)
+        assertEquals(0, PokemonCodec.encode(mon(false).copy(species = 0), false)[0x13].toInt() and 0x06)
+    }
+
+    @Test fun wrongMoveCountThrows() {
+        assertFailsWith<IllegalArgumentException> { mon(false).copy(moves = listOf(1, 2, 3)) }
     }
 
     @Test fun eggFlagDecoded() {

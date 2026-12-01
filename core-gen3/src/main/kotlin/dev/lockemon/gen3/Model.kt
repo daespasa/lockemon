@@ -6,7 +6,8 @@ data class Stats(val hp: Int, val atk: Int, val def: Int, val spe: Int, val spa:
 /**
  * Pokémon de Gen 3. [raw] son los bytes originales (80 o 100) con los 48 bytes de datos ya descifrados
  * y en orden canónico G-A-E-M; [PokemonCodec.encode] parte de ellos para conservar lo no modelado.
- * Vacío en un Pokémon nuevo. No participa en equals/hashCode/toString.
+ * Vacío en un Pokémon nuevo.
+ * [stats] (solo equipo): su `hp` refleja [maxHp] al decodificar y se ignora al codificar; [maxHp] es la única fuente de 0x58. No participa en equals/hashCode/toString.
  */
 class Pokemon(
     val pid: Long, val otId: Long, val nickname: String, val otName: String,
@@ -16,6 +17,8 @@ class Pokemon(
     val level: Int?, val currentHp: Int?, val maxHp: Int?, val stats: Stats?,   // null en Pokémon de caja
     val raw: ByteArray = ByteArray(0),
 ) {
+    init { require(moves.size == 4 && pp.size == 4) { "moves y pp deben tener 4 elementos (moves=${moves.size}, pp=${pp.size})" } }
+
     val nature: Int get() = (pid % 25).toInt()
 
     fun copy(
