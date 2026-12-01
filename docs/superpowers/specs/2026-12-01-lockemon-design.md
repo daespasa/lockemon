@@ -39,6 +39,8 @@ Es para un grupo privado de amigos. Se instala por APK, sin Google Play, y el se
 - **Repo:** privado en github.com/daespasa/lockemon, con la cuenta personal configurada solo en ese repo.
 - **ROMs y partidas:** nunca entran al repo ni al servidor como ROM. Las partidas sí se copian al servidor como respaldo y para que el admin pueda editarlas.
 - **Diseño:** «Diario de entrenador». La referencia es el prototipo `prototipos/B-Diario.dc.html` y los tokens de `DESIGN.md`. Iconos de Pixelarticons (MIT) y medallas pixel propias. Los Pokémon se muestran como fichas de color por tipo, sin sprites oficiales.
+- **ROM base:** Pokémon Esmeralda en español (código de juego `BPES`). La sala guarda el hash de la ROM esperada y la app rechaza cualquier otra. Más adelante se admitirá la versión inglesa (`BPEE`). Por eso el lector de partida, el parcheador y las tablas de textos se escriben por versión de juego, no fijados a la española. La tabla de caracteres Gen 3 debe cubrir ñ, tildes, ¿ y ¡.
+- **Fluidez como prioridad:** la app tiene que ser lo más fluida posible en Android (sección 5.5).
 - **Licencias:** mGBA (MPL-2.0), LibretroDroid (Apache-2.0), PocketBase (MIT), Pokémon Showdown (MIT). Universal Pokémon Randomizer ZX es GPL-3: si se incorpora su código, la app pasa a ser GPL-3. Al ser un repo privado repartido entre amigos que tienen acceso al código, no supone un problema.
 
 ## 4. Enfoques considerados
@@ -107,8 +109,18 @@ En el prototipo esto aparece como «se aplica al guardar». En la app el texto d
   - `tournaments` y `matches`: reglas, inscritos, cuadro, resultados y enlace al combate.
 - **Lógica en `pb_hooks`:** la ruleta y los sorteos se tiran en el servidor, no en el móvil, para que nadie haga trampa. Al llegar una snapshot nueva, el servidor compara con la anterior, genera eventos y evalúa logros y recompensas.
 - **Tiempo real:** la app se suscribe a `events`, `snapshots` y `pending_edits` de su sala.
-- **Showdown:** servidor propio de Pokémon Showdown, más el cliente web estático servido por Caddy. Cada torneo genera un formato propio de Gen 3 con sus reglas (nivel máximo, cláusulas, baneos), para que el servidor las haga cumplir. Los combates se ven en la app con una WebView. El resultado vuelve a PocketBase; el mecanismo (plugin de Showdown o lectura de registros) lo decide quien lo construya.
+- **Showdown:** servidor propio de Pokémon Showdown. Cada torneo genera un formato propio de Gen 3 con sus reglas (nivel máximo, cláusulas, baneos), para que el servidor las haga cumplir. La app juega y muestra los combates de forma nativa (sección 5.5). El cliente web, servido por Caddy, es solo respaldo. El resultado vuelve a PocketBase; el mecanismo (plugin de Showdown o lectura de registros) lo decide quien lo construya.
 - **Despliegue:** `deploy/docker-compose.yml` con Caddy, PocketBase, Showdown y el cliente de Showdown, más un `.env` de ejemplo y un README de despliegue. En local se arranca igual, usando `localhost` y la IP de la red local para el móvil.
+
+### 5.5 Fluidez
+- **Nativo de principio a fin:** Kotlin con Jetpack Compose. Nada de frameworks multiplataforma ni pantallas web dentro de la app.
+- **Emulador:** el núcleo mGBA en C dibuja con OpenGL ES en su propia superficie, a 60 fps, con el audio en su propio hilo. La UI de Compose no se redibuja mientras juegas; los controles táctiles van en una capa aparte.
+- **Combates de Showdown nativos:** en lugar de una WebView, la app habla el protocolo de texto de Showdown por WebSocket y dibuja el combate en Compose, tanto para jugar como para mirar. El cliente web de Showdown queda en el servidor solo como respaldo y para depurar.
+- **Trabajo fuera del hilo principal:** leer y editar la partida, parchear la ROM, red y base de datos local van en corrutinas sobre `Dispatchers.Default` o `Dispatchers.IO`.
+- **Arranque y desplazamiento:** perfiles de referencia (Baseline Profiles) generados con Macrobenchmark, R8 en modo completo y listas perezosas con claves estables.
+- **Pantallas de alta frecuencia:** animaciones con las APIs de Compose, que van a la tasa del dispositivo (90 o 120 Hz). Se respeta la opción de reducir animaciones.
+- **Caché local:** Room guarda la última snapshot de la sala y la actividad, así que la app pinta al instante y luego actualiza desde PocketBase en tiempo real.
+- **Objetivo medible:** cero fotogramas perdidos al desplazar el Diario en un móvil de gama media, y arranque en frío por debajo de 1 s. Se mide con Macrobenchmark en la fase 1.
 
 ## 6. Fases
 
@@ -124,10 +136,11 @@ Cada fase se puede usar por sí sola.
 2. **Recompensas y edición:** logros, ruleta en servidor, huevos y Pokémon aleatorio, monedas, editor de partida, pendientes y aplicación al reiniciar, panel de admin.
 3. **Emulador externo:** SAF, sincronización, avisos y marca en el perfil.
 4. **Randomizer:** opciones y semilla en la sala, parcheo local, comprobación del hash.
-5. **Combates y torneos:** Showdown propio, formatos por torneo, inscripción, cuadro, directos en WebView y resultados.
+5. **Combates y torneos:** Showdown propio, formatos por torneo, inscripción, cuadro, cliente de combate nativo para jugar y mirar en directo, y resultados.
 
 ## 7. Decisiones tomadas por mí (para revisar)
 
+- Los combates de Showdown se juegan y se miran con un cliente nativo en lugar de una WebView, por fluidez. Es más trabajo en la fase 5.
 - La sala de la primera versión es solo de Pokémon Esmeralda. Rojo Fuego y Verde Hoja comparten formato de partida y se añaden después con poco coste.
 - El tope de nivel es el nivel del as del próximo líder (15, 19, 24, 29, 31, 33, 42, 46), configurable por sala.
 - Las cuentas son con correo y contraseña de PocketBase; no hay inicio de sesión con Google.
