@@ -1,6 +1,6 @@
 # Lockemon: documento de diseño
 
-Fecha: 2026-12-01. Estado: pendiente de aprobación.
+Fecha: 2026-12-01. Estado: aprobado el 2026-12-01.
 
 ## 1. Qué es y por qué
 
@@ -38,7 +38,7 @@ Es para un grupo privado de amigos. Se instala por APK, sin Google Play, y el se
 - **Servidor:** todo autoalojado en un VPS con Docker Compose. Hoy no hay VPS disponible, así que el mismo Compose se usa en local para desarrollar y se despliega tal cual cuando lo haya.
 - **Repo:** privado en github.com/daespasa/lockemon, con la cuenta personal configurada solo en ese repo.
 - **ROMs y partidas:** nunca entran al repo ni al servidor como ROM. Las partidas sí se copian al servidor como respaldo y para que el admin pueda editarlas.
-- **Diseño:** «Diario de entrenador». La referencia es el prototipo `prototipos/B-Diario.dc.html` y los tokens de `DESIGN.md`. Iconos de Pixelarticons (MIT) y medallas pixel propias. Los Pokémon se muestran como fichas de color por tipo, sin sprites oficiales.
+- **Diseño:** «Diario de entrenador». La referencia es el prototipo `prototipos/B-Diario.dc.html` y los tokens de `DESIGN.md`. Pixelarticons (MIT) para los iconos de la interfaz, medallas pixel propias en el mapa y **sprites originales del juego** para Pokémon y objetos (sección 5.6). Las fichas de color por tipo del prototipo eran provisionales.
 - **ROM base:** Pokémon Esmeralda en español (código de juego `BPES`). La sala guarda el hash de la ROM esperada y la app rechaza cualquier otra. Más adelante se admitirá la versión inglesa (`BPEE`). Por eso el lector de partida, el parcheador y las tablas de textos se escriben por versión de juego, no fijados a la española. La tabla de caracteres Gen 3 debe cubrir ñ, tildes, ¿ y ¡.
 - **Fluidez como prioridad:** la app tiene que ser lo más fluida posible en Android (sección 5.5).
 - **Licencias:** mGBA (MPL-2.0), LibretroDroid (Apache-2.0), PocketBase (MIT), Pokémon Showdown (MIT). Universal Pokémon Randomizer ZX es GPL-3: si se incorpora su código, la app pasa a ser GPL-3. Al ser un repo privado repartido entre amigos que tienen acceso al código, no supone un problema.
@@ -122,6 +122,18 @@ En el prototipo esto aparece como «se aplica al guardar». En la app el texto d
 - **Caché local:** Room guarda la última snapshot de la sala y la actividad, así que la app pinta al instante y luego actualiza desde PocketBase en tiempo real.
 - **Objetivo medible:** cero fotogramas perdidos al desplazar el Diario en un móvil de gama media, y arranque en frío por debajo de 1 s. Se mide con Macrobenchmark en la fase 1.
 
+### 5.6 Datos y gráficos del juego
+El grupo quiere la iconografía y la información originales: sprites de cada Pokémon y de cada objeto, y la ficha de cada Pokémon tal como es en cada juego.
+
+- **Datos por juego:** de PokeAPI (pokeapi.co): especies, estadísticas, tipos, habilidades, movimientos aprendibles, objetos y localizaciones, filtrados por grupo de versiones (Esmeralda primero; Rojo Fuego y Verde Hoja después). Nombres y textos en español cuando PokeAPI los tenga.
+- **Efecto en combate en español:** de WikiDex (CC BY-SA 3.0). Cada ficha enlaza a su página de origen.
+- **Sprites de Pokémon:** los de la propia generación (Esmeralda: frontal, trasero, variocolor e icono de caja) desde PokeAPI/sprites. Los de Showdown para el cliente de combate.
+- **Iconos de objetos:** los sprites de objetos de PokeAPI/sprites.
+- **Retratos de entrenador:** los de Showdown, como foto de perfil.
+- **Todo dentro de la app, sin descargas en uso:** un script del repo (`tools/assets/`) descarga y procesa los datos y sprites de las versiones soportadas y los empaqueta en el APK (base de datos SQLite de solo lectura y sprites en WebP sin pérdida, escalados con vecino más cercano para que el píxel se vea nítido). Así la app no depende de servicios externos y pinta al instante. Una generación de sprites ocupa pocos MB.
+- **Pantalla de créditos:** en Ajustes, con PokeAPI, PokeAPI/sprites, WikiDex (con su licencia), Pokémon Showdown/Smogon y Pixelarticons. Si se usa, también Universal Pokémon Randomizer.
+- **Propiedad intelectual:** los sprites y nombres son de Nintendo, Game Freak y The Pokémon Company. El uso es privado, en un grupo de amigos, sin distribución pública ni ánimo de lucro, igual que PokeLocke. Si algún día se publicara, habría que revisarlo.
+
 ## 6. Fases
 
 Cada fase se puede usar por sí sola.
@@ -130,7 +142,8 @@ Cada fase se puede usar por sí sola.
    - cuentas, crear o unirse a una sala;
    - cargar tu ROM y jugar con el emulador integrado;
    - lectura de la partida al guardar y subida de la snapshot;
-   - Diario con mapa y actividad, Partida con equipo, cajas, mochila y bajas;
+   - paquete de datos y sprites de Esmeralda (sección 5.6) y pantalla de créditos;
+   - Diario con mapa y actividad, Partida con equipo, cajas, mochila y bajas, con sprites originales;
    - exportar a Showdown;
    - Compose local.
 2. **Recompensas y edición:** logros, ruleta en servidor, huevos y Pokémon aleatorio, monedas, editor de partida, pendientes y aplicación al reiniciar, panel de admin.

@@ -9,7 +9,7 @@ App Android para jugar lockes de Pokémon con amigos. Se usa con una mano, en ve
 - Un sistema: un estilo de botón, un estilo de ficha, un radio, una sombra.
 - Nada de degradados decorativos, fondos con cuadrícula o puntos, tarjetas genéricas repetidas, violeta, elementos inclinados ni animaciones en bucle.
 - Iconos de Pixelarticons (pixel art, 24×24). Las medallas son insignias pixel propias de 8×8.
-- Los Pokémon se muestran como fichas redondas del color de su tipo con las dos primeras letras de la especie (sin sprites oficiales).
+- Los Pokémon y los objetos se muestran con sus sprites originales de la generación del juego, a escala entera y sin suavizado. El color de su tipo queda como fondo de la ficha.
 
 ## Color
 
