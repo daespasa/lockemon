@@ -57,11 +57,18 @@ fun AppNav() {
     }
     val importer = remember { RomImporter(context) }
 
+    fun expire() {
+        session = null
+        playing = false
+        scope.launch { runCatching { auth.logout() } }
+    }
     fun fail(e: Exception) {
         if (e is CancellationException) throw e
         error = when (e) {
+            is SessionExpiredException -> { expire(); SESSION_EXPIRED_MESSAGE }
             is PocketBaseException -> when (e.status) {
-                401, 403 -> "Comprueba la sesión y tus permisos."
+                401 -> { expire(); SESSION_EXPIRED_MESSAGE }
+                403 -> "Comprueba tus permisos en la sala."
                 400 -> "Revisa los datos introducidos."
                 404 -> "La sala o el código no existe."
                 else -> "El servidor respondió con el código ${e.status}."
@@ -91,6 +98,15 @@ fun AppNav() {
     }
     LaunchedEffect(pb, session) {
         if (session != null) try { SnapshotUploader.resume(context, pb, db) } catch (e: Exception) { fail(e) }
+    }
+    LaunchedEffect(pb, session) {
+        val user = session ?: return@LaunchedEffect
+        db.pendingSnapshots().conflicts(pb.endpoint, user.userId).collect { count ->
+            if (count > 0) {
+                error = UPLOAD_CONFLICT_MESSAGE
+                db.pendingSnapshots().clearConflicts(pb.endpoint, user.userId)
+            }
+        }
     }
     LaunchedEffect(pb, session, roomId, playing, reload) {
         val user = session ?: return@LaunchedEffect

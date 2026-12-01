@@ -88,6 +88,14 @@ class PocketBaseClient internal constructor(
             .also { session = it }
     }
 
+    /** Renueva el token de [session] (PocketBase `auth-refresh`); 401 si ha caducado o se revocó. */
+    suspend fun authRefresh(): Session = withContext(Dispatchers.IO) {
+        val response = http.post("$endpoint/api/collections/users/auth-refresh") { authenticate() }.objectBody()
+        Session(response.getValue("token").jsonPrimitive.content,
+            response.getValue("record").jsonObject.getValue("id").jsonPrimitive.content)
+            .also { session = it }
+    }
+
     suspend fun register(email: String, password: String, name: String): Unit = withContext(Dispatchers.IO) {
         http.post("$endpoint/api/collections/users/records") {
             jsonBody(buildJsonObject {

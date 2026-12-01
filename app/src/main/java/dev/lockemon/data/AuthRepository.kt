@@ -1,6 +1,7 @@
 package dev.lockemon.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import java.io.IOException
@@ -9,25 +10,64 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-class AuthRepository(private val pb: PocketBaseClient, context: Context) {
-    private val appContext = context.applicationContext
-    private val lock = Mutex()
-    private val preferences by lazy {
+/** La sesión guardada ya no vale (401 al renovarla): se ha borrado y hay que volver a entrar. */
+class SessionExpiredException : IOException(SESSION_EXPIRED_MESSAGE)
+
+const val SESSION_EXPIRED_MESSAGE = "Tu sesión ha caducado. Vuelve a iniciar sesión"
+
+class AuthRepository internal constructor(
+    private val pb: PocketBaseClient,
+    preferences: () -> SharedPreferences,
+) {
+    constructor(pb: PocketBaseClient, context: Context) : this(pb, {
+        val appContext = context.applicationContext
         val masterKey = MasterKey.Builder(appContext).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
         EncryptedSharedPreferences.create(
             appContext, "lockemon_sessions", masterKey,
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
         )
-    }
+    })
 
+    private val lock = Mutex()
+    private val preferences by lazy(preferences)
+
+    /**
+     * Carga la sesión guardada y la renueva. Sin red se sigue con la guardada; si el servidor
+     * responde 401 se borra y se lanza [SessionExpiredException].
+     */
     suspend fun restore(): Session? = withContext(Dispatchers.IO) {
         lock.withLock {
             val token = preferences.getString("${pb.endpoint}/token", null)
             val userId = preferences.getString("${pb.endpoint}/user", null)
             pb.session = if (token != null && userId != null) Session(token, userId) else null
+            if (pb.session == null) return@withLock null
+            try {
+                save(pb.authRefresh())
+            } catch (e: PocketBaseException) {
+                if (e.status != 401) return@withLock pb.session
+                clear()
+                throw SessionExpiredException()
+            } catch (e: IOException) {
+                // Sin conexión: el token guardado puede seguir valiendo.
+            }
             pb.session
         }
+    }
+
+    private fun save(session: Session) {
+        if (!preferences.edit()
+                .putString("${pb.endpoint}/token", session.token)
+                .putString("${pb.endpoint}/user", session.userId)
+                .commit()) throw IOException("No se pudo guardar la sesión")
+    }
+
+    private fun clear() {
+        if (!preferences.edit()
+                .remove("${pb.endpoint}/token")
+                .remove("${pb.endpoint}/user")
+                .commit()) throw IOException("No se pudo cerrar la sesión")
+        pb.session = null
     }
 
     suspend fun register(email: String, password: String, name: String) = pb.register(email, password, name)
@@ -37,10 +77,7 @@ class AuthRepository(private val pb: PocketBaseClient, context: Context) {
             val previous = pb.session
             val session = pb.authWithPassword(email, password)
             try {
-                if (!preferences.edit()
-                        .putString("${pb.endpoint}/token", session.token)
-                        .putString("${pb.endpoint}/user", session.userId)
-                        .commit()) throw IOException("No se pudo guardar la sesión")
+                save(session)
             } catch (e: Exception) {
                 pb.session = previous
                 throw e
@@ -49,13 +86,5 @@ class AuthRepository(private val pb: PocketBaseClient, context: Context) {
         }
     }
 
-    suspend fun logout() = withContext(Dispatchers.IO) {
-        lock.withLock {
-            if (!preferences.edit()
-                    .remove("${pb.endpoint}/token")
-                    .remove("${pb.endpoint}/user")
-                    .commit()) throw IOException("No se pudo cerrar la sesión")
-            pb.session = null
-        }
-    }
+    suspend fun logout() = withContext(Dispatchers.IO) { lock.withLock { clear() } }
 }
