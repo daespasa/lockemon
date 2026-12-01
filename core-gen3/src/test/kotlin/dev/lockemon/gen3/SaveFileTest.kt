@@ -35,6 +35,19 @@ class SaveFileTest {
         assertEquals(5, assertNotNull(SaveFile.parse(b)).saveIndex)
     }
 
+    @Test fun rtcFooterIsParsedAndPreserved() {
+        val footer = ByteArray(16) { (0xA0 + it).toByte() }
+        val sram = SaveBuilder.build(b1, b2, st, saveIndex = 3) + footer // mGBA añade 16 bytes de RTC (0x20010)
+        val s = assertNotNull(SaveFile.parse(sram))
+        assertContentEquals(b1, s.block1)
+        val out = s.withBlocks()
+        assertEquals(0x20010, out.size)
+        assertContentEquals(footer, out.copyOfRange(0x20000, 0x20010))
+        assertEquals(4, assertNotNull(SaveFile.parse(out)).saveIndex)
+    }
+
+    @Test fun tooShortSramIsRejected() = assertNull(SaveFile.parse(ByteArray(0x1FFFF)))
+
     @Test fun emptySaveReportsNoValidSlot() =
         assertNull(SaveFile.parse(ByteArray(0x20000) { 0xFF.toByte() }))
 

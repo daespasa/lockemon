@@ -4,6 +4,7 @@ import dev.lockemon.gen3.SaveFile
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -20,9 +21,28 @@ class SaveWatcherTest {
 
     @Test
     fun watcherIgnoresUnparseableSram() = runBlocking {
-        val bytes = ByteArray(SaveFile.SRAM_SIZE) { 0xff.toByte() }
+        // Nombre heredado: la SRAM ilegible no se sube, pero sí se guarda en local.
+        val bytes = ByteArray(SaveFile.SRAM_SIZE + 16) { 0xff.toByte() }
         val watcher = SaveWatcher(read = { bytes })
-        repeat(3) { assertNull(watcher.sample()) }
+        assertNull(watcher.sample())
+        val stable = watcher.sample()
+        assertArrayEquals(bytes, stable)
+        val written = mutableListOf<ByteArray>()
+        val uploaded = mutableListOf<ByteArray>()
+        persistSram(stable!!, { written += it }, { uploaded += it })
+        assertEquals(listOf(bytes), written)
+        assertEquals(emptyList<ByteArray>(), uploaded)
+        assertNull(watcher.sample())
+    }
+
+    @Test
+    fun parseableSramIsWrittenAndUploaded() = runBlocking {
+        val bytes = sram(1)
+        val written = mutableListOf<ByteArray>()
+        val uploaded = mutableListOf<ByteArray>()
+        persistSram(bytes, { written += it }, { uploaded += it })
+        assertEquals(listOf(bytes), written)
+        assertEquals(listOf(bytes), uploaded)
     }
 
     @Test

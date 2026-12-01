@@ -2,6 +2,7 @@ package dev.lockemon.gen3
 
 /**
  * Contenedor de una SRAM de Esmeralda (128 KiB, dos ranuras de 14 secciones).
+ * mGBA 0.10+ puede añadir un pie de RTC (p. ej. 16 bytes, 0x20010): se ignora al leer y se conserva al escribir.
  * Verificado contra pret/pokeemerald `save.c` / `save.h`.
  */
 class SaveFile private constructor(
@@ -87,7 +88,7 @@ class SaveFile private constructor(
         }
 
         fun parse(sram: ByteArray): SaveFile? {
-            if (sram.size != SRAM_SIZE) return null
+            if (sram.size < SRAM_SIZE) return null
             val best = listOf(0, SLOT_B).mapNotNull { b -> scan(sram, b)?.let { Triple(b, it.first, it.second) } }
                 .maxByOrNull { it.third } ?: return null
             val (base, pos, index) = best

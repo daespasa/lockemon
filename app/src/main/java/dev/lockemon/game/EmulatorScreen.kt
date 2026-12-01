@@ -65,14 +65,15 @@ private class GameSession(
         var captured: ByteArray? = null
         val watcher = SaveWatcher(read = { captured }, seed = initial)
         var pending: ByteArray? = null
+        var sizeLogged = false
         for (request in queue) {
             captured = withTimeoutOrNull(2_000) { request.bytes.await() }
             if (request.periodic) pollInFlight.set(false)
+            if (!sizeLogged) captured?.let { Log.i("SaveWatcher", "SRAM de ${it.size} bytes"); sizeLogged = true }
             watcher.sample()?.let { pending = it }
             val stable = pending ?: continue
             try {
-                writeSave(save, stable)
-                onSave(stable)
+                persistSram(stable, { writeSave(save, it) }, onSave)
                 pending = null
                 Log.i("SaveWatcher", "emitida")
             } catch (e: CancellationException) {

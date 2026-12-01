@@ -28,7 +28,8 @@ class SaveWatcher(
             val hash = bytes?.let { MessageDigest.getInstance("SHA-1").digest(it) }
             val stable = hash != null && hash.contentEquals(previous)
             previous = hash
-            if (stable && !hash.contentEquals(emitted) && SaveFile.parse(bytes!!) != null) {
+            // Sin pasar por el parser: una SRAM que no se sabe leer (otro tamaño, pie de RTC...) también se guarda en local.
+            if (stable && !hash.contentEquals(emitted)) {
                 emitted = hash
                 bytes
             } else null
@@ -43,4 +44,10 @@ class SaveWatcher(
             delay((pollMs - start.elapsedNow().inWholeMilliseconds).coerceAtLeast(1))
         }
     }
+}
+
+/** Toda SRAM estable se escribe en local; solo una partida que el parser entiende pasa a [upload]. */
+internal suspend fun persistSram(bytes: ByteArray, write: (ByteArray) -> Unit, upload: suspend (ByteArray) -> Unit) {
+    write(bytes)
+    if (SaveFile.parse(bytes) != null) upload(bytes)
 }
