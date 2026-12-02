@@ -37,6 +37,13 @@ Las reglas configurables (Nuzlocke clásico, huevolocke, shinylocke, monotype y 
 
 ## Arquitectura
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/arquitectura/arquitectura-dark.png">
+  <img src="docs/arquitectura/arquitectura.png" alt="Arquitectura de Lockemon: el jugador juega en la app Android (Jetpack Compose y mGBA); core-gen3 lee la SRAM, Room guarda el resumen en cola y lo sube por HTTPS a Caddy, que lo pasa a PocketBase; PocketBase lo reparte por SSE al resto del grupo. tools/assets genera los datos y sprites, y Docker despliega el servidor." width="100%">
+</picture>
+
+El diagrama es [`docs/arquitectura/arquitectura.html`](docs/arquitectura/arquitectura.html), hecho con [stack-diagram](https://github.com/caru-ini/stack-diagram).
+
 ```text
 app/             App Android en Kotlin y Jetpack Compose: emulador, Diario, Partida y subida de partidas
 core-gen3/       Kotlin/JVM puro: lectura de partidas de Gen 3 y exportación a Showdown
