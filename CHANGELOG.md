@@ -1,0 +1,21 @@
+# Registro de cambios
+
+El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Semantic Versioning](https://semver.org/lang/es/).
+
+## [0.1.0] - 2026-12-02
+
+Primera versión: la sala en directo con Pokémon Esmeralda en español.
+
+### Añadido
+
+- Cuentas con registro guiado por la bienvenida del profesor, salas privadas con código de invitación y varias salas por cuenta.
+- Emulador integrado con el núcleo mGBA (SHA-256 fijado), marco de consola, menú de pausa, controles táctiles y mando físico.
+- Lectura de la partida guardada en cada guardado (equipo, cajas, mochila, Guardería, medallas y muertos) y subida del resumen con cola de reintentos.
+- Diario con mapa de progreso y actividad del grupo en directo, y Partida con la ficha de cada jugador.
+- Exportación del equipo al formato de Pokémon Showdown.
+- Copia `.sav.prev` cuando una SRAM ilegible iba a sustituir a una partida legible.
+- Servidor PocketBase con migraciones, reglas de acceso, límites de peticiones y despliegue con Docker Compose y Caddy.
+- Identidad visual: icono de candado, rótulo en pixel art, interfaz de estilo GBA y [BRAND.md](BRAND.md).
+- Perfil de arranque y macrobenchmarks: arranque en frío de 254 ms y P90 de `frameOverrunMs` de −6,1 ms en el Diario.
+
+[0.1.0]: https://github.com/daespasa/lockemon/releases/tag/v0.1.0

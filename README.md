@@ -1,20 +1,109 @@
 # Lockemon
 
-App Android para jugar lockes de Pokémon con amigos: sala compartida con el progreso de cada jugador, combates y torneos en Showdown, recompensas configurables (ruleta, huevos), randomizer con semilla común y edición de partidas guardadas por el admin.
+**Juega tus lockes con tus amigos.**
 
-Primera fase: juegos de GBA. Después, DS y 3DS.
+Lockemon es una app Android para jugar un Nuzlocke en grupo. Cada jugador juega su partida en el móvil con el emulador integrado y la sala del grupo ve al momento sus capturas, sus muertos y sus medallas. Nadie tiene que apuntar nada: la app lee la partida guardada y la publica.
 
-## Estado
+[![Licencia: GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-3E7A34)](LICENSE)
+![Android 8.0 o posterior](https://img.shields.io/badge/Android-8.0%2B-2F2A22)
+![Versión 0.1.0](https://img.shields.io/badge/versi%C3%B3n-0.1.0-F6E27A)
 
-La fase 1 está en desarrollo. Consulta el [relevo de implementación](docs/RELEVO.md) y la [guía del repositorio](AGENTS.md). El prototipo elegido es [Diario de entrenador](prototipos/B-Diario.dc.html).
+> [!IMPORTANT]
+> Lockemon es un proyecto de fans sin ánimo de lucro, sin anuncios ni pagos. No incluye ni descarga ROMs: cada jugador usa su propia copia del juego. Pokémon y todos sus nombres y gráficos pertenecen a Nintendo, Game Freak y The Pokémon Company. Este proyecto no tiene relación con ellos.
 
-Repo privado. Nunca se suben ROMs ni partidas (`.gitignore`).
+## Qué incluye la versión 0.1.0
 
-## Probar la app en local
+La primera versión cubre la sala en directo con **Pokémon Esmeralda en español** (código de juego `BPES`).
 
-1. Arranca PocketBase siguiendo la [guía del servidor](deploy/README.md).
-2. Ejecuta `bash tools/fetch-core.sh` para incorporar mGBA al APK y `./gradlew :app:assembleDebug` para compilar. Con un dispositivo conectado, `./gradlew :app:installDebug` instala la app.
-3. En la pantalla de cuenta indica la dirección de PocketBase. Desde el emulador Android, usa `http://10.0.2.2:8090`. Desde un móvil conectado por USB puedes ejecutar `adb reverse tcp:8090 tcp:8090` y usar `http://127.0.0.1:8090` en la compilación debug.
-4. Crea una cuenta. Para crear una sala, elige tu ROM de Esmeralda en español. Comparte el código con el grupo. Cada jugador que se una selecciona su copia local al tocar **Jugar**. El servidor recibe el resumen y las copias de la partida guardada.
+- **Cuentas y salas.** Registro con la bienvenida del profesor, salas privadas con código de invitación y varias salas por cuenta.
+- **Emulador integrado.** Núcleo mGBA con marco de consola, menú de pausa, controles táctiles y mando físico.
+- **Partida en directo.** Al guardar, la app lee la partida y sube un resumen: equipo, cajas, mochila, Guardería, medallas y muertos. En las pruebas, una captura llega al móvil de otro jugador en menos de 1,5 s.
+- **Diario y Partida.** Mapa de progreso y actividad del grupo, y la ficha de cada jugador con sus sprites originales.
+- **Exportar a Showdown.** El equipo se copia en formato de Pokémon Showdown.
+- **Partida a salvo.** La SRAM se escribe de forma atómica. Si una partida ilegible fuese a sustituir a una legible, se conserva una copia `.sav.prev`.
+- **Rendimiento medido.** Arranque en frío de 254 ms y desplazamiento del Diario sin fotogramas tardíos (P90 de `frameOverrunMs` de −6,1 ms) en un móvil de gama media. Ver [rendimiento](docs/perf/fase-1.md).
 
-Las pruebas locales se ejecutan con `./gradlew :core-gen3:test :app:testDebugUnitTest`. El [procedimiento de rendimiento](docs/perf/fase-1.md) cubre los perfiles y las mediciones en dispositivo físico.
+## Hoja de ruta
+
+| Fase | Contenido | Estado |
+| --- | --- | --- |
+| 1 | Base y sala en directo | **v0.1.0** |
+| 2 | Recompensas y edición: logros, ruleta, huevos, monedas, editor de partida y panel de admin | Pendiente |
+| 3 | Emulador externo con sincronización | Pendiente |
+| 4 | Randomizer con semilla común y comprobación del hash de la ROM | Pendiente |
+| 5 | Combates y torneos en un servidor de Showdown propio | Pendiente |
+
+Las reglas configurables (Nuzlocke clásico, huevolocke, shinylocke, monotype y vidas) y otros juegos de GBA, DS y 3DS llegarán después. El detalle está en la [especificación del producto](docs/superpowers/specs/2026-12-01-lockemon-design.md).
+
+## Arquitectura
+
+```text
+app/             App Android en Kotlin y Jetpack Compose: emulador, Diario, Partida y subida de partidas
+core-gen3/       Kotlin/JVM puro: lectura de partidas de Gen 3 y exportación a Showdown
+server/          PocketBase: migraciones, hooks en JavaScript y pruebas de integración
+deploy/          Docker Compose con PocketBase y Caddy, igual en local que en un VPS
+tools/           Paquete de datos y sprites de Esmeralda, núcleo mGBA y preparación del SDK
+baselineprofile/ Generador del perfil de arranque
+benchmark/       Macrobenchmarks de arranque y desplazamiento
+docs/            Especificaciones, planes, relevo entre sesiones y mediciones
+```
+
+El servidor es un único binario de PocketBase con base de datos SQLite, suscripciones en tiempo real y almacenamiento de ficheros. Funciona en cualquier VPS pequeño, sin servicios de pago.
+
+## Puesta en marcha
+
+### Requisitos
+
+- JDK 17 y Android SDK 35 (`bash tools/setup-android.sh` prepara el SDK).
+- Docker con Docker Compose para el servidor.
+- Python 3 para las pruebas del servidor y para regenerar el paquete de datos.
+- Tu propia ROM de Pokémon Esmeralda en español, que nunca se sube al repositorio.
+
+### 1. Servidor
+
+```bash
+cd deploy
+cp .env.example .env            # correo y contraseña de superusuario
+docker compose up -d --build
+```
+
+El panel queda en `http://localhost:8090/_/`. La [guía del servidor](deploy/README.md) explica el despliegue en un VPS y cómo exponerlo a tus amigos con Cloudflare Tunnel o Tailscale.
+
+### 2. App
+
+```bash
+bash tools/fetch-core.sh        # descarga el núcleo mGBA con su SHA-256 fijado
+./gradlew :app:installDebug     # con un móvil o emulador conectado
+```
+
+La versión de pruebas se conecta a `http://10.0.2.2:8090` en el emulador de Android y a `http://127.0.0.1:8090` en un móvil por USB, tras ejecutar `adb reverse tcp:8090 tcp:8090`. En **Opciones avanzadas** del registro puedes indicar otra dirección.
+
+### 3. Jugar
+
+Crea una cuenta y una sala con tu ROM de Esmeralda y comparte el código con el grupo. Cada jugador que se une elige su propia copia al tocar **Jugar**.
+
+## Pruebas
+
+```bash
+./gradlew :core-gen3:test :app:testDebugUnitTest
+LOCKEMON_API=http://127.0.0.1:8090 python3 -m unittest discover -s server/tests
+```
+
+Las pruebas del servidor crean y borran registros: ejecútalas contra una instancia local. La prueba de `core-gen3` con una partida real se activa con `LOCKEMON_TEST_SAVE=/ruta/a/partida.sav`. El [procedimiento de rendimiento](docs/perf/fase-1.md) explica cómo medir en un móvil físico.
+
+## Documentación
+
+- [Especificación del producto](docs/superpowers/specs/2026-12-01-lockemon-design.md)
+- [Identidad de marca](BRAND.md) y [sistema de diseño](DESIGN.md)
+- [Estado del desarrollo](docs/RELEVO.md)
+- [Servidor y despliegue](deploy/README.md)
+
+## Contribuir
+
+Las contribuciones son bienvenidas. Lee la [guía de contribución](CONTRIBUTING.md) y el [código de conducta](CODE_OF_CONDUCT.md) antes de abrir una issue o una pull request. Para avisar de un fallo de seguridad, sigue la [política de seguridad](SECURITY.md).
+
+## Licencia y créditos
+
+El código de Lockemon se distribuye bajo la [GNU General Public License v3.0](LICENSE).
+
+Los datos, sprites, fuentes y bibliotecas de terceros conservan sus propias licencias. La lista completa, con sus autores, está en [`CREDITS.md`](app/src/main/assets/gamedata/CREDITS.md) y en la pantalla de créditos de la app. Entre ellos están PokeAPI, pret/pokeemerald, Pixelarticons, mGBA (MPL 2.0), LibretroDroid (GPL-3.0) y PocketBase (MIT).

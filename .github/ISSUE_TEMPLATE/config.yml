@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Avisar de un fallo de seguridad
+    url: https://github.com/daespasa/lockemon/security/advisories/new
+    about: Los fallos de seguridad se avisan en privado, nunca en una issue pública.
