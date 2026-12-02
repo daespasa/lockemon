@@ -33,6 +33,11 @@ import dev.lockemon.ui.ajustes.OptionsScreen
 import dev.lockemon.ui.ajustes.ProvideGameOptions
 import dev.lockemon.ui.diario.DiarioScreen
 import dev.lockemon.ui.gba.SectionTabs
+import dev.lockemon.ui.gba.TextBox
+import dev.lockemon.ui.gba.MenuWindow
+import dev.lockemon.ui.gba.MenuOption
+import dev.lockemon.ui.gba.gbaText
+import androidx.compose.ui.window.Dialog
 import dev.lockemon.ui.gba.Section
 import dev.lockemon.ui.gba.BattleSwirl
 import dev.lockemon.ui.gba.FadeTransition
@@ -285,12 +290,14 @@ private fun AppBody(
                             { name, uri, rules -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension, rules) } },
                             { settings = true },
                             onRetry = if (listFailed) ({ reload++ }) else null)
-                        "loading" -> Column(Modifier.fillMaxSize().background(Ink.paper).padding(20.dp)) {
-                            if (error == null) CircularProgressIndicator()
-                            InkButton("Actualizar la sala", { reload++ })
-                            InkButton("Volver a mis salas", { roomId = null })
+                        "loading" -> Column(Modifier.fillMaxSize().background(GbaMenuSky).padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            TextBox(Modifier.fillMaxWidth()) { Text("Cargando la sala…", style = gbaText()) }
+                            if (error == null) CircularProgressIndicator(color = Color.White)
+                            MenuWindow(listOf(MenuOption("ACTUALIZAR LA SALA", "reload") { reload++ },
+                                MenuOption("VOLVER A MIS SALAS", "back-rooms") { roomId = null }))
                         }
-                        else -> if (current != null && gameData != null) Column(Modifier.fillMaxSize().background(Ink.paper)) {
+                        else -> if (current != null && gameData != null) Column(Modifier.fillMaxSize().background(GbaMenuSky)) {
                             val rom = File(context.filesDir, "roms/${current.room.romSha1}.gba")
                             Box(Modifier.weight(1f)) {
                                 val isAdmin = session?.userId in current.room.admins
@@ -316,8 +323,14 @@ private fun AppBody(
             }
         }
     } }
-    error?.let { message -> AlertDialog(onDismissRequest = { error = null }, text = { Text(message) },
-        confirmButton = { InkButton("Entendido", { error = null }) }) }
+    error?.let { message ->
+        Dialog(onDismissRequest = { error = null }) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextBox(Modifier.fillMaxWidth()) { Text(message, style = gbaText()) }
+                MenuWindow(listOf(MenuOption("ENTENDIDO", "ok-error") { error = null }), requestFocusOnStart = true)
+            }
+        }
+    }
 }
 
 /**

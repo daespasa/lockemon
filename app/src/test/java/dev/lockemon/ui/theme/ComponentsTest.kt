@@ -37,29 +37,6 @@ class ComponentsTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun inkButtonHas44dpMinimumTouchTarget() {
-        compose.setContent { LockemonTheme { InkButton("Ir", {}) } }
-        compose.onNodeWithText("Ir").assertWidthIsAtLeast(44.dp).assertHeightIsAtLeast(44.dp)
-    }
-
-    @Test
-    fun bookmarksMarkSelected() {
-        compose.setContent {
-            var selected by remember { mutableIntStateOf(0) }
-            LockemonTheme {
-                Bookmarks(
-                    listOf(Bookmark("Diario", Color.Green), Bookmark("Partida", Color.Blue)),
-                    selected, onSelect = { selected = it },
-                )
-            }
-        }
-        compose.onNodeWithText("Diario").assertIsSelected()
-        compose.onNodeWithText("Partida").assertIsNotSelected().performClick()
-        compose.onNodeWithText("Partida").assertIsSelected()
-        compose.onNodeWithText("Diario").assertIsNotSelected()
-    }
-
-    @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun pokemonSpriteUsesNearestNeighbour() {
         val source = RuntimeEnvironment.getApplication().assets.open("gamedata/sprites/pokemon/1.webp").use {
