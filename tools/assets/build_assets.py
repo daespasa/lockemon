@@ -38,6 +38,18 @@ def check(out: Path) -> list[str]:
     for (s,) in db.execute("SELECT sprite FROM items WHERE sprite IS NOT NULL"):
         if not (out / "sprites/items" / f"{s}.webp").exists():
             errs.append(f"falta sprite items/{s}.webp")
+    try:
+        for sec in ("MAPSEC_LITTLEROOT_TOWN", "MAPSEC_EVER_GRANDE_CITY"):
+            r = db.execute("SELECT w, h FROM region_sections WHERE id = ?", (sec,)).fetchone()
+            if not r or r[0] < 1 or r[1] < 1:
+                errs.append(f"region_sections sin {sec}")
+        if db.execute("SELECT section FROM locations WHERE name_es = 'Villa Raíz' LIMIT 1").fetchone() != ("MAPSEC_LITTLEROOT_TOWN",):
+            errs.append("locations: Villa Raíz no tiene la sección MAPSEC_LITTLEROOT_TOWN")
+    except sqlite3.OperationalError as e:
+        errs.append(f"mapa de región: {e}")
+    hoenn = out / "sprites" / "hoenn.webp"
+    if not hoenn.exists() or Image.open(hoenn).width % 8:
+        errs.append("falta sprites/hoenn.webp o su ancho no es múltiplo de 8")
     if not db.execute("SELECT 1 FROM locations WHERE name_es = 'Ruta 118'").fetchone():
         errs.append("locations no tiene la Ruta 118")
     # Datos del editor de partida: Torchic (interno 280), Arañazo (10), Gruñido (45), bolsillos.
@@ -283,6 +295,7 @@ def build(out: Path):
                 print("sprite missing:", dest, nid)
     trainers(out)
     add_editor_data(db)
+    add_map_data(db, out)
     db.commit(); db.execute("VACUUM"); db.close()
     (out / "CREDITS.md").write_text(CREDITS)
     print("downloads this run:", stats["downloads"])
@@ -295,7 +308,7 @@ Generado por `tools/assets/build_assets.py`.
 - **PokeAPI** (https://github.com/PokeAPI/pokeapi): datos (nombres, tipos, movimientos, objetos). Licencia BSD-3-Clause.
 - **PokeAPI/sprites** (https://github.com/PokeAPI/sprites): sprites de Pokémon y objetos, gracias a su trabajo.
   Se usan sin ánimo de lucro en un proyecto fan-made; todos los derechos pertenecen a Nintendo, Game Freak y The Pokémon Company.
-- **pret/pokeemerald** (https://github.com/pret/pokeemerald): tablas de especies, objetos, habilidades y mapas de Esmeralda.
+- **pret/pokeemerald** (https://github.com/pret/pokeemerald): tablas de especies, objetos, habilidades y mapas de Esmeralda, y el mapa de región del PokéNav.
 - **Pokémon Showdown / Smogon** (https://play.pokemonshowdown.com/sprites/trainers/): sprites de entrenador de Gen 3
   (profesores Oak y Abedul, Bruno y Aura). Propiedad de Nintendo, Game Freak y The Pokémon Company; uso fan-made sin ánimo de lucro.
 - **Pixelarticons** (https://github.com/halfmage/pixelarticons): iconos de interfaz. Licencia MIT.
@@ -357,18 +370,57 @@ def add_editor_data(db):
     print(f"editor: {len(rows)} movimientos por nivel")
 
 
+def add_map_data(db, out: Path):
+    """Mapa de región del PokéNav (imagen) y sección de cada mapa con su rectángulo en la rejilla (pret)."""
+    if "section" not in [r[1] for r in db.execute("PRAGMA table_info(locations)")]:
+        db.execute("ALTER TABLE locations ADD COLUMN section TEXT")
+    groups = json.loads(text("data/maps/map_groups.json"))
+    for g, gname in enumerate(groups["group_order"]):
+        for n, mapname in enumerate(groups[gname]):
+            sec = json.loads(text(f"data/maps/{mapname}/map.json")).get("region_map_section")
+            db.execute("UPDATE locations SET section = ? WHERE map_group = ? AND map_num = ?", (sec, g, n))
+    db.execute("DROP TABLE IF EXISTS region_sections")
+    db.execute("CREATE TABLE region_sections(id TEXT PRIMARY KEY, x INTEGER, y INTEGER, w INTEGER, h INTEGER)")
+    secs = json.loads(text("src/data/region_map/region_map_sections.json"))["map_sections"]
+    db.executemany("INSERT INTO region_sections VALUES (?,?,?,?,?)",
+                   [(m["id"], m["x"], m["y"], m["width"], m["height"]) for m in secs if "x" in m])
+    # Teselas de 8 bpp con la paleta en la ranura 7 (índices 112+) y mapa afín de 64×64 con un byte por tesela.
+    base = "graphics/pokenav/region_map/"
+    tiles = Image.open(io.BytesIO(fetch(PRET + base + "map.png")))
+    tilemap = fetch(PRET + base + "map.bin")
+    colors = [l for l in text(base + "map.pal").splitlines()[3:] if l.strip()]
+    pal = [0] * (112 * 3) + [int(v) for l in colors for v in l.split()]
+    cols, rows = 31, 19  # zona dibujada; el resto del mapa afín está vacío
+    img = Image.new("P", (cols * 8, rows * 8))
+    img.putpalette(pal + [0] * (768 - len(pal)))
+    per_row = tiles.width // 8
+    for i, t in enumerate(tilemap):
+        x, y = i % 64, i // 64
+        if x < cols and y < rows:
+            tx, ty = t % per_row * 8, t // per_row * 8
+            img.paste(tiles.crop((tx, ty, tx + 8, ty + 8)), (x * 8, y * 8))
+    dest = out / "sprites" / "hoenn.webp"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    img.convert("RGB").save(dest, "WEBP", lossless=True, quality=100, method=6)
+    print(f"mapa: {len(secs)} secciones, hoenn.webp {img.width}×{img.height}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--trainers", action="store_true", help="solo descarga los sprites de entrenador")
     ap.add_argument("--editor-data", action="store_true", help="solo añade al paquete existente los datos del editor de partida")
+    ap.add_argument("--map-data", action="store_true", help="solo añade al paquete existente el mapa de región")
     a = ap.parse_args()
     if a.trainers:
         trainers(a.out)
     elif a.editor_data:
         with sqlite3.connect(a.out / "emerald.db") as db:
             add_editor_data(db)
+    elif a.map_data:
+        with sqlite3.connect(a.out / "emerald.db") as db:
+            add_map_data(db, a.out)
     elif not a.check:
         build(a.out)
     errs = check(a.out)

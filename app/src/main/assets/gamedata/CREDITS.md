@@ -5,7 +5,7 @@ Generado por `tools/assets/build_assets.py`.
 - **PokeAPI** (https://github.com/PokeAPI/pokeapi): datos (nombres, tipos, movimientos, objetos). Licencia BSD-3-Clause.
 - **PokeAPI/sprites** (https://github.com/PokeAPI/sprites): sprites de Pokémon y objetos, gracias a su trabajo.
   Se usan sin ánimo de lucro en un proyecto fan-made; todos los derechos pertenecen a Nintendo, Game Freak y The Pokémon Company.
-- **pret/pokeemerald** (https://github.com/pret/pokeemerald): tablas de especies, objetos, habilidades y mapas de Esmeralda.
+- **pret/pokeemerald** (https://github.com/pret/pokeemerald): tablas de especies, objetos, habilidades y mapas de Esmeralda, y el mapa de región del PokéNav.
 - **Pokémon Showdown / Smogon** (https://play.pokemonshowdown.com/sprites/trainers/): sprites de entrenador de Gen 3
   (profesores Oak y Abedul, Bruno y Aura). Propiedad de Nintendo, Game Freak y The Pokémon Company; uso fan-made sin ánimo de lucro.
 - **Pixelarticons** (https://github.com/halfmage/pixelarticons): iconos de interfaz. Licencia MIT.
