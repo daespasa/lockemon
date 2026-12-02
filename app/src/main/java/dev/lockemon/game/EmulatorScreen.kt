@@ -34,8 +34,13 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 
+/** Crea la vista de mGBA. Las pruebas, sin el núcleo nativo, la sustituyen por una que falla al crearse. */
+internal val LocalGameView = staticCompositionLocalOf<(android.content.Context, GLRetroViewData) -> GLRetroView> {
+    { context, data -> GLRetroView(context, data) }
+}
+
 // A configuration change can recreate the screen while the previous writer drains its pause reads.
-private val pendingSaves = ConcurrentHashMap<File, Job>()
+internal val pendingSaves = ConcurrentHashMap<File, Job>()
 
 /** Each read runs on the GL thread between frames, including the final reads before pausing. */
 private class GameSession(
@@ -169,6 +174,7 @@ fun EmulatorScreen(
     val saveCallback by rememberUpdatedState(onSave)
     val exitCallback by rememberUpdatedState(onExit)
     val scope = rememberCoroutineScope()
+    val createView = LocalGameView.current
     var session by remember(romFile, sramFile) { mutableStateOf<GameSession?>(null) }
     var error by remember(romFile, sramFile) { mutableStateOf<String?>(null) }
     var exiting by remember(romFile, sramFile) { mutableStateOf(false) }
@@ -179,6 +185,8 @@ fun EmulatorScreen(
         val file = AtomicFile(sramFile)
         try {
             pendingSaves[sramFile]?.join()
+            // Se sale sin arrancar si OPCIONES pidió salir mientras se recreaba la pantalla.
+            if (exiting) return@LaunchedEffect
             val initial = withContext(Dispatchers.IO) {
                 if (file.baseFile.exists() || File(sramFile.path + ".bak").exists()) file.readFully() else null
             }
@@ -188,7 +196,7 @@ fun EmulatorScreen(
                 saveRAMState = initial
                 shader = ShaderConfig.Sharp
             }
-            session = GameSession(GLRetroView(context, config), file, initial, { saveCallback(it) }, { error = it })
+            session = GameSession(createView(context, config), file, initial, { saveCallback(it) }, { error = it })
         } catch (e: IOException) {
             error = "No se pudo abrir la partida guardada"
         } catch (e: UnsatisfiedLinkError) {
@@ -219,7 +227,8 @@ fun EmulatorScreen(
         if (!exiting) {
             Log.i("EmulatorScreen", "salir: $motivo")
             exiting = true
-            scope.leaveGame({ game?.close(motivo) }, { game?.awaitWrites() }, exitCallback)
+            // También espera a la escritura de una pantalla anterior (girar el móvil en «Guardando…»).
+            scope.leaveGame({ game?.close(motivo) }, { game?.awaitWrites(); pendingSaves[sramFile]?.join() }, exitCallback)
         }
     }
     // Atrás y el botón MODE del mando abren y cierran la pausa; se sale desde el menú.

@@ -1,0 +1,168 @@
+package dev.lockemon.ui
+
+import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import dev.lockemon.data.AuthRepository
+import dev.lockemon.data.PocketBaseClient
+import dev.lockemon.game.LocalGameView
+import dev.lockemon.game.pendingSaves
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteChannel
+import kotlinx.coroutines.Job
+import org.junit.After
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.util.UUID
+
+/** La app entera con un servidor falso; sin el núcleo de mGBA el emulador muestra su marco y el menú de pausa. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
+class AppNavTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val server = "https://lockemon.test"
+    private val sha1 = "a".repeat(40)
+    private val json = headersOf(HttpHeaders.ContentType, "application/json")
+    private val realtime = ByteChannel(autoFlush = true)
+    private lateinit var context: Context
+    private lateinit var sessions: android.content.SharedPreferences
+
+    private fun page(vararg records: String) =
+        """{"items":[${records.joinToString()}],"page":1,"perPage":100,"totalPages":1,"totalItems":${records.size}}"""
+
+    private val engine = {
+        MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/api/collections/users/auth-refresh" -> respond("""{"token":"nuevo","record":{"id":"user1"}}""", headers = json)
+                "/api/collections/rooms/records" -> respond(page(
+                    """{"id":"room1","name":"Los Cracks","game":"emerald-es","owner":"user1","admins":["user1"],"rom_sha1":"$sha1","graveyard_box":14,"invite_code":"ABC123"}"""),
+                    headers = json)
+                "/api/collections/members/records" -> respond(page(
+                    """{"id":"member1","user":"user1","badges":0,"expand":{"user":{"name":"Rojo","color":"#3E7A34"}}}"""), headers = json)
+                "/api/collections/snapshots/records", "/api/collections/events/records" -> respond(page(), headers = json)
+                // Tiempo real: la conexión queda abierta sin eventos.
+                "/api/realtime" -> respond(realtime, headers = headersOf(HttpHeaders.ContentType, "text/event-stream"))
+                else -> respond("{}", HttpStatusCode.NotFound, json)
+            }
+        }
+    }
+
+    @Before
+    fun setUp() {
+        context = compose.activity.applicationContext
+        context.getSharedPreferences("connection", 0).edit().putString("server", server).commit()
+        sessions = context.getSharedPreferences("sessions-test", 0)
+        sessions.edit().putString("$server/token", "guardado").putString("$server/user", "user1").commit()
+        File(context.filesDir, "roms").mkdirs()
+        File(context.filesDir, "roms/$sha1.gba").writeBytes(ByteArray(16))
+    }
+
+    @After
+    fun tearDown() {
+        realtime.cancel(null)
+        pendingSaves.clear()
+    }
+
+    private fun content(): @Composable () -> Unit = {
+        CompositionLocalProvider(LocalGameView provides { _, _ -> throw UnsatisfiedLinkError("sin núcleo en las pruebas") }) {
+            AppNav({ engine() }, { pb: PocketBaseClient, _: Context -> AuthRepository(pb) { sessions } })
+        }
+    }
+
+    private fun waitFor(matcher: SemanticsMatcher) =
+        compose.waitUntil(10_000) { compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun back() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertFalse("atrás no debe cerrar la app", compose.activity.isFinishing)
+    }
+
+    private fun openGame() {
+        compose.onNodeWithTag("title").performClick()
+        waitFor(hasTestTag("room-room1"))
+        compose.onNodeWithTag("room-room1").performClick()
+        waitFor(hasText("Jugar"))
+        compose.onNodeWithText("Jugar").performClick()
+        waitFor(hasTestTag("dpad"))
+    }
+
+    @Test
+    fun backNavigatesPauseAndOptionsWithoutLeavingTheGame() {
+        compose.setContent(content())
+        openGame()
+        back()
+        compose.onNodeWithText("Continuar").assertExists()
+        compose.onNodeWithText("OPCIONES").performClick()
+        compose.onNodeWithTag("option-speed").assertExists()
+        compose.onNodeWithText("Continuar").assertDoesNotExist()
+        back()
+        compose.onNodeWithTag("option-speed").assertDoesNotExist()
+        compose.onNodeWithText("Continuar").performClick()
+        compose.onNodeWithText("Continuar").assertDoesNotExist()
+        compose.onNodeWithTag("dpad").assertExists()
+        // Atrás en partida vuelve a abrir la pausa, nunca sale del juego.
+        back()
+        compose.onNodeWithText("Continuar").assertExists()
+        compose.onNodeWithTag("dpad").assertExists()
+    }
+
+    @Test
+    fun recreatingKeepsRoomsAndGame() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent(content())
+        compose.onNodeWithTag("title").performClick()
+        waitFor(hasTestTag("room-room1"))
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("title").assertDoesNotExist()
+        waitFor(hasTestTag("room-room1"))
+
+        compose.onNodeWithTag("room-room1").performClick()
+        waitFor(hasText("Jugar"))
+        compose.onNodeWithText("Jugar").performClick()
+        waitFor(hasTestTag("dpad"))
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("title").assertDoesNotExist()
+        waitFor(hasTestTag("dpad"))
+        compose.onNodeWithText("Jugar").assertDoesNotExist()
+    }
+
+    @Test
+    fun logoutInGameSurvivesRecreationWhileSaving() {
+        // Una escritura de la SRAM sin terminar, como al girar el móvil mientras pone «Guardando…».
+        val serverKey = UUID.nameUUIDFromBytes(server.toByteArray())
+        val write = Job()
+        pendingSaves[File(context.filesDir, "saves/$serverKey/member1.sav")] = write
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent(content())
+        openGame()
+        back()
+        compose.onNodeWithText("OPCIONES").performClick()
+        compose.onNodeWithTag("option-logout").performScrollTo().performClick()
+        compose.onNodeWithTag("choice-0").performClick() // SÍ
+        waitFor(hasText("Guardando la partida…"))
+        restoration.emulateSavedInstanceStateRestore()
+        waitFor(hasText("Guardando la partida…"))
+        compose.onNodeWithTag("dpad").assertExists()
+        write.complete()
+        compose.waitUntil(10_000) { sessions.getString("$server/token", null) == null }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("dpad").fetchSemanticsNodes().isEmpty() }
+        assertNull(sessions.getString("$server/user", null))
+    }
+}

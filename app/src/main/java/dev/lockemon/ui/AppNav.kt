@@ -1,5 +1,6 @@
 package dev.lockemon.ui
 
+import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,29 +29,37 @@ import dev.lockemon.ui.sala.SalaPickerScreen
 import dev.lockemon.ui.theme.*
 import dev.lockemon.ui.title.TitleGate
 import dev.lockemon.ui.welcome.WelcomeScreen
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.File
 import kotlinx.coroutines.*
 
+/** [engine] y [accounts] se sustituyen en las pruebas por un servidor y unas credenciales falsos. */
 @Composable
-fun AppNav() {
+fun AppNav(
+    engine: () -> HttpClientEngine = { OkHttp.create() },
+    accounts: (PocketBaseClient, Context) -> AuthRepository = ::AuthRepository,
+) {
     val context = LocalContext.current.applicationContext
     val store = remember { OptionsStore(context.optionsDataStore) }
     val options by store.options.collectAsState(GameOptions())
     val scope = rememberCoroutineScope()
-    ProvideGameOptions(options) { AppBody(options) { change -> scope.launch { store.update(change) } } }
+    ProvideGameOptions(options) { AppBody(options, { change -> scope.launch { store.update(change) } }, engine, accounts) }
 }
 
 @Composable
-private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOptions) -> Unit) {
+private fun AppBody(
+    options: GameOptions, saveOptions: ((GameOptions) -> GameOptions) -> Unit,
+    engine: () -> HttpClientEngine, accounts: (PocketBaseClient, Context) -> AuthRepository,
+) {
     val context = LocalContext.current.applicationContext
     val prefs = remember { context.getSharedPreferences("connection", 0) }
     val debug = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
     val isEmulator = android.os.Build.FINGERPRINT.startsWith("generic") || android.os.Build.MODEL.contains("sdk_gphone")
     val localUrl = if (isEmulator) "http://10.0.2.2:8090" else "http://127.0.0.1:8090"
     val defaultUrl = prefs.getString("server", if (debug) localUrl else "")!!
-    var pb by remember { mutableStateOf(PocketBaseClient(defaultUrl, OkHttp.create())) }
-    val auth = remember(pb) { AuthRepository(pb, context) }
+    var pb by remember { mutableStateOf(PocketBaseClient(defaultUrl, engine())) }
+    val auth = remember(pb) { accounts(pb, context) }
     val db = remember { LocalDb.open(context) }
     val repo = remember(pb) { RoomRepository(pb, db) }
     val scope = rememberCoroutineScope()
@@ -64,7 +73,8 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
     var roomId by rememberSaveable { mutableStateOf<String?>(null) }
     var tab by rememberSaveable(roomId) { mutableIntStateOf(0) }
     var credits by rememberSaveable { mutableStateOf(false) }
-    var playing by remember { mutableStateOf(false) }
+    // Partida en curso (SHA-1 de la ROM, miembro). Se guarda para seguir en el juego al girar el móvil.
+    var playing by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     var listFailed by remember(pb, session, roomId) { mutableStateOf(false) }
     var rooms by remember(pb, session) { mutableStateOf(emptyList<RoomCard>()) }
@@ -76,7 +86,7 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
 
     fun expire() {
         session = null
-        playing = false
+        playing = null
         scope.launch { runCatching { auth.logout() } }
     }
     fun fail(e: Exception) {
@@ -108,10 +118,12 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
     }
     DisposableEffect(pb) { onDispose { pb.close() } }
     LaunchedEffect(Unit) {
+        // La sesión guardada basta para entrar; se renueva después sin hacer esperar a la pantalla.
         try {
-            session = auth.restore()
+            session = auth.stored()
             if (session != null && roomId == null) roomId = prefs.getString("last/${pb.endpoint}/${session!!.userId}", null)
         } catch (e: Exception) { fail(e) } finally { initialized = true }
+        if (session != null) try { auth.refresh() } catch (e: Exception) { fail(e) }
     }
     LaunchedEffect(pb, session) {
         if (session != null) try { SnapshotUploader.resume(context, pb, db) } catch (e: Exception) { fail(e) }
@@ -129,7 +141,7 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
         val user = session ?: return@LaunchedEffect
         val id = roomId
         prefs.edit().putString("last/${pb.endpoint}/${user.userId}", id).apply()
-        if (!playing) try {
+        if (playing == null) try {
             if (id == null) {
                 rooms = pb.list("rooms", "", RoomDto.serializer(), sort = "name").map { RoomCard.of(it, runCatching { repo.cached(it.id) }.getOrNull()) }
                 listFailed = false
@@ -146,29 +158,43 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
     }
     val roomPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val sha1 = state?.room?.romSha1
-        if (uri != null && sha1 != null) act { checkedFile(importer.import(uri, sha1)); playing = true }
+        val me = state?.members?.firstOrNull { it.isMe }
+        if (uri != null && sha1 != null && me != null) act { checkedFile(importer.import(uri, sha1)); playing = sha1 to me.memberId }
     }
-    BackHandler(enabled = !playing && (credits || settings || roomId != null)) {
+    BackHandler(enabled = playing == null && (credits || settings || roomId != null)) {
         if (credits) credits = false else if (settings) settings = false else roomId = null
     }
-    val logout = { act { auth.logout(); session = null; playing = false; settings = false; credits = false } }
-    // Acción que espera a que el emulador guarde y salga (cerrar sesión o cambiar de servidor en partida).
-    var afterGame by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var emulatorShown by remember { mutableStateOf(false) }
-    fun leavingGame(block: () -> Unit) {
-        if (!emulatorShown) return block()
-        afterGame = block
+    // Cierra la sesión; con otra dirección, cambia también de servidor.
+    fun signOut(url: String) = act {
+        auth.logout()
+        session = null; playing = null; settings = false; credits = false; roomId = null
+        if (url != pb.endpoint) {
+            prefs.edit().putString("server", url).apply()
+            pb = PocketBaseClient(url, engine())
+        }
+    }
+    // Cerrar sesión o cambiar de servidor en partida: el emulador guarda y sale primero. Se guarda,
+    // así sigue pendiente si se gira el móvil mientras pone «Guardando…».
+    var leavingTo by rememberSaveable { mutableStateOf<String?>(null) }
+    fun leave(url: String) {
+        if (playing == null) return signOut(url)
+        leavingTo = url
         settings = false
         credits = false
+    }
+    // Sin partida (salió tras guardar o caducó la sesión) se hace lo pendiente.
+    LaunchedEffect(playing, leavingTo) {
+        val url = leavingTo
+        if (playing == null && url != null) { leavingTo = null; signOut(url) }
     }
     val current = state
     val gameData = data
     TitleGate(if (initialized) session != null else null, welcome = { exit ->
         // Cliente para la dirección elegida en la bienvenida; uno nuevo si no es la actual.
         suspend fun <T> withServer(url: String, block: suspend (PocketBaseClient, AuthRepository) -> T): T {
-            val client = if (url == pb.endpoint) pb else PocketBaseClient(url, OkHttp.create())
+            val client = if (url == pb.endpoint) pb else PocketBaseClient(url, engine())
             try {
-                return block(client, if (client === pb) auth else AuthRepository(client, context))
+                return block(client, if (client === pb) auth else accounts(client, context))
             } finally { if (client !== pb) client.close() }
         }
         WelcomeScreen(
@@ -183,35 +209,33 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
                     pb = client
                 }
             },
-            onDone = { session = welcomed; roomId = null },
+            onDone = { session = welcomed; roomId = null; playing = null },
             onExit = exit,
         )
     }) { AppPage(busy) {
         val me = current?.members?.firstOrNull { it.isMe }
-        val inGame = playing && me != null && current != null && gameData != null && roomId != null
-        SideEffect { emulatorShown = inGame }
+        val game = playing
         // En partida, OPCIONES y créditos se abren encima del emulador, que sigue en pausa debajo.
         Box(Modifier.fillMaxSize()) {
-            if (inGame) {
+            // Al volver a crear la pantalla (girar el móvil) el emulador espera a los datos del juego, no a la sala.
+            if (game != null && gameData != null) {
+                val (romSha1, memberId) = game
                 // El remolino se abre sobre el emulador, que arranca a la vez.
                 Box(Modifier.fillMaxSize()) {
-                    val uploader = remember(pb, me!!.memberId) {
-                        SnapshotUploader.forMember(context, pb, db, me.memberId) { gameData!!.species(it)?.growthRate ?: GrowthRate.MEDIUM_FAST }
+                    val uploader = remember(pb, memberId) {
+                        SnapshotUploader.forMember(context, pb, db, memberId) { gameData.species(it)?.growthRate ?: GrowthRate.MEDIUM_FAST }
                     }
                     val serverKey = java.util.UUID.nameUUIDFromBytes(pb.endpoint.toByteArray())
-                    EmulatorScreen(File(context.filesDir, "roms/${current!!.room.romSha1}.gba"),
-                        File(context.filesDir, "saves/$serverKey/${me.memberId}.sav"), {
-                            playing = false
-                            afterGame?.let { afterGame = null; it() }
-                        }, uploader::enqueue,
-                        onSettings = { settings = true }, covered = settings || credits, leaveNow = afterGame != null)
+                    EmulatorScreen(File(context.filesDir, "roms/$romSha1.gba"),
+                        File(context.filesDir, "saves/$serverKey/$memberId.sav"), { playing = null }, uploader::enqueue,
+                        onSettings = { settings = true }, covered = settings || credits, leaveNow = leavingTo != null)
                     var swirling by rememberSaveable { mutableStateOf(true) }
                     if (swirling) BattleSwirl({ swirling = false })
                 }
                 // Compuesto después del emulador, así atrás cierra la página y no el menú de pausa.
                 BackHandler(enabled = credits || settings) { if (credits) credits = false else settings = false }
             }
-            if (!inGame || credits || settings) {
+            if (game == null || credits || settings) {
                 val page = when {
                     credits -> "credits"
                     settings -> "settings"
@@ -223,14 +247,8 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
                 Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
                     FadeTransition(page) { when (it) {
                         "credits" -> CreditsScreen { credits = false }
-                        "settings" -> OptionsScreen(options, saveOptions, pb.endpoint, { url -> leavingGame {
-                            act {
-                                auth.logout()
-                                prefs.edit().putString("server", url).apply()
-                                session = null; playing = false; settings = false; credits = false; roomId = null
-                                pb = PocketBaseClient(url, OkHttp.create())
-                            }
-                        } }, { credits = true }, { leavingGame(logout) }) { settings = false }
+                        "settings" -> OptionsScreen(options, saveOptions, pb.endpoint, ::leave, { credits = true },
+                            { leave(pb.endpoint) }) { settings = false }
                         "picker" -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
                             { name, uri -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension) } },
                             { settings = true },
@@ -252,7 +270,7 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
                                     if (me == null) {
                                         error = "Actualiza la sala para cargar tu jugador"
                                         reload++
-                                    } else if (rom.isFile) playing = true else roomPicker.launch(arrayOf("*/*"))
+                                    } else if (rom.isFile) playing = current.room.romSha1 to me.memberId else roomPicker.launch(arrayOf("*/*"))
                                 } else PartidaScreen(current, gameData)
                             }
                             Bookmarks(listOf(Bookmark("Diario", Ink.diario, PixelIcons.map),
