@@ -21,8 +21,14 @@ Pendiente antes de dar el APK a amigos:
 
 1. Comprobar el evento de medalla en otro cliente al ganar el primer gimnasio (la captura ya llega en menos de 1,5 s).
 2. Investigar un cierre de la pantalla de juego sin error durante la prueba en móvil (el proceso siguió vivo y la app volvió al Diario). Posible causa: el giro o el modo oscuro recreaban la actividad. Desde ahora `MainActivity` declara `configChanges` y no se recrea (prueba `MainActivityTest`). Falta confirmarlo en el móvil girándolo en plena partida.
-3. Copia `.bak` antes de sobrescribir un `.sav` legible con una SRAM ilegible (riesgo residual de la revisión final).
+3. ~~Copia antes de sobrescribir un `.sav` legible con una SRAM ilegible.~~ Hecho en `c4edda2`/`e40e57e`: `keepReadableBackup` guarda `<nombre>.sav.prev` (`.bak` lo usa `AtomicFile`), con 4 pruebas en `SaveWatcherTest`.
 4. HTTPS o firma para la variante `release` (hoy solo la debug habla HTTP con el servidor local).
+
+## Identidad GBA y marca · 2 de diciembre de 2026
+
+[Plan de identidad GBA](superpowers/plans/2026-12-02-identidad-gba.md): tareas 1–7 implementadas (`ebd78e3`…`31a1563`): componentes GBA, título, bienvenida del profesor, Mis salas, OPCIONES, créditos, transiciones, Diario y marco de consola. Falta la tarea 8 (recorrido en el móvil y macrobenchmark).
+
+Marca: [`BRAND.md`](../BRAND.md) v2 aprobado. Icono de candado con Pokéball (`2719911`, decisión del usuario asumiendo el riesgo en Google Play) y rótulo LOCKEMON en papel con sombra de tinta (`fae2082`). Propuestas en `diseno/marca/`. No se publica nada hasta terminar la app entera. `MainActivity` no se recrea al girar ni con el modo oscuro (`974197b`).
 
 ## Contratos para las siguientes tareas
 
