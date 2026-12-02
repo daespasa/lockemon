@@ -240,6 +240,8 @@ private fun AppBody(
                         SnapshotUploader.forMember(context, pb, db, memberId) { gameData.species(it)?.growthRate ?: GrowthRate.MEDIUM_FAST }
                     }
                     val serverKey = java.util.UUID.nameUUIDFromBytes(pb.endpoint.toByteArray())
+                    // La sala no se escucha en partida: se cuenta lo que sigue pendiente tras aplicar al arrancar.
+                    var pendingRewards by remember(memberId) { mutableStateOf(0) }
                     EmulatorScreen(File(context.filesDir, "roms/$romSha1.gba"),
                         File(context.filesDir, "saves/$serverKey/$memberId.sav"), { playing = null }, uploader::enqueue,
                         onSettings = { settings = true }, covered = settings || credits, leaveNow = leavingTo != null,
@@ -248,8 +250,9 @@ private fun AppBody(
                             syncPending(sav, { edits.pending(memberId) },
                                 { id, result -> edits.ack(id, result == EditResult.Applied, (result as? EditResult.Failed)?.reason) },
                                 gameData) { writeSave(sav, it) }
+                            pendingRewards = edits.pending(memberId).size
                         },
-                        pendingRewards = current?.members?.firstOrNull { it.isMe }?.pendingEdits ?: 0)
+                        pendingRewards = pendingRewards)
                     var swirling by rememberSaveable { mutableStateOf(true) }
                     if (swirling) BattleSwirl({ swirling = false })
                 }

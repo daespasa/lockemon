@@ -53,7 +53,11 @@ Siguiente: recorrer Diario, Partida y juego con una sala real y girar el móvil 
 - Servidor: el VPS (`/opt/apps/lockemon`) ya tiene los hooks y las migraciones 1–8 idénticos a `main`. `pending_edits` y `locke_history` responden en `api.lockemon.es`. Los errores `1796228115_updated_pending_edits.js` del log son anteriores a `3e24bfd` y no se repiten.
 - Firma: `app/build.gradle.kts` firma el `release` si existen `LOCKEMON_STORE_FILE`, `LOCKEMON_STORE_PASSWORD`, `LOCKEMON_KEY_ALIAS` y `LOCKEMON_KEY_PASSWORD` en `~/.gradle/gradle.properties`. El almacén de claves está en `~/.keystores/lockemon-release.jks` (alias `lockemon`, SHA-256 `CC:9F:FD:61:…:6D:24:09`), fuera de Git. **Si se pierde, los jugadores no podrán actualizar la app sin desinstalarla: guarda una copia fuera del equipo.**
 - `./gradlew :app:assembleRelease` genera `app/build/outputs/apk/release/app-release.apk` (11,6 MB), verificado con `apksigner`. Instalado en el CPH2797 (antes se desinstaló el debug; copia de sus datos en `~/Documentos/lockemon-copias/`). Arranca sin errores.
-- Falta: recorrido completo con el release (registro, sala, ROM, guardado, Diario) para comprobar R8 contra el servidor real, y los pendientes 1 y 2 de la fase 1.
+- Recorrido con el release (R8) contra `api.lockemon.es` en el CPH2797, manejado por adb (botones de mando con `input gamepad keyevent --duration`; los toques simulados cerca del borde inferior abren la multitarea): registro, sala PILOTO con la ROM BPES y Nuzlocke clásico, el Diario en directo, partida nueva y guardado. Una partida sin Pokémon no se sube, como está previsto. El admin dio un Torchic y una Poción desde «Dar recompensa»; los dos se aplicaron al arrancar el juego y el servidor los marcó `applied`. Snapshot recibida unos 4 s después de guardar. Cero cierres inesperados.
+- Pendiente 2 cerrado: girar el móvil cuatro veces en plena partida mantiene el proceso, la actividad y el juego.
+- Arreglado: el aviso «Tienes recompensas pendientes» salía siempre que se entraba al juego con regalos ya aplicados, y tapaba la parte de arriba toda la partida. La sala no se escucha durante la partida, así que ahora se cuentan las ediciones que siguen pendientes después de aplicarlas.
+- Detalles vistos: la búsqueda de «Dar recompensa» distingue tildes («pocion» no encuentra Poción).
+- Falta: el evento de medalla en otro cliente (pendiente 1) y repartir el APK.
 
 ## Contratos para las siguientes tareas
 
