@@ -255,6 +255,82 @@ class ApiTest(unittest.TestCase):
             self.assertNotEqual(s, 200, body)
         self.assertEqual(self.get("members", r["member"])["lives"], 3)
 
+    def join_room(self, room_id):
+        # Como superusuario: /api/lockemon/join tiene límite de 5 cada 10 s (3_rate_limits.js).
+        u, tok = self.user()
+        m = self.make("members", {"room": room_id, "user": u["id"], "emulator_mode": "integrated"})
+        return u, tok, m["id"]
+
+    def test_bad_overrides_rejected(self):
+        u, tok = self.user()
+        s, r = call("POST", "/api/lockemon/rooms", {"name": "Mala", "rom_sha1": "a" * 40,
+                    "rules": {"overrides": {"lives": {"mode": "player", "count": 0}}}}, tok)
+        self.assertEqual(s, 400, r)
+        self.assertIn("rules.lives.count", r["message"].lower())
+        _, rooms = call("GET", "/api/collections/rooms/records?filter=" + urllib.parse.quote(f"owner='{u['id']}'"), token=self.admin)
+        self.assertEqual(rooms["items"], [])
+
+    def test_unknown_override_key_rejected(self):
+        _, tok = self.user()
+        s, r = call("POST", "/api/lockemon/rooms", {"name": "Mala", "rom_sha1": "a" * 40,
+                    "rules": {"overrides": {"foo": 1}}}, tok)
+        self.assertEqual(s, 400, r)
+        self.assertIn("rules.foo", r["message"].lower())
+
+    def test_non_admin_cannot_change_rules_or_close(self):
+        _, _, r = self.room_with_rules()
+        _, tok2, _ = self.join_room(r["room"])
+        room = r["room"]
+        self.assertEqual(call("POST", f"/api/lockemon/rooms/{room}/rules", {"preset": "altomando"}, tok2)[0], 403)
+        self.assertEqual(call("POST", f"/api/lockemon/rooms/{room}/close", {}, tok2)[0], 403)
+
+    def test_admin_changes_rules_before_start_and_lives_follow(self):
+        _, tok, r = self.room_with_rules()
+        s, out = call("POST", f"/api/lockemon/rooms/{r['room']}/rules", {"preset": "altomando"}, tok)
+        self.assertEqual(s, 200, out)
+        self.assertEqual(self.get("rooms", r["room"])["rules"]["preset"], "altomando")
+        self.assertEqual(self.get("members", r["member"])["lives"], 3)
+
+    def test_rules_locked_after_start(self):
+        _, tok, r = self.room_with_rules()
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1)]))
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1), self.mon(2)]))
+        self.assertEqual(len(self.events(r["room"], "capture")), 1)
+        s, out = call("POST", f"/api/lockemon/rooms/{r['room']}/rules", {"preset": "altomando"}, tok)
+        self.assertEqual(s, 409, out)
+
+    def test_admin_close_ranks_and_writes_history(self):
+        a, tok, r = self.room_with_rules()
+        b, tok2, mb = self.join_room(r["room"])
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1), self.mon(2)], badges=2))
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1)], badges=3))  # Pokemon 2 muere
+        self.upload(tok2, mb, self.summary(party=[self.mon(5)], badges=2, tid=7))
+        self.upload(tok2, mb, self.summary(party=[self.mon(5)], badges=3, tid=7))
+        s, out = call("POST", f"/api/lockemon/rooms/{r['room']}/close", {}, tok)
+        self.assertEqual(s, 200, out)
+        room = self.get("rooms", r["room"])
+        self.assertEqual(room["status"], "finished")
+        self.assertEqual(room["result"]["reason"], "admin")
+        self.assertFalse(room["result"].get("winner"))
+        self.assertEqual([x["member"] for x in room["result"]["ranking"]], [mb, r["member"]])
+        _, hist = call("GET", "/api/collections/locke_history/records?sort=place&filter=" + urllib.parse.quote(f"room='{r['room']}'"), token=self.admin)
+        self.assertEqual([(h["user"], h["place"], h["deaths"]) for h in hist["items"]], [(b["id"], 1, 0), (a["id"], 2, 1)])
+        self.assertEqual(len(self.events(r["room"], "locke_end")), 1)
+
+    def test_close_twice_conflicts(self):
+        _, tok, r = self.room_with_rules()
+        self.assertEqual(call("POST", f"/api/lockemon/rooms/{r['room']}/close", {}, tok)[0], 200)
+        self.assertEqual(call("POST", f"/api/lockemon/rooms/{r['room']}/close", {}, tok)[0], 409)
+
+    def test_history_visible_to_roommates_only(self):
+        _, tok, r = self.room_with_rules()
+        _, tok2, _ = self.join_room(r["room"])
+        _, stranger = self.user()
+        self.assertEqual(call("POST", f"/api/lockemon/rooms/{r['room']}/close", {}, tok)[0], 200)
+        q = "/api/collections/locke_history/records?filter=" + urllib.parse.quote(f"room='{r['room']}'")
+        self.assertEqual(len(call("GET", q, token=tok2)[1]["items"]), 2)
+        self.assertEqual(call("GET", q, token=stranger)[1]["items"], [])
+
     def test_create_room_validates_and_creates_member(self):
         u, tok = self.user()
         for body in ({"name": "", "rom_sha1": "a" * 40}, {"name": "x" * 41, "rom_sha1": "a" * 40},
