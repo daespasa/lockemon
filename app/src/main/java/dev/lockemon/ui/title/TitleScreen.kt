@@ -26,6 +26,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextAlign
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import android.app.Activity
+import android.content.ContextWrapper
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.Placeholder
@@ -40,6 +47,7 @@ import dev.lockemon.ui.gba.EmeraldFont
 import dev.lockemon.ui.gba.gbaKeys
 import dev.lockemon.ui.gba.rememberReducedMotion
 import dev.lockemon.ui.theme.PokemonSprite
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** Cielo verde esmeralda, de arriba abajo; cada banda es un color plano. Lo bastante oscuro para el texto claro. */
@@ -92,6 +100,7 @@ fun TitleScreen(onStart: () -> Unit) {
     val unit = with(density) { 3.dp.roundToPx() }.coerceAtLeast(1)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    ImmersiveWhileShown()
     val loop = rememberInfiniteTransition("title")
     val drift = if (reduced) null else loop.animateFloat(0f, 1f, infiniteRepeatable(tween(CloudCycleMs, easing = LinearEasing)), "clouds")
     val blink = if (reduced) null else loop.animateFloat(0f, 1f, infiniteRepeatable(tween(1000, easing = LinearEasing)), "blink")
@@ -113,11 +122,14 @@ fun TitleScreen(onStart: () -> Unit) {
         val h = constraints.maxHeight
         // Cada píxel del logo y del sprite ocupa un número entero de píxeles de pantalla.
         val logoPx = minOf(w * 9 / 10 / LogoPixelsWide, h / 5 / LogoPixelsHigh).coerceAtLeast(1)
-        val spriteDp = with(density) { minOf(w * 0.8f, h * 0.42f).toDp().value.toInt() }
-        val fontPx = (unit * 2 / 3 * density.fontScale).roundToInt().coerceAtLeast(1)
+        // Rayquaza un escalón entero por debajo del máximo: el logo y «PULSA START» se leen antes.
+        val spriteScale = ((minOf(w * 0.8f, h * 0.42f) / 64).toInt() - 1).coerceAtLeast(1)
+        val spriteDp = with(density) { ceil((64 * spriteScale).toDp().value).toInt() }
+        // «PULSA START» (11 letras de unos 8 píxeles) cabe siempre en el 85 % del ancho.
+        val fontPx = (unit * 4 / 3 * density.fontScale).roundToInt().coerceIn(1, maxOf(1, w * 85 / 100 / 88))
         val smallPx = (unit / 3 * density.fontScale).roundToInt().coerceAtLeast(1)
-        Column(Modifier.fillMaxSize().systemBarsPadding().padding(bottom = with(density) { (smallPx * 24 + unit * 4).toDp() }),
-            horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).fillMaxWidth().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.weight(0.6f))
             Box(contentAlignment = Alignment.TopCenter) {
                 Box(Modifier.padding(top = with(density) { (LogoPixelsHigh * logoPx * 2 / 3).toDp() })) {
@@ -139,8 +151,9 @@ fun TitleScreen(onStart: () -> Unit) {
             )
             Spacer(Modifier.weight(0.4f))
         }
-        // Franja oscura inferior, como las de los títulos de la GBA, para que el aviso se lea bien.
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(TextShade).navigationBarsPadding()
+        // Franja oscura inferior, como las de los títulos de la GBA. Se mide con su texto, así que
+        // ocupa lo que necesite con cualquier escala de fuente sin tapar «PULSA START».
+        Box(Modifier.fillMaxWidth().background(TextShade).navigationBarsPadding()
             .padding(vertical = with(density) { (unit * 2).toDp() }), contentAlignment = Alignment.Center) {
             Text(
                 buildAnnotatedString {
@@ -150,8 +163,24 @@ fun TitleScreen(onStart: () -> Unit) {
                 style = pixelText(smallPx, density).copy(shadow = null),
                 inlineContent = mapOf("copyright" to InlineTextContent(
                     Placeholder(0.5.em, 0.5.em, PlaceholderVerticalAlign.TextCenter)) { CopyrightSign() }),
+                textAlign = TextAlign.Center,
             )
         }
+        }
+    }
+}
+
+/** Pantalla completa como en la consola: oculta las barras del sistema mientras se ve el título. */
+@Composable
+private fun ImmersiveWhileShown() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }
+            .firstNotNullOfOrNull { it as? Activity }?.window ?: return@DisposableEffect onDispose {}
+        val bars = WindowCompat.getInsetsController(window, view)
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose { bars.show(WindowInsetsCompat.Type.systemBars()) }
     }
 }
 
@@ -169,8 +198,9 @@ private fun CopyrightSign() = Canvas(Modifier.fillMaxSize()) {
 /** Fuente de Esmeralda con cada píxel de la fuente (16 por em) a [px] píxeles de pantalla y sombra de uno. */
 private fun pixelText(px: Int, density: Density) = TextStyle(
     fontFamily = EmeraldFont, color = TextLight,
-    fontSize = (16 * px / (density.density * density.fontScale)).sp,
-    lineHeight = (24 * px / (density.density * density.fontScale)).sp,
+    // toSp deshace la escala de fuente (también la no lineal de Android 14) para obtener px exactos.
+    fontSize = with(density) { (16f * px).toSp() },
+    lineHeight = with(density) { (24f * px).toSp() },
     shadow = Shadow(TextShade, Offset(px.toFloat(), px.toFloat()), 0f),
 )
 

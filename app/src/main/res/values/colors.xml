@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Banda alta del cielo de la pantalla de título. -->
-    <color name="brand_sky">#FF114B47</color>
+    <color name="brand_sky">#FF0C3B3A</color>
 </resources>
