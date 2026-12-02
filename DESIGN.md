@@ -1,59 +1,66 @@
-# Lockemon: sistema de diseño «Diario de entrenador»
+# Lockemon: sistema de diseño «Ventanas Esmeralda»
 
-App Android para jugar lockes de Pokémon con amigos. Se usa con una mano, en vertical, a 390 px de ancho. El tono es un cuaderno de viaje de un entrenador de la época GBA: retro en títulos, números e insignias, muy legible en reglas, menús y formularios.
+App Android para jugar lockes de Pokémon con amigos. Se usa con una mano, en vertical, a 390 px de ancho. Tiene que parecer Pokémon Esmeralda: sus ventanas, su letra y sus colores. Cada ventana tiene su propio aspecto según la función que cumple.
 
 ## Principios
 
-- El mapa de progreso y la actividad del grupo son protagonistas. Lo demás se abre al tocar.
-- Poco texto: etiquetas cortas, estados visuales, detalles en hojas inferiores.
-- Un sistema: un estilo de botón, un estilo de ficha, un radio, una sombra.
-- Nada de degradados decorativos, fondos con cuadrícula o puntos, tarjetas genéricas repetidas, violeta, elementos inclinados ni animaciones en bucle.
-- Iconos de Pixelarticons (pixel art, 24×24). Las medallas son insignias pixel propias de 8×8.
-- Los Pokémon y los objetos se muestran con sus sprites originales de la generación del juego, a escala entera y sin suavizado. El color de su tipo queda como fondo de la ficha.
+- Un sistema: todo se construye con las ventanas de `ui/gba/`. No hay botones Material ni componentes sueltos.
+- El mapa y la actividad del grupo son lo principal. El resto se abre al tocar.
+- Poco texto: etiquetas cortas y estados en caja de texto.
+- Los Pokémon y los objetos aparecen con sus sprites originales, a escala entera y sin suavizado.
+- Los marcos se dibujan en píxeles enteros: un píxel GBA mide 3 dp redondeados a px, sin difuminado.
 
 ## Color
 
 | Token | Hex | Uso |
 |---|---|---|
-| paper | #F2F4EE | Fondo de la app, plano |
-| surface | #FFFFFF | Páginas, hojas, listas |
-| ink | #2F2A22 | Texto, bordes de 2 px, sombras duras |
-| ink-soft | #5E594E | Texto secundario (contraste AA sobre paper) |
-| route | #3E7A34 | Acción principal (verde de ruta) |
-| map-grass | #E3EDD6 | Mapa: hierba |
-| map-field | #C9DEB4 | Mapa: campo |
-| map-water | #B8D6EC | Mapa: agua |
-| trail | #8A7A5A | Mapa: camino discontinuo |
-| marker | #F6E27A | Subrayado tipo rotulador, notas adhesivas (#FFF4A8) |
-| alert | #D2503C | Bajas, en directo, castigos |
+| `GbaMenuSky` | #58A8B8 | Fondo de las pantallas de sala, Mis salas y OPCIONES |
+| `GbaInk` | #383838 | Texto, bordes y cursor |
+| `GbaShadow` | #B8B8C0 | Sombra de un píxel bajo el texto |
+| Etiqueta | #F8D030 | Código de la sala |
+| Diario | #48A040 | Pestaña y fichas del Diario |
+| Partida | #D85838 | Pestaña y fichas de Partida, bajas |
+| Premios | #D8A820 | Dar recompensa (y la sección Premios cuando exista) |
+| Admin | #7880A0 | Sección de administración (cuando exista) |
 
 Colores de jugador: Dani #D2503C, Lucía #2F78D0, Marcos #3E8A34, Irene #8A5A00.
 
-Marcapáginas de navegación: Diario #CFE6BE, Partida #C6DAF4, Premios #F8E89A, Torneos #F4C2B6, Admin #E0DCD0.
+## Letra
 
-## Tipografía
+- Una sola letra, la de Esmeralda (`R.font.emerald_pixel_vector`), en toda la app. Va en `GbaInk` con una sombra `GbaShadow` de un píxel.
+- `gbaText()` mide 24 sp, de modo que cada píxel de la letra ocupa 1,5 dp. El diálogo usa `dialogText()`, un escalón de píxel entero más grande.
+- Material usa `LockemonTypography`, con la misma letra: cuerpo de 18 sp, secundario de 16 sp y títulos de 22 a 26 sp.
+- Títulos de ficha y opciones de menú en mayúsculas, como en el juego. Los avisos, en frases normales.
 
-- Display, títulos, números y niveles: **Pixelify Sans** 700 (cifras tabulares). H1 30 px, H2 19–22 px, números grandes 18–26 px.
-- Texto, menús, formularios y botones: **Lexend** 400/600. Cuerpo 15 px, secundario 13 px, interlineado 1.4.
-- Frases en mayúscula inicial, nunca todo en mayúsculas.
+## Ventanas por función
 
-## Forma y profundidad
+| Ventana | Componente | Aspecto | Para qué |
+|---|---|---|---|
+| Menú | `MenuWindow`, `ChoiceMenu` | El marco elegido en OPCIONES → MARCO, con cursor ▶ | Acciones: JUGAR, MIS SALAS, ENVIAR… |
+| Caja de texto | `TextBox`, `DialogBox` | Borde verde azulado; ▼ si hay más | Avisos, estados y errores |
+| Letrero | `SignWindow` | Madera (marco PAPER fijo) | Cartel de la sala y marco del mapa |
+| Ficha con pestaña | `TabCard` | Cabecera del color de la sección, borde de tinta y sombra dura | Listas: equipo, cajas, eventos, entrenadores |
+| Etiqueta | `InfoTag` | Cápsula amarilla | El código de la sala |
 
-- Bordes de 2 px en ink. Radio de 12 px en fichas y botones, 20 px en la parte superior de las hojas inferiores, 50 % en fichas de Pokémon y pins.
-- Una sola sombra: dura, desplazada 3 px a la derecha y abajo, en ink, sin difuminado. Al pulsar, el botón baja 2 px y la sombra se reduce a 1 px.
-- Objetivos táctiles de 44 px como mínimo.
+Solo el menú sigue el MARCO de OPCIONES. Las demás ventanas tienen siempre el mismo aspecto, para que se distinga a simple vista qué es cada cosa.
 
-## Componentes
+## Pestañas
 
-- **Botón:** blanco con borde y sombra dura; el principal en verde route con texto blanco. Siempre verbo y objeto («Girar la ruleta», «Copiar equipo»).
-- **Marcapáginas (navegación inferior):** cinco pestañas de papel de color pegadas al borde inferior; la activa sube 10 px.
-- **Pestañas de índice:** pestañas de cuaderno con la esquina superior redondeada sobre una página blanca.
-- **Línea de lista:** 56 px de alto, separador de 1 px #CFD8C2.
-- **Nota adhesiva:** amarillo #FFF4A8, borde y sombra dura, para lo pendiente de aplicar al guardado.
-- **Interruptor:** cápsula con borde de 2 px, verde claro #9BD08E cuando está activo.
-- **Pin de jugador:** gota con el color del jugador y su inicial; el tuyo lleva un aro blanco y otro de tinta.
+- **Secciones (`SectionTabs`):** carpetas de colores en el borde inferior, cada una con el icono de un objeto del juego (mapa, Poké Ball, estuche de monedas y llave tarjeta). La activa es más alta y tiene el color pleno. Una franja de su color separa las pestañas del contenido.
+- **Páginas (`SmallTabs`):** pestañas pequeñas con el color de la sección para cambiar de página dentro de una pantalla (EQUIPO, CAJAS, MOCHILA, BAJAS; OBJETO, POKÉMON, HUEVO).
+
+## Otros elementos
+
+- **Pin de jugador:** gota con el color del jugador y su inicial. El tuyo lleva un aro blanco y otro de tinta.
 - **Sello de medalla:** círculo con borde discontinuo del color de la medalla.
+- **Teclado de nombre:** páginas MAYÚS, minús y OTROS (cifras y signos). La tecla de comandos y SELECT pasan de página.
+
+## Accesibilidad
+
+- Objetivos táctiles de 44 dp como mínimo. Las opciones de menú tienen el rol de botón y las pestañas el de pestaña.
+- Todo se maneja con mando: la cruceta mueve el cursor, A elige y B vuelve.
+- Con un ancho menor de 380 dp o con la letra del sistema grande, el menú y la caja de estado se ponen uno encima del otro.
 
 ## Movimiento
 
-Solo como respuesta a una acción: la medalla cae como un sello (0,5 s), las hojas suben (0,22 s), la ruleta gira 3,2 s con frenado. Con movimiento reducido, todo queda quieto.
+Solo como respuesta a una acción: el texto aparece letra a letra, las transiciones funden a negro o hacen el remolino de combate, y la medalla cae como un sello. Con movimiento reducido, todo queda quieto.

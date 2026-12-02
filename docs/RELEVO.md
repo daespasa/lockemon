@@ -59,6 +59,21 @@ Siguiente: recorrer Diario, Partida y juego con una sala real y girar el móvil 
 - Detalles vistos: la búsqueda de «Dar recompensa» distingue tildes («pocion» no encuentra Poción).
 - Falta: el evento de medalla en otro cliente (pendiente 1) y repartir el APK.
 
+## Antes del piloto · 1. Coherencia visual · 2 de diciembre de 2026
+
+Rama `piloto/coherencia-visual` (worktree `../lockemon-piloto`), sin fusionar en `main`. Plan: `docs/superpowers/plans/2026-12-02-coherencia-visual.md`; diseño de los proyectos 2 a 6 en `docs/superpowers/specs/2026-12-02-antes-del-piloto-design.md`, con un plan para cada uno.
+
+- **Implementado:**
+  - Ventanas por función en `ui/gba/` (`MenuWindow`, `TextBox`, `SignWindow`, `TabCard`, `InfoTag`) y pestañas `SectionTabs` y `SmallTabs`.
+  - La letra de Esmeralda se usa en toda la app. Se han quitado Lexend, Pixelify Sans y los componentes del Diario de entrenador.
+  - Diario, ficha del jugador, Dar recompensa (el buscador ya no distingue tildes), Partida, carga y errores con el nuevo estilo.
+  - En la bienvenida, el profesor está centrado, el teclado tiene la página OTROS (cifras y signos; SELECT cambia de página) y el nombre admite 12 caracteres.
+  - DESIGN.md está reescrito.
+- **Pruebas:** `./gradlew :app:testDebugUnitTest` pasa entero.
+- **En el móvil (CPH2797, release firmado):** revisados el Diario de PILOTO (letrero, código, mapa, menú, estado y fichas) y Partida (pestañas y Cajas con Torchic). Pendiente en el móvil: la bienvenida con un nombre de 12 caracteres, Dar recompensa y OPCIONES.
+- **Sin hacer:** el macrobenchmark de `docs/perf/fase-1.md`.
+- **Siguiente:** plan `2026-12-02-compartir-codigo.md`. Tocar el VPS sigue requiriendo autorización.
+
 ## Contratos para las siguientes tareas
 
 - Reglamento (`rooms.rules`, versión 1): lo resuelve `server/pb_hooks/lib/rules.js` a partir de `{ preset, overrides }`. Reglamentos de serie `tranquila`, `clasico` (por defecto) y `altomando`. Claves: `lives {mode none|player|group, count}`, `levelCap {mode free|leader|fixed, level}`, `ending hall_of_fame|admin`, `afterBadge`, `eggEvery`, `randomMonEvery`, `noLegendaries`, `coins`, `shop`, `roulette`. Un override desconocido o fuera de rango da 400 con `rules.<campo>`.
