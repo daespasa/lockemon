@@ -91,6 +91,8 @@ class AppNavTest {
         PendingInvite.code.value = "XYZ789"
         compose.setContent(content())
         compose.onNodeWithTag("title").performClick()
+        waitFor(hasTestTag("menu-join-invite"))
+        compose.onNodeWithTag("menu-join-invite").performClick()
         waitFor(hasTestTag("tag-code"))
         compose.onNodeWithText("ABC123").assertExists()
         assertEquals(null, PendingInvite.code.value)
@@ -102,6 +104,8 @@ class AppNavTest {
         PendingInvite.code.value = "XYZ789"
         compose.setContent(content())
         compose.onNodeWithTag("title").performClick()
+        waitFor(hasTestTag("menu-join-invite"))
+        compose.onNodeWithTag("menu-join-invite").performClick()
         waitFor(hasText("La sala o el código no existe."))
     }
 
@@ -113,6 +117,19 @@ class AppNavTest {
         compose.onNodeWithTag("title").performClick()
         compose.waitForIdle()
         assertEquals("XYZ789", PendingInvite.code.value)
+        compose.onNodeWithTag("menu-join-invite").assertDoesNotExist()
+    }
+
+    @Test
+    fun inviteCanBeDeclined() {
+        PendingInvite.code.value = "XYZ789"
+        compose.setContent(content())
+        compose.onNodeWithTag("title").performClick()
+        waitFor(hasTestTag("menu-skip-invite"))
+        compose.onNodeWithTag("menu-skip-invite").performClick()
+        compose.waitForIdle()
+        assertEquals(null, PendingInvite.code.value)
+        compose.onNodeWithTag("tag-code").assertDoesNotExist()
     }
 
     private fun content(): @Composable () -> Unit = {

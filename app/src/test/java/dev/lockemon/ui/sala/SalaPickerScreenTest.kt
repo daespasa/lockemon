@@ -5,6 +5,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import dev.lockemon.data.RoomDto
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,5 +55,16 @@ class SalaPickerScreenTest {
         compose.onNodeWithTag("cursor-action-2", useUnmergedTree = true).assertExists()
         compose.onRoot().performKeyInput { pressKey(Key.ButtonA) }
         compose.runOnIdle { assertEquals(1, options) }
+    }
+
+    @Test
+    fun scanOptionWhenAvailable() {
+        var scans = 0
+        var scanner by androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
+        compose.setContent { SalaPickerScreen(emptyList(), false, {}, {}, { _, _, _ -> }, {}, onScan = scanner) }
+        compose.onNodeWithText("ESCANEAR UN QR").assertDoesNotExist()
+        scanner = { scans++ }
+        compose.onNodeWithText("ESCANEAR UN QR").performClick()
+        org.junit.Assert.assertEquals(1, scans)
     }
 }

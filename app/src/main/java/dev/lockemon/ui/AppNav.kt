@@ -4,6 +4,12 @@ import android.widget.Toast
 import android.content.Intent
 import dev.lockemon.share.inviteText
 import dev.lockemon.share.PendingInvite
+import dev.lockemon.share.codeFromLink
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import dev.lockemon.ui.sala.InviteWindow
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -134,13 +140,8 @@ private fun AppBody(
             try { block() } catch (e: Exception) { fail(e) } finally { busy = false }
         }
     }
-    // Enlace de invitación: se une en cuanto hay sesión y no hay partida abierta (no se corta el juego).
+    // Enlace o QR de invitación: se pregunta en cuanto hay sesión y no hay partida abierta (no se corta el juego).
     val invite by PendingInvite.code.collectAsState()
-    LaunchedEffect(session, playing, invite, busy) {
-        val code = invite ?: return@LaunchedEffect
-        if (session == null || playing != null || busy) return@LaunchedEffect
-        act { PendingInvite.code.value = null; roomId = repo.join(code) }
-    }
     fun checkedFile(result: ImportResult): File = when (result) {
         is ImportResult.Ok -> result.file
         is ImportResult.WrongRom -> throw IllegalArgumentException("Esta ROM no es la de la sala (Esmeralda en español)")
@@ -300,7 +301,17 @@ private fun AppBody(
                         "picker" -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
                             { name, uri, rules -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension, rules) } },
                             { settings = true },
-                            onRetry = if (listFailed) ({ reload++ }) else null)
+                            onRetry = if (listFailed) ({ reload++ }) else null,
+                            onScan = if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) != ConnectionResult.SUCCESS) null
+                            else ({
+                                GmsBarcodeScanning.getClient(context, GmsBarcodeScannerOptions.Builder()
+                                    .setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()).startScan()
+                                    .addOnSuccessListener { code ->
+                                        val raw = code.rawValue
+                                        val found = codeFromLink(raw) ?: raw?.trim()?.uppercase()?.takeIf { it.matches(Regex("[A-HJ-NP-Z2-9]{6}")) }
+                                        if (found != null) PendingInvite.code.value = found else error = "Ese QR no es una invitación de Lockemon."
+                                    }
+                            }))
                         "loading" -> Column(Modifier.fillMaxSize().background(GbaMenuSky).padding(20.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             TextBox(Modifier.fillMaxWidth()) { Text("Cargando la sala…", style = gbaText()) }
@@ -341,6 +352,16 @@ private fun AppBody(
             }
         }
     } }
+    val asking = invite?.takeIf { session != null && playing == null && error == null }
+    if (asking != null) Dialog(onDismissRequest = { PendingInvite.code.value = null }) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextBox(Modifier.fillMaxWidth()) { Text("¿Quieres unirte a la sala con el código $asking?", style = gbaText()) }
+            MenuWindow(listOf(
+                MenuOption("UNIRME", "join-invite") { PendingInvite.code.value = null; act { roomId = repo.join(asking) } },
+                MenuOption("AHORA NO", "skip-invite") { PendingInvite.code.value = null },
+            ), requestFocusOnStart = true)
+        }
+    }
     error?.let { message ->
         Dialog(onDismissRequest = { error = null }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

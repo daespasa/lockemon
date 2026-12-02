@@ -62,6 +62,8 @@ data class RoomCard(val room: RoomDto, val players: Int?, val badges: Int?, val 
 fun SalaPickerScreen(
     rooms: List<RoomCard>, busy: Boolean, onRoom: (String) -> Unit, onJoin: (String) -> Unit,
     onCreate: (String, Uri, RulesChoice) -> Unit, onOptions: () -> Unit, onRetry: (() -> Unit)? = null,
+    /** Lector de QR del sistema; null si el móvil no tiene Google Play. */
+    onScan: (() -> Unit)? = null,
 ) {
     var mode by rememberSaveable { mutableIntStateOf(NONE) }
     var code by rememberSaveable { mutableStateOf("") }
@@ -80,6 +82,7 @@ fun SalaPickerScreen(
     val actions = buildList {
         if (onRetry != null) add("VOLVER A CARGAR" to onRetry)
         add("UNIRSE CON UN CÓDIGO" to { mode = JOIN })
+        if (onScan != null) add("ESCANEAR UN QR" to onScan)
         add("CREAR SALA" to { mode = NAME })
         add("OPCIONES" to onOptions)
     }
