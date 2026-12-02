@@ -21,8 +21,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.lockemon.data.*
 import dev.lockemon.gen3.*
-import dev.lockemon.ui.gba.GbaWindow
-import dev.lockemon.ui.gba.gbaText
+import androidx.compose.foundation.clickable
+import dev.lockemon.ui.gba.*
 import dev.lockemon.ui.theme.*
 import kotlinx.serialization.json.*
 
@@ -40,9 +40,9 @@ private val types = mapOf(
 internal fun typeLabel(type: String) = types[type]?.first ?: type
 
 @Composable
-internal fun PokemonLine(mon: Pokemon, data: GameData) {
+internal fun PokemonLine(mon: Pokemon, data: GameData, onClick: (() -> Unit)? = null) {
     val species = data.species(mon.species)
-    Line {
+    LineRow(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier) {
         Box(Modifier.size(48.dp).background(types[species?.types?.firstOrNull()]?.second ?: Ink.paper, CircleShape)
             .border(2.dp, Ink.ink, CircleShape), contentAlignment = Alignment.Center) {
             if (mon.isEgg) Icon(PixelIcons.egg, null, Modifier.size(24.dp), tint = Ink.ink)
@@ -68,13 +68,19 @@ internal fun DeathLine(pid: Long, events: List<EventDto>, member: MemberView, da
     val event = events.firstOrNull { it.member == member.memberId && it.kind == "death" && it.payload["pid"]?.jsonPrimitive?.longOrNull == pid }
     val mon = member.summary?.let { summary -> summary.party.find { it.pid == pid } ?: summary.boxes.asSequence().flatten().filterNotNull().find { it.pid == pid } }
     val species = (event?.payload?.get("species")?.jsonPrimitive?.intOrNull ?: mon?.species)?.let(data::species)
-    Line {
+    LineRow {
         species?.let { PokemonSprite(it.nationalId, sizeDp = 48, hop = true) }
         Text(event?.payload?.get("nickname")?.jsonPrimitive?.contentOrNull?.ifBlank { null }
             ?: mon?.nickname?.ifBlank { null } ?: species?.nameEs ?: "Pokémon $pid", Modifier.padding(8.dp), style = gbaText())
         if (species != null) Text(species.nameEs, style = MaterialTheme.typography.bodySmall, color = Ink.inkSoft)
     }
 }
+
+@Composable
+private fun LineRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) =
+    Row(modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+
+private val PAGES = listOf("EQUIPO", "CAJAS", "MOCHILA", "BAJAS")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,50 +89,63 @@ fun PartidaScreen(state: RoomState, data: GameData) {
     val save = member?.summary
     var tab by rememberSaveable(state.room.id) { mutableIntStateOf(0) }
     var export by rememberSaveable(state.room.id) { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Text("Mi partida", style = gbaText(), modifier = Modifier.padding(vertical = 12.dp))
-        IndexTabs(listOf("Equipo", "Cajas", "Mochila", "Bajas"), tab) { tab = it }
+    val color = Section.PARTIDA.color
+    Column(Modifier.fillMaxSize().background(GbaMenuSky).padding(horizontal = 12.dp)) {
+        Box(Modifier.padding(vertical = 10.dp)) {
+            SmallTabs(PAGES, tab, color, { "page-${PAGES[it]}" }) { tab = it }
+        }
         key(tab) {
-            GbaWindow(modifier = Modifier.fillMaxSize()) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(4.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (save == null && tab != 3) {
-                    item("empty") { Text("Partida sin empezar") }
+                    item("empty") { TextBox(Modifier.fillMaxWidth()) { Text("Aún no has guardado.", style = gbaText()) } }
                 } else when (tab) {
                     0 -> {
                         val party = save!!.party
-                        if (party.isEmpty()) item("empty") { Text("Partida sin empezar") }
-                        itemsIndexed(party, key = { i, m -> "party-$i-${m.pid}" }) { _, m -> PokemonLine(m, data) }
-                        if (party.any { !it.isEgg && data.species(it.species) != null }) {
-                            item("export") { InkButton("Exportar a Showdown", { export = true }) }
+                        item("party") {
+                            TabCard("EQUIPO", color, Modifier.fillMaxWidth()) {
+                                if (party.isEmpty()) Text("Aún no tienes Pokémon.", style = gbaText())
+                                party.forEach { PokemonLine(it, data) }
+                            }
+                        }
+                        if (party.any { !it.isEgg && data.species(it.species) != null }) item("export") {
+                            MenuWindow(listOf(MenuOption("EXPORTAR A SHOWDOWN", "export") { export = true }))
                         }
                     }
                     1 -> save!!.boxes.forEachIndexed { index, box ->
-                        val filled = box.withIndex().filter { it.value != null }
-                        item("box-$index") {
+                        val filled = box.filterNotNull()
+                        if (filled.isNotEmpty()) item("box-$index") {
                             val name = save.boxNames.getOrNull(index).orEmpty().ifBlank { "Caja ${index + 1}" }
-                            Text("$name · ${filled.size}/${box.size}", style = gbaText(),
-                                modifier = Modifier.padding(vertical = 8.dp))
+                            TabCard("$name · ${filled.size}/${box.size}", color, Modifier.fillMaxWidth()) {
+                                filled.forEach { PokemonLine(it, data) }
+                            }
                         }
-                        items(filled, key = { "slot-$index-${it.index}" }) { PokemonLine(it.value!!, data) }
                     }
                     2 -> {
                         val entries = save!!.bag.values.flatten().filter { it.item != 0 && it.quantity > 0 }
                             .groupBy { it.item }
-                        if (entries.isEmpty()) item("empty") { Text("Mochila vacía") }
-                        items(entries.keys.toList(), key = { it }) { id ->
-                            val item = data.item(id)
-                            Line {
-                                item?.sprite?.takeIf { it.isNotBlank() }?.let { ItemSprite(it, sizeDp = 44) }
-                                Text(item?.nameEs ?: "Objeto $id", Modifier.weight(1f).padding(start = 8.dp), style = gbaText())
-                                Text("×${entries.getValue(id).sumOf { it.quantity }}", style = gbaText())
+                        item("bag") {
+                            TabCard("MOCHILA", color, Modifier.fillMaxWidth()) {
+                                if (entries.isEmpty()) Text("Mochila vacía", style = gbaText())
+                                entries.forEach { (id, stacks) ->
+                                    val item = data.item(id)
+                                    LineRow {
+                                        item?.sprite?.takeIf { it.isNotBlank() }?.let { ItemSprite(it, sizeDp = 44) }
+                                        Text(item?.nameEs ?: "Objeto $id", Modifier.weight(1f).padding(start = 8.dp), style = gbaText())
+                                        Text("×${stacks.sumOf { it.quantity }}", style = gbaText())
+                                    }
+                                }
                             }
                         }
                     }
-                    3 -> {
-                        if (member == null || member.deadPids.isEmpty()) item("empty") { Text("Sin bajas registradas") }
-                        else itemsIndexed(member.deadPids, key = { i, pid -> "death-$i-$pid" }) { _, pid -> DeathLine(pid, state.events, member, data) }
+                    3 -> item("losses") {
+                        TabCard("BAJAS", color, Modifier.fillMaxWidth()) {
+                            if (member == null || member.deadPids.isEmpty()) Text("Sin bajas registradas", style = gbaText())
+                            else member.deadPids.forEach { DeathLine(it, state.events, member, data) }
+                        }
                     }
                 }
-            } }
+            }
         }
     }
     if (export && save != null) {
@@ -134,14 +153,15 @@ fun PartidaScreen(state: RoomState, data: GameData) {
         val clipboard = LocalClipboardManager.current
         var copied by remember(text) { mutableStateOf(false) }
         ModalBottomSheet(onDismissRequest = { export = false }, containerColor = Color.Transparent, dragHandle = null) {
-            GbaWindow(modifier = Modifier.fillMaxWidth().padding(8.dp)) { Column(Modifier.fillMaxWidth()) {
-                Text("Equipo para Showdown", style = gbaText())
-                SelectionContainer(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) { Text(text) }
-                InkButton(if (copied) "Equipo copiado" else "Copiar equipo", {
+            Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextBox(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                    SelectionContainer(Modifier.verticalScroll(rememberScrollState())) { Text(text, style = gbaText()) }
+                }
+                MenuWindow(listOf(MenuOption(if (copied) "EQUIPO COPIADO" else "COPIAR EQUIPO", "copy") {
                     clipboard.setText(AnnotatedString(text))
                     copied = true
-                }, primary = true)
-            } }
+                }, MenuOption("CERRAR", "close-export") { export = false }))
+            }
         }
     }
 }

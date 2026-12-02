@@ -53,3 +53,21 @@ fun SectionTabs(sections: List<Section>, selected: Section, onSelect: (Section) 
         }
     }
 }
+
+private val SmallTab = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
+
+/** Pestañas pequeñas dentro de una pantalla (páginas de Partida, tipo de recompensa). */
+@Composable
+fun SmallTabs(labels: List<String>, selected: Int, color: Color, tag: (Int) -> String, onSelect: (Int) -> Unit) {
+    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        labels.forEachIndexed { i, label ->
+            val active = i == selected
+            Text(label, style = gbaText().copy(color = if (active) Color.White else GbaInk),
+                modifier = Modifier.heightIn(min = 44.dp).testTag(tag(i))
+                    .background(if (active) color else lerp(color, Color.White, 0.6f), SmallTab)
+                    .border(2.dp, GbaInk, SmallTab)
+                    .selectable(active, role = Role.Tab, onClick = { onSelect(i) })
+                    .padding(horizontal = 10.dp, vertical = 6.dp))
+        }
+    }
+}

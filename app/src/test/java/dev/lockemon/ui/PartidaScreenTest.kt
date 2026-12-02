@@ -29,11 +29,11 @@ class PartidaScreenTest {
             listOf(mon), emptyList(), emptyList(), 0, emptyMap(), 1)
         val state = roomFixture(save)
         compose.setContent { LockemonTheme { PartidaScreen(state, TestGameData) } }
-        compose.onNodeWithText("Exportar a Showdown").performClick()
+        compose.onNodeWithTag("menu-export").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         val expected = "Hoja (Bulbasaur)\nLevel: 5\nLonely Nature"
         compose.onNodeWithText(expected).assertExists()
-        compose.onNodeWithText("Copiar equipo").performClick()
-        compose.onNodeWithText("Equipo copiado").assertExists()
+        compose.onNodeWithTag("menu-copy").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithText("EQUIPO COPIADO").assertExists()
         val clipboard = RuntimeEnvironment.getApplication().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         assertEquals(expected, clipboard.primaryClip!!.getItemAt(0).text.toString())
     }
@@ -49,7 +49,15 @@ class PartidaScreenTest {
         compose.setContent { LockemonTheme { PartidaScreen(state, TestGameData) } }
         compose.onNodeWithText("Hoja", substring = true).assertExists()
         compose.onNodeWithText("Copia", substring = true).assertExists()
-        compose.onNodeWithText("Bajas").performClick()
+        compose.onNodeWithTag("page-BAJAS").performClick()
         compose.waitForIdle()
+        compose.onNodeWithTag("card-BAJAS").assertExists()
+    }
+
+    @Test
+    fun emptyStateIsTextBox() {
+        compose.setContent { LockemonTheme { PartidaScreen(roomFixture(), TestGameData) } }
+        compose.onNodeWithText("Aún no has guardado.").assertExists()
+        compose.onNodeWithTag("page-EQUIPO").assertIsSelected()
     }
 }

@@ -73,17 +73,8 @@ fun GiftSheet(data: GameData, recipient: String, onSend: (SaveEdit) -> Unit, onC
     GbaWindow(modifier = Modifier.fillMaxWidth().testTag("giftSheet")) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("DAR A ${recipient.uppercase()}", style = gbaText())
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                GiftKind.entries.forEach { k ->
-                    val active = k == kind
-                    Text(k.label, style = gbaText().copy(color = if (active) Color.White else GbaInk),
-                        modifier = Modifier.heightIn(min = 44.dp).testTag("tab-${k.tag}")
-                            .background(if (active) Gold else Gold.copy(alpha = 0.35f), SmallTab)
-                            .border(2.dp, GbaInk, SmallTab)
-                            .semantics { selected = active }
-                            .clickable { kind = k; chosen = 0; sent = false }
-                            .padding(horizontal = 10.dp, vertical = 6.dp))
-                }
+            SmallTabs(GiftKind.entries.map { it.label }, kind.ordinal, Gold, { "tab-${GiftKind.entries[it].tag}" }) {
+                kind = GiftKind.entries[it]; chosen = 0; sent = false
             }
             TextBox(Modifier.fillMaxWidth()) {
                 BasicTextField(query, { query = it; sent = false }, singleLine = true,
@@ -116,4 +107,3 @@ fun GiftSheet(data: GameData, recipient: String, onSend: (SaveEdit) -> Unit, onC
 }
 
 private val Gold = Color(0xFFD8A820)
-private val SmallTab = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
