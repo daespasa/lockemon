@@ -11,6 +11,8 @@ import dev.lockemon.ui.theme.LockemonTheme
 import java.time.Instant
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,7 +52,7 @@ class DiarioScreenTest {
         }
         compose.onNodeWithText("Tú").assertExists()
         val message = "Lucía consiguió la medalla 1."
-        compose.onNode(hasScrollToIndexAction()).performScrollToKey("event-ev1")
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("today")
         compose.onNodeWithText(message).assertIsDisplayed()
     }
 
@@ -58,6 +60,7 @@ class DiarioScreenTest {
     fun noSaveShowsNotStarted() {
         val state = roomFixture()
         compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("map")
         compose.onNodeWithContentDescription("Dani, 0 medallas").performClick()
         compose.onNodeWithText("Equipo").assertIsDisplayed()
         compose.onNode(hasText("Partida sin empezar") and hasAnyAncestor(hasTestTag("playerSheet"))).assertIsDisplayed()
@@ -70,6 +73,7 @@ class DiarioScreenTest {
         val state = roomFixture(save)
         compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
         compose.onNodeWithText("Día 1").assertExists()
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("menu")
         compose.onNodeWithText("Estás en Ruta 101").assertExists()
         compose.onNodeWithText("Próximo líder Nv 15").assertExists()
     }
@@ -79,7 +83,8 @@ class DiarioScreenTest {
         val state = roomFixture()
         compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
         compose.onNodeWithText("Día 1").assertExists()
-        compose.onNodeWithText("Partida sin empezar").assertExists()
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("menu")
+        compose.onNodeWithText("Aún no has guardado.").assertExists()
         compose.onNodeWithText("Próximo líder Nv 15").assertExists()
     }
 
@@ -124,7 +129,7 @@ class DiarioScreenTest {
         mapOf("e1" to "Marcos pierde una vida. Le quedan 2.", "e2" to "Marcos está fuera del locke.",
             "e3" to "Lucía entra en el Salón de la Fama.", "e4" to "Se acabó el locke. Gana Lucía.",
             "e5" to "Se acabó el locke.").forEach { (id, text) ->
-            compose.onNode(hasScrollToIndexAction()).performScrollToKey("event-$id")
+            compose.onNode(hasScrollToIndexAction()).performScrollToKey("today")
             compose.onNodeWithText(text).assertExists()
         }
     }
@@ -134,9 +139,56 @@ class DiarioScreenTest {
         val state = roomFixture()
         var admin by androidx.compose.runtime.mutableStateOf(false)
         compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData, onGift = if (admin) ({ _, _ -> }) else null) {} } }
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("map")
         compose.onNodeWithContentDescription("Lucía, 1 medallas").performClick()
         compose.onNodeWithText("Dar recompensa").assertDoesNotExist()
         admin = true
         compose.onNodeWithText("Dar recompensa").assertExists()
+    }
+
+    @Test
+    fun menuHasPlayRoomsOptions() {
+        var played = 0; var rooms = 0
+        compose.setContent { LockemonTheme { DiarioScreen(roomFixture(), TestGameData, onRooms = { rooms++ }) { played++ } } }
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("menu")
+        compose.onNodeWithTag("menu-play").performClick()
+        compose.onNodeWithTag("menu-rooms").performClick()
+        compose.onNodeWithTag("menu-options").assertExists()
+        assert(played == 1 && rooms == 1)
+    }
+
+    @Test
+    fun cardsPresent() {
+        compose.setContent { LockemonTheme { DiarioScreen(roomFixture(), TestGameData) {} } }
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("trainers")
+        compose.onNodeWithTag("card-ENTRENADORES").assertExists()
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("today")
+        compose.onNodeWithTag("card-HOY EN EL GRUPO").assertExists()
+    }
+
+    @Test
+    fun longNamesEllipsize() {
+        val base = roomFixture()
+        val state = base.copy(room = base.room.copy(name = "W".repeat(40), inviteCode = "ZX987Q"))
+        compose.setContent { LockemonTheme {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.width(360.dp)) { DiarioScreen(state, TestGameData) {} }
+        } }
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val tag = compose.onNodeWithTag("tag-code").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assert(tag.right <= 360 * compose.density.density + 0.5f && tag.left >= root.left) { "etiqueta fuera: $tag" }
+    }
+
+    @Test
+    fun narrowLargeFontStacks() {
+        compose.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
+                androidx.compose.ui.unit.Density(compose.density.density, 1.3f)) { LockemonTheme {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.width(360.dp)) { DiarioScreen(roomFixture(), TestGameData) {} }
+            } }
+        }
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("menu")
+        val menu = compose.onNodeWithTag("menu-play").fetchSemanticsNode().boundsInRoot
+        val status = compose.onNodeWithTag("status").fetchSemanticsNode().boundsInRoot
+        assert(!menu.overlaps(status)) { "menú $menu y estado $status se solapan" }
     }
 }

@@ -21,8 +21,11 @@ import dev.lockemon.ui.partida.DeathLine
 import dev.lockemon.ui.partida.PokemonLine
 import dev.lockemon.ui.partida.typeLabel
 import androidx.compose.ui.graphics.Color
-import dev.lockemon.ui.gba.GbaWindow
-import dev.lockemon.ui.gba.gbaText
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import dev.lockemon.ui.gba.*
 import dev.lockemon.ui.theme.*
 import java.time.Instant
 import java.time.LocalDate
@@ -40,6 +43,7 @@ private fun localTime(created: String) = runCatching {
 @Composable
 fun DiarioScreen(
     state: RoomState, data: GameData,
+    onRooms: () -> Unit = {}, onOptions: () -> Unit = {}, onShareCode: () -> Unit = {},
     /** Solo para admins: manda una recompensa a la partida de un jugador. */
     onGift: ((memberId: String, edit: SaveEdit) -> Unit)? = null,
     onPlay: () -> Unit,
@@ -52,36 +56,54 @@ fun DiarioScreen(
     val start = remember(state.events) { state.events.filter { it.kind == "joined" }.minOfOrNull { it.created }?.let(::localTime)?.toLocalDate() }
     val location = mine?.summary?.let { data.locationName(it.mapGroup, it.mapNum) }
     val feed = remember(state.events, today) { state.events.partition { localTime(it.created)?.toLocalDate() == today } }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(GbaMenuSky), contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item("header") {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text(state.room.name, style = MaterialTheme.typography.bodySmall, color = Ink.inkSoft)
-                    Text(start?.let { "Día ${ChronoUnit.DAYS.between(it, today).coerceAtLeast(0) + 1}" } ?: "Diario",
-                        style = gbaText())
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SignWindow(Modifier.weight(1f)) {
+                    Column {
+                        Text(state.room.name, style = gbaText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(start?.let { "Día ${ChronoUnit.DAYS.between(it, today).coerceAtLeast(0) + 1}" } ?: "Diario",
+                            style = gbaText(), maxLines = 1)
+                    }
                 }
-                InkButton("Jugar", onPlay, primary = true)
+                InfoTag(state.room.inviteCode, Modifier.testTag("tag-code").semantics { contentDescription = "Invitar con el código ${state.room.inviteCode}" },
+                    icon = { ShareGlyph() }, onClick = onShareCode)
             }
         }
         state.room.result?.takeIf { state.room.finished }?.let { result -> item("result") { LockeResult(result, state.members) } }
-        item("map") {
-            ProgressMap(state.members) { selected = it.memberId }
-            GbaWindow(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(PixelIcons.map, null, Modifier.size(20.dp), tint = Ink.route)
-                    Text(location?.let { "Estás en $it" } ?: if (mine?.summary == null) "Partida sin empezar" else "Ubicación desconocida",
-                        Modifier.weight(1f).padding(horizontal = 8.dp), style = gbaText())
-                    Text(caps.getOrNull(mine?.badges ?: 0)?.let { "Próximo líder Nv $it" } ?: "8 medallas",
-                        color = Ink.inkSoft, style = MaterialTheme.typography.labelSmall)
-                }
+        item("map") { SignWindow(Modifier.fillMaxWidth()) { ProgressMap(state.members) { selected = it.memberId } } }
+        item("menu") {
+            val leader = caps.getOrNull(mine?.badges ?: 0)?.let { "Próximo líder Nv $it" } ?: "8 medallas"
+            val status = when {
+                mine?.eliminated == true -> listOf("Has sido eliminado.")
+                mine?.summary == null -> listOf("Aún no has guardado.", leader)
+                else -> listOf(location?.let { "Estás en $it" } ?: "Ubicación desconocida", leader)
+            }
+            val menu = @Composable { m: Modifier ->
+                MenuWindow(listOf(MenuOption("JUGAR", "play", onPlay), MenuOption("MIS SALAS", "rooms", onRooms),
+                    MenuOption("OPCIONES", "options", onOptions)), m)
+            }
+            val box = @Composable { m: Modifier -> TextBox(m.testTag("status")) { Column { status.forEach { Text(it, style = gbaText()) } } } }
+            BoxWithConstraints {
+                if (maxWidth < 380.dp || LocalDensity.current.fontScale > 1.15f) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    menu(Modifier); box(Modifier.fillMaxWidth())
+                } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { menu(Modifier); box(Modifier.weight(1f)) }
             }
         }
         item("trainers") { Trainers(state) }
-        item("today") { Text("Hoy en el grupo", Modifier.padding(top = 18.dp), style = gbaText()) }
-        if (feed.first.isEmpty()) item("quiet") { Text("Sin actividad hoy", Modifier.padding(vertical = 10.dp), color = Ink.inkSoft) }
-        items(feed.first, key = { "event-${it.id}" }) { EventLine(it, state.members, data) }
-        if (feed.second.isNotEmpty()) item("earlier") { Text("Días anteriores", Modifier.padding(top = 16.dp), style = gbaText()) }
-        items(feed.second, key = { "event-${it.id}" }) { EventLine(it, state.members, data, showDate = true) }
+        // ponytail: cada ficha es un solo elemento; si el historial crece a cientos de eventos, partirlo en elementos perezosos.
+        item("today") {
+            TabCard("HOY EN EL GRUPO", Section.DIARIO.color, Modifier.fillMaxWidth()) {
+                if (feed.first.isEmpty()) Text("Sin actividad hoy", style = gbaText())
+                feed.first.forEach { EventLine(it, state.members, data) }
+            }
+        }
+        if (feed.second.isNotEmpty()) item("earlier") {
+            TabCard("DÍAS ANTERIORES", Section.DIARIO.color, Modifier.fillMaxWidth()) {
+                feed.second.forEach { EventLine(it, state.members, data, showDate = true) }
+            }
+        }
     }
     if (member != null) {
         ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = Color.Transparent, dragHandle = null) {
@@ -128,7 +150,7 @@ private fun EventLine(event: EventDto, members: List<MemberView>, data: GameData
             ?.let { "Se acabó el locke. Gana $it." } ?: "Se acabó el locke.")
         else -> return
     }
-    Line {
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
         val time = localTime(event.created)
         Text(time?.format(DateTimeFormatter.ofPattern(if (showDate) "dd/MM" else "HH:mm")).orEmpty(),
             Modifier.width(45.dp), style = MaterialTheme.typography.bodySmall, color = Ink.inkSoft)
@@ -163,8 +185,7 @@ private fun LockeResult(result: RoomResult, members: List<MemberView>) {
 @Composable
 private fun Trainers(state: RoomState) {
     val rules = state.room.rules
-    Column(Modifier.padding(top = 18.dp)) {
-        Text("Entrenadores", style = gbaText())
+    TabCard("ENTRENADORES", Section.DIARIO.color, Modifier.fillMaxWidth()) {
         if (rules?.lives?.mode == "group") state.room.groupLives?.let {
             Text("Vidas del grupo: $it", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium)
         }
@@ -181,4 +202,13 @@ private fun Trainers(state: RoomState) {
             }
         }
     }
+}
+
+/** Icono de compartir en píxeles: tres nodos unidos. */
+@Composable
+private fun ShareGlyph() = Canvas(Modifier.size(18.dp)) {
+    val c = Color(0xFF383838); val r = size.minDimension / 7
+    val a = Offset(size.width - r, r); val b = Offset(r, size.height / 2); val d = Offset(size.width - r, size.height - r)
+    drawLine(c, a, b, r * 0.8f); drawLine(c, b, d, r * 0.8f)
+    listOf(a, b, d).forEach { drawCircle(c, r, it) }
 }

@@ -99,8 +99,9 @@ class AppNavTest {
         compose.onNodeWithTag("title").performClick()
         waitFor(hasTestTag("room-room1"))
         compose.onNodeWithTag("room-room1").performClick()
-        waitFor(hasText("Jugar"))
-        compose.onNodeWithText("Jugar").performClick()
+        waitFor(hasTestTag("tag-code"))
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("menu")
+        compose.onNodeWithTag("menu-play").performClick()
         waitFor(hasTestTag("dpad"))
     }
 
@@ -135,13 +136,14 @@ class AppNavTest {
         waitFor(hasTestTag("room-room1"))
 
         compose.onNodeWithTag("room-room1").performClick()
-        waitFor(hasText("Jugar"))
-        compose.onNodeWithText("Jugar").performClick()
+        waitFor(hasTestTag("tag-code"))
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("menu")
+        compose.onNodeWithTag("menu-play").performClick()
         waitFor(hasTestTag("dpad"))
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithTag("title").assertDoesNotExist()
         waitFor(hasTestTag("dpad"))
-        compose.onNodeWithText("Jugar").assertDoesNotExist()
+        compose.onNodeWithTag("menu-play").assertDoesNotExist()
     }
 
     @Test

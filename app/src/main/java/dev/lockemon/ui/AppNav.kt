@@ -1,5 +1,9 @@
 package dev.lockemon.ui
 
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -288,14 +292,14 @@ private fun AppBody(
                         }
                         else -> if (current != null && gameData != null) Column(Modifier.fillMaxSize().background(Ink.paper)) {
                             val rom = File(context.filesDir, "roms/${current.room.romSha1}.gba")
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                InkButton("Abrir mis salas", { roomId = null })
-                                Text("Código ${current.room.inviteCode}", modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically))
-                                InkIconButton(PixelIcons.gear, "OPCIONES", { settings = true })
-                            }
                             Box(Modifier.weight(1f)) {
                                 val isAdmin = session?.userId in current.room.admins
-                                if (tab == 0) DiarioScreen(current, gameData, onGift = if (!isAdmin) null else { memberId, edit ->
+                                val clipboard = LocalClipboardManager.current
+                                if (tab == 0) DiarioScreen(current, gameData, onRooms = { roomId = null }, onOptions = { settings = true },
+                                    onShareCode = {
+                                        clipboard.setText(AnnotatedString(current.room.inviteCode))
+                                        Toast.makeText(context, "Código copiado.", Toast.LENGTH_SHORT).show()
+                                    }, onGift = if (!isAdmin) null else { memberId, edit ->
                                     act { PendingEditsRepository(pb).send(current.room.id, memberId, edit) }
                                 }) {
                                     if (me == null) {
