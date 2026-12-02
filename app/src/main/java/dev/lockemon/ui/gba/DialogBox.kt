@@ -2,6 +2,7 @@ package dev.lockemon.ui.gba
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -10,9 +11,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -22,11 +26,20 @@ val LocalTextSpeed = compositionLocalOf { TextSpeed.MID }
 
 private val Arrow = Color(0xFFD83828)
 
-/** Diálogo inferior: texto letra a letra; un toque (o A) completa la página y otro pasa a la siguiente. */
+/**
+ * Diálogo inferior: texto letra a letra; un toque (o A) completa la página y otro pasa a la siguiente.
+ * `onFinished` se llama una sola vez por `pages`. Con varios componentes de juego en pantalla
+ * (diálogo + menú), solo el activo debe tener `requestFocusOnStart = true`; la Task 4 pasa `false`
+ * al diálogo mientras el menú de respuesta está activo.
+ */
 @Composable
-fun DialogBox(pages: List<String>, speed: TextSpeed, onFinished: () -> Unit, modifier: Modifier = Modifier) {
+fun DialogBox(
+    pages: List<String>, speed: TextSpeed, onFinished: () -> Unit, modifier: Modifier = Modifier,
+    requestFocusOnStart: Boolean = true,
+) {
     var page by remember(pages) { mutableIntStateOf(0) }
-    var shown by remember(pages) { mutableIntStateOf(0) }
+    var shown by remember(pages, page) { mutableIntStateOf(0) }
+    var fired by remember(pages) { mutableStateOf(false) }
     val reduced = rememberReducedMotion()
     val text = pages.getOrElse(page) { "" }
     val complete = shown >= text.length
@@ -34,7 +47,6 @@ fun DialogBox(pages: List<String>, speed: TextSpeed, onFinished: () -> Unit, mod
 
     LaunchedEffect(pages, page) {
         if (reduced) { shown = text.length; return@LaunchedEffect }
-        shown = 0
         while (shown < text.length) { delay(speed.msPerLetter); shown++ }
     }
     LaunchedEffect(complete) {
@@ -42,24 +54,27 @@ fun DialogBox(pages: List<String>, speed: TextSpeed, onFinished: () -> Unit, mod
         while (complete && !reduced) { delay(400); blink = !blink }
     }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(requestFocusOnStart) { if (requestFocusOnStart) focus.requestFocus() }
 
     fun advance() {
         when {
             !complete -> shown = text.length
             page < pages.lastIndex -> page++
-            else -> onFinished()
+            !fired -> { fired = true; onFinished() }
         }
     }
 
     GbaWindow(modifier = modifier.fillMaxWidth().testTag("dialogBox")
         .focusRequester(focus).focusable().gbaKeys(onA = ::advance)
-        .semantics { contentDescription = text }
-        .clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, onClick = ::advance)) {
+        .semantics { contentDescription = text; liveRegion = LiveRegionMode.Polite }
+        .clickable(
+            interactionSource = remember { MutableInteractionSource() }, indication = null,
+            onClickLabel = "Continuar", role = Role.Button, onClick = ::advance,
+        )) {
         Box(Modifier.fillMaxWidth().heightIn(min = 84.dp)) {
-            Text(text.take(shown), style = GbaText, modifier = Modifier.padding(end = 24.dp))
+            Text(text.take(shown), style = gbaText(), modifier = Modifier.padding(end = 24.dp))
             if (complete && blink) PixelArrow(Arrow, down = true,
-                Modifier.align(Alignment.BottomEnd).size(18.dp, 12.dp))
+                Modifier.align(Alignment.BottomEnd).size(18.dp, 12.dp).testTag("dialogArrow"))
         }
     }
 }

@@ -11,24 +11,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** Menú vertical con cursor ▶: cruceta mueve, A elige; tocar una opción la elige. */
+/**
+ * Menú vertical con cursor ▶: cruceta mueve, A elige; tocar una opción la elige.
+ * Con un `DialogBox` en pantalla, solo el componente activo pasa `requestFocusOnStart = true`.
+ */
 @Composable
-fun ChoiceMenu(options: List<String>, onChoose: (Int) -> Unit, initial: Int = 0) {
+fun ChoiceMenu(
+    options: List<String>, onChoose: (Int) -> Unit, initial: Int = 0,
+    requestFocusOnStart: Boolean = true,
+) {
     var cursor by remember { mutableIntStateOf(initial.coerceIn(0, (options.size - 1).coerceAtLeast(0))) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(requestFocusOnStart) { if (requestFocusOnStart) focus.requestFocus() }
     GbaWindow(modifier = Modifier.width(IntrinsicSize.Max).focusRequester(focus).focusable().gbaKeys(
         onUp = { cursor = (cursor - 1).coerceAtLeast(0) },
-        onDown = { cursor = (cursor + 1).coerceAtMost(options.lastIndex) },
-        onA = { onChoose(cursor) },
+        onDown = { cursor = (cursor + 1).coerceAtMost((options.size - 1).coerceAtLeast(0)) },
+        onA = { if (cursor in options.indices) onChoose(cursor) },
     )) {
         Column {
             options.forEachIndexed { i, label ->
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("choice-$i")
-                        .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
+                        .semantics { selected = i == cursor }
+                        .clickable(role = Role.Button, indication = null,
+                            interactionSource = remember { MutableInteractionSource() }) {
                             cursor = i; onChoose(i)
                         },
                     verticalAlignment = Alignment.CenterVertically,
@@ -37,7 +48,7 @@ fun ChoiceMenu(options: List<String>, onChoose: (Int) -> Unit, initial: Int = 0)
                         if (i == cursor) PixelArrow(GbaInk, down = false, Modifier.fillMaxSize())
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(label, style = GbaText)
+                    Text(label, style = gbaText())
                 }
             }
         }

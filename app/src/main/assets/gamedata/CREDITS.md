@@ -7,4 +7,5 @@ Generado por `tools/assets/build_assets.py`.
   Nintendo, Game Freak y The Pokémon Company; se usan de forma privada, sin distribución pública.
 - **pret/pokeemerald** (https://github.com/pret/pokeemerald): tablas de especies, objetos, habilidades y mapas de Esmeralda.
 - **Pixelarticons** (https://github.com/halfmage/pixelarticons): iconos de interfaz. Licencia MIT.
-- **Pixelify Sans** (https://github.com/eifetx/Pixelify-Sans, The Pixelify Sans Project Authors): fuente de los textos de juego y de los números. Licencia SIL OFL 1.1 (`licenses/PixelifySans-OFL.txt`).
+- **Emerald Pixel Vector** (https://github.com/pizzacatz/pokemon-custom-emerald-font, pizzacatz): fuente de los textos de juego, reconstrucción de la fuente de diálogo de Pokémon Esmeralda. La reconstrucción es de dominio público (Unlicense, `licenses/EmeraldPixelVector-Unlicense.txt`); el diseño original de los glifos pertenece a Nintendo, Game Freak y Creatures, y se usa como fan-made sin ánimo de lucro.
+- **Pixelify Sans** (https://github.com/eifetx/Pixelify-Sans, The Pixelify Sans Project Authors): fuente de los títulos del Diario. Licencia SIL OFL 1.1 (`licenses/PixelifySans-OFL.txt`).

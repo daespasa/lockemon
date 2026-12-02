@@ -6,6 +6,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -45,6 +46,27 @@ class GbaComponentsTest {
     }
 
     @Test
+    fun nextPageDoesNotFlashFullTextOrArrowAndFinishesOnce() {
+        var finished = 0
+        compose.mainClock.autoAdvance = false
+        compose.setContent { DialogBox(listOf("Una primera pagina larga", "Ok"), TextSpeed.MID, { finished++ }) }
+        tap()
+        tap()
+        compose.onNodeWithText("Ok").assertDoesNotExist()
+        compose.onNodeWithTag("dialogArrow").assertDoesNotExist()
+        tap(); tap(); tap()
+        assertEquals(1, finished)
+    }
+
+    @Test
+    fun emptyMenuDoesNotChooseAndKeyboardValueIsDescribed() {
+        var chosen = -1
+        compose.setContent { ChoiceMenu(emptyList(), { chosen = it }) }
+        compose.onRoot().performKeyInput { pressKey(Key.Enter) }
+        assertEquals(-1, chosen)
+    }
+
+    @Test
     fun reducedMotionShowsTextInstantly() {
         Settings.Global.putFloat(ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver,
             Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
@@ -79,7 +101,8 @@ class GbaComponentsTest {
         assertEquals("ÁÑ", value)
         compose.onNodeWithTag("key-ñ").performClick()
         assertEquals("ÁÑñ", value)
-        compose.onNodeWithTag("cmd-2").performClick()
+        compose.onNodeWithTag("keyboardValue").assert(hasContentDescription("Nombre: ÁÑñ"))
+        compose.onNodeWithTag("cmd-2").assertHeightIsAtLeast(44.dp).performClick()
         assertEquals(1, done)
     }
 }

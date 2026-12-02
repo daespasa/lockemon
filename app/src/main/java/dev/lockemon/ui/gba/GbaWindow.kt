@@ -81,7 +81,7 @@ internal fun Modifier.gbaKeys(
     onUp: () -> Unit = {}, onDown: () -> Unit = {}, onLeft: () -> Unit = {}, onRight: () -> Unit = {},
     onA: () -> Unit = {}, onB: () -> Unit = {},
 ): Modifier = onKeyEvent { e ->
-    if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
+    if (e.type != KeyEventType.KeyDown || e.nativeKeyEvent.repeatCount > 0) return@onKeyEvent false
     when (e.key) {
         Key.DirectionUp -> onUp()
         Key.DirectionDown -> onDown()

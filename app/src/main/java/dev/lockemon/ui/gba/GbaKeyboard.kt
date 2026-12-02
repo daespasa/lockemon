@@ -16,6 +16,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 private const val UPPER = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZÁÉÍÓÚÜ.-"
@@ -24,7 +26,10 @@ private val Highlight = Color(0xFFFFD8A0)
 
 /** Teclado de nombre: cuadrícula de letras (MAYÚS/minús, acentos y ñ), BORRA y FIN. */
 @Composable
-fun GbaKeyboard(value: String, maxLength: Int, onChange: (String) -> Unit, onDone: () -> Unit) {
+fun GbaKeyboard(
+    value: String, maxLength: Int, onChange: (String) -> Unit, onDone: () -> Unit,
+    requestFocusOnStart: Boolean = true,
+) {
     var upper by remember { mutableStateOf(true) }
     var row by remember { mutableIntStateOf(0) }
     var col by remember { mutableIntStateOf(0) }
@@ -40,7 +45,7 @@ fun GbaKeyboard(value: String, maxLength: Int, onChange: (String) -> Unit, onDon
     fun activate(r: Int, c: Int) { if (r == lastRow) command(c) else type(letterRows[r][c]) }
 
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(requestFocusOnStart) { if (requestFocusOnStart) focus.requestFocus() }
     GbaWindow(modifier = Modifier.focusRequester(focus).focusable().gbaKeys(
         onUp = { move(row - 1, col) }, onDown = { move(row + 1, col) },
         onLeft = { move(row, col - 1) }, onRight = { move(row, col + 1) },
@@ -48,7 +53,8 @@ fun GbaKeyboard(value: String, maxLength: Int, onChange: (String) -> Unit, onDon
     )) {
         Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Text((value + "_".repeat((maxLength - value.length).coerceAtLeast(0))).toList().joinToString(" "),
-                style = GbaText, modifier = Modifier.testTag("keyboardValue").padding(bottom = 8.dp))
+                style = gbaText(), modifier = Modifier.testTag("keyboardValue").padding(bottom = 8.dp)
+                    .semantics { contentDescription = "Nombre: $value" })
             letterRows.forEachIndexed { r, chars ->
                 Row {
                     chars.forEachIndexed { c, ch ->
@@ -58,7 +64,7 @@ fun GbaKeyboard(value: String, maxLength: Int, onChange: (String) -> Unit, onDon
             }
             Row(Modifier.padding(top = 4.dp)) {
                 listOf(if (upper) "minús" else "MAYÚS", "BORRA", "FIN").forEachIndexed { c, label ->
-                    Key(label, "cmd-$c", row == lastRow && c == col, Modifier.widthIn(min = 44.dp).height(44.dp).padding(horizontal = 6.dp)) {
+                    Key(label, "cmd-$c", row == lastRow && c == col, Modifier.widthIn(min = 44.dp).height(44.dp), 6.dp) {
                         move(lastRow, c); command(c)
                     }
                 }
@@ -68,10 +74,13 @@ fun GbaKeyboard(value: String, maxLength: Int, onChange: (String) -> Unit, onDon
 }
 
 @Composable
-private fun Key(label: String, tag: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun Key(label: String, tag: String, selected: Boolean, modifier: Modifier, pad: Dp = 0.dp, onClick: () -> Unit) {
     Box(
-        modifier.testTag(tag).background(if (selected) Highlight else Color.Transparent)
-            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick),
+        modifier.testTag(tag).semantics { this.selected = selected }
+            .background(if (selected) Highlight else Color.Transparent)
+            .clickable(role = Role.Button, indication = null,
+                interactionSource = remember { MutableInteractionSource() }, onClick = onClick)
+            .padding(horizontal = pad),
         contentAlignment = Alignment.Center,
-    ) { Text(label, style = GbaText, textAlign = TextAlign.Center) }
+    ) { Text(label, style = gbaText(), textAlign = TextAlign.Center) }
 }
