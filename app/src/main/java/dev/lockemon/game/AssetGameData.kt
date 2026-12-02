@@ -13,6 +13,8 @@ class AssetGameData(context: Context) : GameData {
     private val moves = mutableMapOf<Int, MoveInfo>()
     private val abilities = mutableMapOf<Int, AbilityInfo>()
     private val locations = mutableMapOf<Pair<Int, Int>, String>()
+    private val mapSections = mutableMapOf<Pair<Int, Int>, String>()
+    private val sections = mutableMapOf<String, RegionBox>()
     private val learnsets = mutableMapOf<Int, MutableList<Pair<Int, Int>>>()
 
     init {
@@ -40,8 +42,12 @@ class AssetGameData(context: Context) : GameData {
                 rows("SELECT id,name_es,name_en FROM abilities") {
                     abilities[getInt(0)] = AbilityInfo(getInt(0), getString(1), getString(2))
                 }
-                rows("SELECT map_group,map_num,name_es FROM locations") {
+                rows("SELECT map_group,map_num,name_es,section FROM locations") {
                     locations[getInt(0) to getInt(1)] = getString(2)
+                    getString(3)?.let { mapSections[getInt(0) to getInt(1)] = it }
+                }
+                rows("SELECT id,x,y,w,h FROM region_sections") {
+                    sections[getString(0)] = RegionBox(getInt(1), getInt(2), getInt(3), getInt(4))
                 }
             }
         } finally {
@@ -54,6 +60,8 @@ class AssetGameData(context: Context) : GameData {
     override fun move(id: Int) = moves[id]
     override fun ability(id: Int) = abilities[id]
     override fun locationName(mapGroup: Int, mapNum: Int) = locations[mapGroup to mapNum]
+    override fun regionBox(mapGroup: Int, mapNum: Int) = mapSections[mapGroup to mapNum]?.let(sections::get)
+    override fun sectionBox(section: String) = sections[section]
     override fun learnset(internalId: Int): List<Pair<Int, Int>> = learnsets[internalId].orEmpty()
     override fun allSpecies(): List<SpeciesInfo> = species.values.toList()
     override fun allItems(): List<ItemInfo> = items.values.toList()

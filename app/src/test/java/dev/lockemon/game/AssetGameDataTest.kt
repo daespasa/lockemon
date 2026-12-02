@@ -32,4 +32,11 @@ class AssetGameDataTest {
         assertEquals((1..386).toList(), data.allSpecies().map { it.nationalId }.sorted())
         assertEquals(true, data.allItems().any { it.nameEs == "Poción" })
     }
+
+    @Test
+    fun regionBoxForLittleroot() {
+        val data = AssetGameData(RuntimeEnvironment.getApplication())
+        assertEquals(dev.lockemon.gen3.RegionBox(4, 11, 1, 1), data.regionBox(0, 9))
+        assertEquals(dev.lockemon.gen3.RegionBox(0, 5, 1, 2), data.sectionBox("MAPSEC_RUSTBORO_CITY"))
+    }
 }
