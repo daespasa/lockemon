@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Silueta del monograma para iconos temáticos (Android 13+). -->
+<!-- Silueta del candado para iconos temáticos (Android 13+): la Pokéball queda calada. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="48" android:viewportHeight="48">
-    <path android:fillColor="#000000" android:pathData="M16,13h7v13h9v7h-16z" />
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#000000" android:pathData="M42,31h24v3h-24zM39,34h30v3h-30zM39,37h6v3h-6zM63,37h6v3h-6zM39,40h6v3h-6zM63,40h6v3h-6zM39,43h6v3h-6zM63,43h6v3h-6zM33,46h42v3h-42zM33,49h15v3h-15zM60,49h15v3h-15zM33,52h12v3h-12zM63,52h12v3h-12zM33,55h9v3h-9zM66,55h9v3h-9zM33,58h18v3h-18zM57,58h18v3h-18zM33,61h9v3h-9zM66,61h9v3h-9zM33,64h9v3h-9zM66,64h9v3h-9zM33,67h12v3h-12zM63,67h12v3h-12zM33,70h15v3h-15zM60,70h15v3h-15zM33,73h42v3h-42z" />
 </vector>

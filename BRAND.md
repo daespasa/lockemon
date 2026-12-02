@@ -2,7 +2,7 @@
 name: "Lockemon"
 tagline: "Juega tus lockes con tus amigos"
 specVersion: "0.3.0"
-version: 1
+version: 2
 language: es
 ---
 
@@ -48,7 +48,7 @@ Lockemon **no** es:
 | PokeLocke (web) | La idea de sala con progreso compartido | Su interfaz de panel web |
 | Apps de seguimiento deportivo entre amigos | Marcadores claros y actividad en directo | La estética de gimnasio o de apuestas |
 
-Antirreferencias: paneles web genéricos, degradados violeta de «app de IA», mascotas de dibujos animados y cualquier imitación de la marca Pokémon (Pokéball, Pikachu, tipografía amarilla con borde azul).
+Antirreferencias: paneles web genéricos, degradados violeta de «app de IA», mascotas de dibujos animados y cualquier imitación de la marca Pokémon más allá de la Pokéball del símbolo (Pikachu, tipografía amarilla con borde azul).
 
 ### Promise
 
@@ -56,7 +56,7 @@ Hacéis el mismo locke a la vez, con vuestras reglas, y cada uno ve al momento c
 
 ### Guardrails
 
-- Ninguna pieza de marca (logo, icono, banners, landing, capturas promocionales) usa personajes, logos, tipografías ni marcas de Pokémon. Prueba: si quitas el nombre «Lockemon» y alguien cree que es material oficial de Pokémon, la pieza no vale.
+- La única marca de Pokémon que entra en la identidad es la Pokéball del símbolo (decisión del 2 de diciembre de 2026, asumiendo el riesgo de retirada en Google Play). Fuera de eso, ninguna pieza (banners, landing, capturas promocionales) usa personajes, logos ni tipografías de Pokémon. Prueba: si quitas el nombre «Lockemon» y alguien cree que es material oficial de Pokémon, la pieza no vale.
 - Siempre visible el aviso: proyecto de fans, gratuito, sin relación con Nintendo, Game Freak, Creatures ni The Pokémon Company.
 - Nunca se insinúa que la app incluye o descarga juegos. Cada jugador usa su propia copia.
 - Nada de anuncios, pagos ni lenguaje de venta («oferta», «premium», «desbloquea»).
@@ -124,7 +124,7 @@ Habla un compañero de partida que lleva el diario del grupo: directo, breve y c
 ### Logo & Marks
 
 - **Logotipo:** el rótulo pixel «Lockemon» de la pantalla de título (`app/src/main/java/dev/lockemon/ui/title/LockemonLogo.kt`), siempre a escala entera de píxel y sin suavizado.
-- **Símbolo:** por diseñar. Dirección aprobada: un candado de pixel art propio que funcione solo como icono de la app a 48 px.
+- **Símbolo:** candado de pixel art de 16×16 en tinta con una Pokéball por cerradura, sobre verde de ruta (`diseno/marca/candado-propuestas.html`, propuesta 4). Es el icono de la app. En monocromo la Pokéball queda calada.
 - Nunca se deforma, se inclina, se pone en degradado ni se combina con logos de terceros.
 
 ### Core Colors

@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Monograma «L» del logo en pixel art: rejilla de 32×32 visible (x/y 8–40), dentro de la zona segura. -->
+<!-- Candado con Pokéball en pixel art de 16×16 (diseno/marca/candado-propuestas.html, propuesta 4). Un píxel = 3 dp; cabe en el círculo seguro de 66 dp. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="48" android:viewportHeight="48">
-    <path android:fillColor="#173F6C" android:pathData="M17,14h7v13h9v7h-16z" />
-    <path android:fillColor="#2A75BB" android:pathData="M16,13h7v13h9v7h-16z" />
-    <path android:fillColor="#FFCB05" android:pathData="M17,16h5v11h9v3h-14z" />
-    <path android:fillColor="#FFE97A" android:pathData="M17,14h5v2h-5z" />
-    <path android:fillColor="#E59A00" android:pathData="M17,30h14v2h-14z" />
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#2C5A25" android:pathData="M45,34h24v3h-24zM42,37h30v3h-30zM42,40h6v3h-6zM66,40h6v3h-6zM42,43h6v3h-6zM66,43h6v3h-6zM42,46h6v3h-6zM66,46h6v3h-6zM36,49h42v3h-42zM36,52h42v3h-42zM36,55h42v3h-42zM36,58h42v3h-42zM36,61h42v3h-42zM36,64h42v3h-42zM36,67h42v3h-42zM36,70h42v3h-42zM36,73h42v3h-42zM36,76h42v3h-42z" />
+    <path android:fillColor="#2F2A22" android:pathData="M42,31h24v3h-24zM39,34h30v3h-30zM39,37h6v3h-6zM63,37h6v3h-6zM39,40h6v3h-6zM63,40h6v3h-6zM39,43h6v3h-6zM63,43h6v3h-6zM33,46h42v3h-42zM33,49h15v3h-15zM60,49h15v3h-15zM33,52h12v3h-12zM63,52h12v3h-12zM33,55h9v3h-9zM66,55h9v3h-9zM33,58h18v3h-18zM57,58h18v3h-18zM33,61h9v3h-9zM66,61h9v3h-9zM33,64h9v3h-9zM66,64h9v3h-9zM33,67h12v3h-12zM63,67h12v3h-12zM33,70h15v3h-15zM60,70h15v3h-15zM33,73h42v3h-42z" />
+    <path android:fillColor="#D2503C" android:pathData="M48,49h12v3h-12zM45,52h18v3h-18zM42,55h24v3h-24z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M51,58h6v3h-6zM42,61h24v3h-24zM42,64h24v3h-24zM45,67h18v3h-18zM48,70h12v3h-12z" />
 </vector>
