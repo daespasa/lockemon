@@ -2,6 +2,7 @@ package dev.lockemon.game
 
 import dev.lockemon.gen3.SaveFile
 
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -33,6 +34,29 @@ class SaveWatcherTest {
         assertEquals(listOf(bytes), written)
         assertEquals(emptyList<ByteArray>(), uploaded)
         assertNull(watcher.sample())
+    }
+
+    @Test
+    fun unreadableSramKeepsReadableSaveAsBak() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        val sav = File(dir, "1.sav")
+        val original = sram(1)
+        sav.writeBytes(original)
+        keepReadableBackup(sav, ByteArray(SaveFile.SRAM_SIZE) { 0xff.toByte() })
+        assertArrayEquals(original, File(dir, "1.sav.bak").readBytes())
+        assertEquals(false, sav.exists())
+        dir.deleteRecursively()
+    }
+
+    @Test
+    fun readableSramDoesNotTouchSave() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        val sav = File(dir, "1.sav")
+        sav.writeBytes(sram(1))
+        keepReadableBackup(sav, sram(2))
+        assertEquals(true, sav.exists())
+        assertEquals(false, File(dir, "1.sav.bak").exists())
+        dir.deleteRecursively()
     }
 
     @Test

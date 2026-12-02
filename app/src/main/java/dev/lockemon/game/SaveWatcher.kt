@@ -1,6 +1,7 @@
 package dev.lockemon.game
 
 import dev.lockemon.gen3.SaveFile
+import java.io.File
 import java.security.MessageDigest
 import kotlin.time.TimeSource
 import kotlinx.coroutines.Dispatchers
@@ -50,4 +51,12 @@ class SaveWatcher(
 internal suspend fun persistSram(bytes: ByteArray, write: (ByteArray) -> Unit, upload: suspend (ByteArray) -> Unit) {
     write(bytes)
     if (SaveFile.parse(bytes) != null) upload(bytes)
+}
+
+/** Si el `.sav` actual se lee y la SRAM nueva no, lo aparta como `<nombre>.sav.bak` (solo la última copia). */
+internal fun keepReadableBackup(sav: File, incoming: ByteArray) {
+    if (!sav.exists() || SaveFile.parse(incoming) != null || SaveFile.parse(sav.readBytes()) == null) return
+    val bak = File(sav.path + ".bak")
+    bak.delete()
+    sav.renameTo(bak)
 }

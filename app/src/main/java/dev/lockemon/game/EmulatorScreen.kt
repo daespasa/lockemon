@@ -135,8 +135,9 @@ private class GameSession(
         }
     }
 
-    fun close() {
+    fun close(why: String = "close") {
         if (lifecycle.currentState == Lifecycle.State.DESTROYED) return
+        Log.i("EmulatorScreen", "GameSession cerrada: $why")
         pause()
         lifecycle.currentState = Lifecycle.State.DESTROYED
         main.cancel()
@@ -147,6 +148,7 @@ private class GameSession(
 }
 
 private fun writeSave(file: AtomicFile, bytes: ByteArray) {
+    keepReadableBackup(file.baseFile, bytes)
     val stream = file.startWrite()
     try {
         stream.write(bytes)
@@ -200,30 +202,31 @@ fun EmulatorScreen(
             val observer = LifecycleEventObserver { _, event ->
                 when (event) {
                     Lifecycle.Event.ON_RESUME -> game.resume()
-                    Lifecycle.Event.ON_PAUSE -> game.pause()
-                    Lifecycle.Event.ON_DESTROY -> game.close()
+                    Lifecycle.Event.ON_PAUSE -> { Log.i("EmulatorScreen", "ON_PAUSE del anfitrión"); game.pause() }
+                    Lifecycle.Event.ON_DESTROY -> game.close("ON_DESTROY del anfitrión")
                     else -> Unit
                 }
             }
             host.lifecycle.addObserver(observer)
             onDispose {
                 host.lifecycle.removeObserver(observer)
-                game.close()
+                game.close("la pantalla salió de la composición")
             }
         }
     }
 
-    val leave: () -> Unit = {
+    val leave: (String) -> Unit = { motivo ->
         if (!exiting) {
+            Log.i("EmulatorScreen", "salir: $motivo")
             exiting = true
-            game?.close()
+            game?.close(motivo)
             scope.launch {
                 game?.awaitWrites()
                 exitCallback()
             }
         }
     }
-    BackHandler(onBack = leave)
+    BackHandler { leave("BackHandler") }
     Column(
         Modifier.fillMaxSize().background(Ink.paper).safeDrawingPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -236,7 +239,7 @@ fun EmulatorScreen(
         }
         error?.let { Text(it, color = Ink.ink, modifier = Modifier.padding(8.dp)) }
         if (game != null && !exiting) GameControls(game.view)
-        InkButton("Salir del juego", leave, enabled = !exiting)
+        InkButton("Salir del juego", { leave("botón Salir del juego") }, enabled = !exiting)
     }
 }
 
