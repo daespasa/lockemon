@@ -20,6 +20,7 @@ import io.ktor.utils.io.ByteChannel
 import kotlinx.coroutines.Job
 import org.junit.After
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
@@ -28,6 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import dev.lockemon.share.PendingInvite
 import java.util.UUID
 
 /** La app entera con un servidor falso; sin el núcleo de mGBA el emulador muestra su marco y el menú de pausa. */
@@ -40,6 +42,7 @@ class AppNavTest {
     private val sha1 = "a".repeat(40)
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
     private val realtime = ByteChannel(autoFlush = true)
+    private var joinOk = true
     private lateinit var context: Context
     private lateinit var sessions: android.content.SharedPreferences
 
@@ -58,6 +61,8 @@ class AppNavTest {
                 "/api/collections/snapshots/records", "/api/collections/events/records",
                 "/api/collections/pending_edits/records" -> respond(page(), headers = json)
                 // Tiempo real: la conexión queda abierta sin eventos.
+                "/api/lockemon/join" -> if (joinOk) respond("""{"room":"room1","member":"member1"}""", headers = json)
+                    else respond("{}", HttpStatusCode.NotFound, json)
                 "/api/realtime" -> respond(realtime, headers = headersOf(HttpHeaders.ContentType, "text/event-stream"))
                 else -> respond("{}", HttpStatusCode.NotFound, json)
             }
@@ -78,6 +83,36 @@ class AppNavTest {
     fun tearDown() {
         realtime.cancel(null)
         pendingSaves.clear()
+        PendingInvite.code.value = null
+    }
+
+    @Test
+    fun inviteJoinsWhenLoggedIn() {
+        PendingInvite.code.value = "XYZ789"
+        compose.setContent(content())
+        compose.onNodeWithTag("title").performClick()
+        waitFor(hasTestTag("tag-code"))
+        compose.onNodeWithText("ABC123").assertExists()
+        assertEquals(null, PendingInvite.code.value)
+    }
+
+    @Test
+    fun inviteUnknownCode() {
+        joinOk = false
+        PendingInvite.code.value = "XYZ789"
+        compose.setContent(content())
+        compose.onNodeWithTag("title").performClick()
+        waitFor(hasText("La sala o el código no existe."))
+    }
+
+    @Test
+    fun inviteWaitsForLogin() {
+        sessions.edit().clear().commit()
+        PendingInvite.code.value = "XYZ789"
+        compose.setContent(content())
+        compose.onNodeWithTag("title").performClick()
+        compose.waitForIdle()
+        assertEquals("XYZ789", PendingInvite.code.value)
     }
 
     private fun content(): @Composable () -> Unit = {

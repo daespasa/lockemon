@@ -3,6 +3,7 @@ package dev.lockemon.ui
 import android.widget.Toast
 import android.content.Intent
 import dev.lockemon.share.inviteText
+import dev.lockemon.share.PendingInvite
 import dev.lockemon.ui.sala.InviteWindow
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -132,6 +133,13 @@ private fun AppBody(
         scope.launch {
             try { block() } catch (e: Exception) { fail(e) } finally { busy = false }
         }
+    }
+    // Enlace de invitación: se une en cuanto hay sesión y no hay partida abierta (no se corta el juego).
+    val invite by PendingInvite.code.collectAsState()
+    LaunchedEffect(session, playing, invite, busy) {
+        val code = invite ?: return@LaunchedEffect
+        if (session == null || playing != null || busy) return@LaunchedEffect
+        act { PendingInvite.code.value = null; roomId = repo.join(code) }
     }
     fun checkedFile(result: ImportResult): File = when (result) {
         is ImportResult.Ok -> result.file
