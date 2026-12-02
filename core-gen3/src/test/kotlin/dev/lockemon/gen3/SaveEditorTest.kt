@@ -82,7 +82,7 @@ class SaveEditorTest {
     }
 
     @Test fun unknownSpeciesAndItemFail() {
-        val out = SaveEditor.apply(save(), listOf(SaveEdit.GivePokemon(999, 5), SaveEdit.GiveItem(500, 1)), data)!!
+        val out = SaveEditor.apply(save(), listOf(SaveEdit.GivePokemon(300, 5), SaveEdit.GiveItem(200, 1)), data)!!
         assertEquals(listOf<EditResult>(EditResult.Failed("unknown_species"), EditResult.Failed("unknown_item")), out.results)
     }
 
