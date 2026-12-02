@@ -148,7 +148,10 @@ private class GameSession(
 }
 
 private fun writeSave(file: AtomicFile, bytes: ByteArray) {
-    keepReadableBackup(file.baseFile, bytes)
+    val current = try {
+        if (file.baseFile.exists() || File(file.baseFile.path + ".bak").exists()) file.readFully() else null
+    } catch (e: IOException) { null }
+    keepReadableBackup(file.baseFile, current, bytes)
     val stream = file.startWrite()
     try {
         stream.write(bytes)

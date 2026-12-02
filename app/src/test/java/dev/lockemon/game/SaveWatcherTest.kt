@@ -36,15 +36,38 @@ class SaveWatcherTest {
         assertNull(watcher.sample())
     }
 
+    private val bad get() = ByteArray(SaveFile.SRAM_SIZE) { 0xff.toByte() }
+
     @Test
     fun unreadableSramKeepsReadableSaveAsPrev() {
         val dir = kotlin.io.path.createTempDirectory().toFile()
         val sav = File(dir, "1.sav")
         val original = sram(1)
         sav.writeBytes(original)
-        keepReadableBackup(sav, ByteArray(SaveFile.SRAM_SIZE) { 0xff.toByte() })
+        keepReadableBackup(sav, original, bad)
         assertArrayEquals(original, File(dir, "1.sav.prev").readBytes())
-        assertEquals(false, sav.exists())
+        assertArrayEquals(original, sav.readBytes())
+        dir.deleteRecursively()
+    }
+
+    @Test
+    fun secondUnreadableWriteKeepsFirstPrev() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        val sav = File(dir, "1.sav")
+        val original = sram(1)
+        keepReadableBackup(sav, original, bad)
+        keepReadableBackup(sav, bad, bad)
+        assertArrayEquals(original, File(dir, "1.sav.prev").readBytes())
+        dir.deleteRecursively()
+    }
+
+    @Test
+    fun olderPrevIsReplacedByNewerReadableSave() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        val sav = File(dir, "1.sav")
+        keepReadableBackup(sav, sram(1), bad)
+        keepReadableBackup(sav, sram(2), bad)
+        assertArrayEquals(sram(2), File(dir, "1.sav.prev").readBytes())
         dir.deleteRecursively()
     }
 
@@ -52,9 +75,7 @@ class SaveWatcherTest {
     fun readableSramDoesNotTouchSave() {
         val dir = kotlin.io.path.createTempDirectory().toFile()
         val sav = File(dir, "1.sav")
-        sav.writeBytes(sram(1))
-        keepReadableBackup(sav, sram(2))
-        assertEquals(true, sav.exists())
+        keepReadableBackup(sav, sram(1), sram(2))
         assertEquals(false, File(dir, "1.sav.prev").exists())
         dir.deleteRecursively()
     }

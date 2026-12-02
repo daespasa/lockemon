@@ -2,6 +2,9 @@ package dev.lockemon.game
 
 import dev.lockemon.gen3.SaveFile
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import kotlin.time.TimeSource
 import kotlinx.coroutines.Dispatchers
@@ -53,10 +56,18 @@ internal suspend fun persistSram(bytes: ByteArray, write: (ByteArray) -> Unit, u
     if (SaveFile.parse(bytes) != null) upload(bytes)
 }
 
-/** Si el `.sav` actual se lee y la SRAM nueva no, lo aparta como `<nombre>.sav.prev` (solo la última copia). */
-internal fun keepReadableBackup(sav: File, incoming: ByteArray) {
-    if (!sav.exists() || SaveFile.parse(incoming) != null || SaveFile.parse(sav.readBytes()) == null) return
-    val bak = File(sav.path + ".prev")
-    bak.delete()
-    sav.renameTo(bak)
+/**
+ * Si la partida actual (`current`, leída con AtomicFile.readFully) se lee y la SRAM nueva no, la copia a
+ * `<nombre>.sav.prev` (solo la última copia legible). Un fallo lanza IOException y el `.sav` queda intacto.
+ */
+internal fun keepReadableBackup(sav: File, current: ByteArray?, incoming: ByteArray) {
+    if (current == null || SaveFile.parse(incoming) != null || SaveFile.parse(current) == null) return
+    val prev = File(sav.path + ".prev").toPath()
+    val tmp = File(sav.path + ".prev.tmp").toPath()
+    Files.write(tmp, current)
+    try {
+        Files.move(tmp, prev, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    } catch (e: AtomicMoveNotSupportedException) {
+        Files.move(tmp, prev, StandardCopyOption.REPLACE_EXISTING)
+    }
 }
