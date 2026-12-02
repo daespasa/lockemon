@@ -39,4 +39,15 @@ class AssetGameDataTest {
         assertEquals(dev.lockemon.gen3.RegionBox(4, 11, 1, 1), data.regionBox(0, 9))
         assertEquals(dev.lockemon.gen3.RegionBox(0, 5, 1, 2), data.sectionBox("MAPSEC_RUSTBORO_CITY"))
     }
+
+    @Test
+    fun summaryData() {
+        val data = AssetGameData(RuntimeEnvironment.getApplication())
+        assertEquals(dev.lockemon.gen3.Stats(45, 60, 40, 45, 70, 50), data.species(280)?.base)
+        val scratch = requireNotNull(data.move(10))
+        assertEquals(40 to 100, scratch.power to scratch.accuracy)
+        assertEquals("normal", scratch.type)
+        assertEquals(true, scratch.desc.isNotBlank())
+        assertEquals(true, data.ability(66)?.desc?.isNotBlank())
+    }
 }

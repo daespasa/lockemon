@@ -47,6 +47,16 @@ def check(out: Path) -> list[str]:
             errs.append("locations: Villa Raíz no tiene la sección MAPSEC_LITTLEROOT_TOWN")
     except sqlite3.OperationalError as e:
         errs.append(f"mapa de región: {e}")
+    try:
+        if db.execute("SELECT hp,atk,def,spe,spa,spd FROM species WHERE name_en = 'Torchic'").fetchone() != (45, 60, 40, 45, 70, 50):
+            errs.append("species: Torchic sin estadísticas base 45/60/40/45/70/50")
+        r = db.execute("SELECT power, accuracy, desc_es FROM moves WHERE name_en = 'Scratch'").fetchone()
+        if not r or r[:2] != (40, 100) or not r[2]:
+            errs.append("moves: Arañazo sin potencia 40, precisión 100 o descripción")
+        if not (db.execute("SELECT desc_es FROM abilities WHERE name_en = 'Blaze'").fetchone() or [""])[0]:
+            errs.append("abilities: Mar Llamas sin descripción")
+    except sqlite3.OperationalError as e:
+        errs.append(f"datos de la ficha: {e}")
     hoenn = out / "sprites" / "hoenn.webp"
     if not hoenn.exists() or Image.open(hoenn).width % 8:
         errs.append("falta sprites/hoenn.webp o su ancho no es múltiplo de 8")
@@ -296,6 +306,7 @@ def build(out: Path):
     trainers(out)
     add_editor_data(db)
     add_map_data(db, out)
+    add_summary_data(db)
     db.commit(); db.execute("VACUUM"); db.close()
     (out / "CREDITS.md").write_text(CREDITS)
     print("downloads this run:", stats["downloads"])
@@ -405,12 +416,58 @@ def add_map_data(db, out: Path):
     print(f"mapa: {len(secs)} secciones, hoenn.webp {img.width}×{img.height}")
 
 
+def add_summary_data(db):
+    """Ficha del Pokémon: estadísticas base y potencia/precisión (pret) y descripciones en español (PokeAPI)."""
+    def add_column(table, column, decl):
+        if column not in [r[1] for r in db.execute(f"PRAGMA table_info({table})")]:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+    for c in ("hp", "atk", "def", "spe", "spa", "spd"):
+        add_column("species", c, "INTEGER NOT NULL DEFAULT 0")
+    add_column("moves", "power", "INTEGER NOT NULL DEFAULT 0")
+    add_column("moves", "accuracy", "INTEGER NOT NULL DEFAULT 0")
+    add_column("moves", "desc_es", "TEXT NOT NULL DEFAULT ''")
+    add_column("abilities", "desc_es", "TEXT NOT NULL DEFAULT ''")
+
+    internal = {m[0]: int(m[1]) for m in re.findall(r"#define SPECIES_(\w+) (\d+)\n", text("include/constants/species.h"))}
+    move_id = {m[0]: int(m[1]) for m in re.findall(r"#define MOVE_(\w+) (\d+)\n", text("include/constants/moves.h"))}
+    fields = ("baseHP", "baseAttack", "baseDefense", "baseSpeed", "baseSpAttack", "baseSpDefense")
+    info = text("src/data/pokemon/species_info.h")
+    for name, body in zip(*[iter(re.split(r"\n    \[SPECIES_(\w+)\] =", info)[1:])] * 2):
+        vals = [re.search(r"\." + f + r"\s*= (\d+)", body) for f in fields]
+        if name in internal and all(vals):
+            db.execute("UPDATE species SET hp=?, atk=?, def=?, spe=?, spa=?, spd=? WHERE internal_id = ?",
+                       (*[int(v.group(1)) for v in vals], internal[name]))
+    for name, body in re.findall(r"\[MOVE_(\w+)\] =\s*\{(.*?)\n    \}", text("src/data/battle_moves.h"), re.S):
+        pw, acc = re.search(r"\.power = (\d+)", body), re.search(r"\.accuracy = (\d+)", body)
+        if name in move_id and pw and acc:
+            db.execute("UPDATE moves SET power = ?, accuracy = ? WHERE id = ?", (int(pw.group(1)), int(acc.group(1)), move_id[name]))
+
+    # Esmeralda, luego Rubí/Zafiro, luego cualquier versión en español; si no, inglés de Esmeralda.
+    def pick(csv_name, key):
+        best = {}
+        for r in csv_rows(csv_name):
+            vg, lang = int(r["version_group_id"]), r["language_id"]
+            rank = {6: 0, 5: 1}.get(vg, 2 + vg) if lang == "7" else (1000 if lang == "9" and vg == 6 else None)
+            if rank is None:
+                continue
+            i = int(r[key])
+            if i not in best or rank < best[i][0]:
+                best[i] = (rank, " ".join(r["flavor_text"].split()))
+        return {i: t for i, (_, t) in best.items()}
+    for i, t in pick("move_flavor_text", "move_id").items():
+        db.execute("UPDATE moves SET desc_es = ? WHERE id = ?", (t, i))
+    for i, t in pick("ability_flavor_text", "ability_id").items():
+        db.execute("UPDATE abilities SET desc_es = ? WHERE id = ?", (t, i))
+    print("ficha: estadísticas base, potencias y descripciones")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--trainers", action="store_true", help="solo descarga los sprites de entrenador")
     ap.add_argument("--editor-data", action="store_true", help="solo añade al paquete existente los datos del editor de partida")
+    ap.add_argument("--summary-data", action="store_true", help="solo añade al paquete existente los datos de la ficha")
     ap.add_argument("--map-data", action="store_true", help="solo añade al paquete existente el mapa de región")
     a = ap.parse_args()
     if a.trainers:
@@ -418,6 +475,9 @@ def main():
     elif a.editor_data:
         with sqlite3.connect(a.out / "emerald.db") as db:
             add_editor_data(db)
+    elif a.summary_data:
+        with sqlite3.connect(a.out / "emerald.db") as db:
+            add_summary_data(db)
     elif a.map_data:
         with sqlite3.connect(a.out / "emerald.db") as db:
             add_map_data(db, a.out)

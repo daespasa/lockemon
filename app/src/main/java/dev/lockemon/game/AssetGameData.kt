@@ -25,22 +25,24 @@ class AssetGameData(context: Context) : GameData {
                 fun rows(sql: String, read: Cursor.() -> Unit) {
                     db.rawQuery(sql, null).use { while (it.moveToNext()) it.read() }
                 }
-                rows("SELECT internal_id,national_id,name_es,name_en,type1,type2,growth_rate,ability1,ability2,egg_cycles FROM species") {
+                rows("SELECT internal_id,national_id,name_es,name_en,type1,type2,growth_rate,ability1,ability2,egg_cycles,hp,atk,def,spe,spa,spd FROM species") {
                     species[getInt(0)] = SpeciesInfo(getInt(0), getInt(1), getString(2), getString(3),
                         listOfNotNull(getString(4), getString(5)), GrowthRate.valueOf(getString(6)),
-                        listOf(getInt(7), getInt(8)).filter { it > 0 }, getInt(9))
+                        listOf(getInt(7), getInt(8)).filter { it > 0 }, getInt(9),
+                        Stats(getInt(10), getInt(11), getInt(12), getInt(13), getInt(14), getInt(15)).takeIf { it.hp > 0 })
                 }
                 rows("SELECT gen3_id,name_es,name_en,sprite,pocket FROM items") {
                     items[getInt(0)] = ItemInfo(getInt(0), getString(1), getString(2), getString(3).orEmpty(), getString(4))
                 }
-                rows("SELECT id,name_es,name_en,pp FROM moves") {
-                    moves[getInt(0)] = MoveInfo(getInt(0), getString(1), getString(2), getInt(3))
+                rows("SELECT id,name_es,name_en,pp,power,accuracy,type,desc_es FROM moves") {
+                    moves[getInt(0)] = MoveInfo(getInt(0), getString(1), getString(2), getInt(3), getInt(4), getInt(5),
+                        getString(6).orEmpty(), getString(7).orEmpty())
                 }
                 rows("SELECT species,level,move FROM learnsets ORDER BY rowid") {
                     learnsets.getOrPut(getInt(0)) { mutableListOf() } += getInt(1) to getInt(2)
                 }
-                rows("SELECT id,name_es,name_en FROM abilities") {
-                    abilities[getInt(0)] = AbilityInfo(getInt(0), getString(1), getString(2))
+                rows("SELECT id,name_es,name_en,desc_es FROM abilities") {
+                    abilities[getInt(0)] = AbilityInfo(getInt(0), getString(1), getString(2), getString(3).orEmpty())
                 }
                 rows("SELECT map_group,map_num,name_es,section FROM locations") {
                     locations[getInt(0) to getInt(1)] = getString(2)
