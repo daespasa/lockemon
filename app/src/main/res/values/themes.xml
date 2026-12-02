@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Lockemon" parent="@android:style/Theme.Material.Light.NoActionBar" />
+
+    <!-- Arranque: icono sobre el cielo de la marca hasta el primer fotograma de la pantalla de título. -->
+    <style name="Theme.Lockemon.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/brand_sky</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Lockemon</item>
+    </style>
+</resources>

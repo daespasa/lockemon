@@ -21,6 +21,7 @@ import dev.lockemon.ui.diario.DiarioScreen
 import dev.lockemon.ui.partida.PartidaScreen
 import dev.lockemon.ui.sala.SalaPickerScreen
 import dev.lockemon.ui.theme.*
+import dev.lockemon.ui.title.TitleGate
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.File
 import java.net.URI
@@ -137,11 +138,10 @@ fun AppNav() {
     val logout = { act { auth.logout(); session = null; playing = false; settings = false; credits = false } }
     val current = state
     val gameData = data
-    Column(Modifier.fillMaxSize().systemBarsPadding()) {
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        when {
-            !initialized -> CircularProgressIndicator()
-            session == null -> AuthScreen(pb.endpoint, busy) { url, email, password, name ->
+    // Única entrada sin sesión: la Task 4 cambia AuthScreen por la bienvenida del profesor.
+    TitleGate(if (initialized) session != null else null, welcome = {
+        AppPage(busy) {
+            AuthScreen(pb.endpoint, busy) { url, email, password, name ->
                 act {
                     val address = URI(url)
                     require(address.scheme in setOf("http", "https") && address.host != null &&
@@ -158,6 +158,9 @@ fun AppNav() {
                     } finally { if (client !== pb) client.close() }
                 }
             }
+        }
+    }) { AppPage(busy) {
+        when {
             roomId == null -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
                 { name, uri -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension) } },
                 logout,
@@ -197,7 +200,16 @@ fun AppNav() {
                 }
             }
         }
-    }
+    } }
     error?.let { message -> AlertDialog(onDismissRequest = { error = null }, text = { Text(message) },
         confirmButton = { InkButton("Entendido", { error = null }) }) }
+}
+
+/** Página de la app bajo las barras del sistema, con la barra de progreso mientras hay una operación en curso. */
+@Composable
+private fun AppPage(busy: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().systemBarsPadding()) {
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        content()
+    }
 }

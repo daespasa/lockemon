@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monograma «L» del logo en pixel art: rejilla de 32×32 visible (x/y 8–40), dentro de la zona segura. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#173F6C" android:pathData="M17,14h7v13h9v7h-16z" />
+    <path android:fillColor="#2A75BB" android:pathData="M16,13h7v13h9v7h-16z" />
+    <path android:fillColor="#FFCB05" android:pathData="M17,16h5v11h9v3h-14z" />
+    <path android:fillColor="#FFE97A" android:pathData="M17,14h5v2h-5z" />
+    <path android:fillColor="#E59A00" android:pathData="M17,30h14v2h-14z" />
+</vector>

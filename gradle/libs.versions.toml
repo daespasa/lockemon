@@ -15,6 +15,7 @@ profileinstaller = { module = "androidx.profileinstaller:profileinstaller", vers
 uiautomator = { module = "androidx.test.uiautomator:uiautomator", version = "2.3.0" }
 androidx-test-ext-junit = { module = "androidx.test.ext:junit", version = "1.2.1" }
 androidx-test-runner = { module = "androidx.test:runner", version = "1.6.2" }
+core-splashscreen = { module = "androidx.core:core-splashscreen", version = "1.0.1" }
 libretrodroid = { module = "com.github.Swordfish90:LibretroDroid", version = "0.13.2" }
 work-runtime = { module = "androidx.work:work-runtime-ktx", version = "2.10.0" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }

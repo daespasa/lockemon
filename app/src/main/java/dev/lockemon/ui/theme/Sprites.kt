@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.ImageBitmap
@@ -26,9 +28,9 @@ private val spriteCache = object : LruCache<String, ImageBitmap>(4 * 1024 * 1024
 
 
 @Composable
-fun PokemonSprite(nationalId: Int, shiny: Boolean = false, sizeDp: Int) {
+fun PokemonSprite(nationalId: Int, shiny: Boolean = false, sizeDp: Int, silhouette: Color? = null) {
     val directory = if (shiny) "pokemon-shiny" else "pokemon"
-    Sprite("$directory/$nationalId.webp", sizeDp)
+    Sprite("$directory/$nationalId.webp", sizeDp, silhouette?.let { ColorFilter.tint(it) })
 }
 
 @Composable
@@ -37,7 +39,7 @@ fun ItemSprite(sprite: String, sizeDp: Int) {
 }
 
 @Composable
-private fun Sprite(path: String, sizeDp: Int) {
+private fun Sprite(path: String, sizeDp: Int, filter: ColorFilter? = null) {
     val assets = LocalContext.current.assets
     val bitmap by produceState(spriteCache.get(path), path, assets) {
         value = spriteCache.get(path) ?: withContext(Dispatchers.IO) {
@@ -51,15 +53,15 @@ private fun Sprite(path: String, sizeDp: Int) {
         }
     }
     Canvas(Modifier.size(sizeDp.dp)) {
-        bitmap?.let { drawSprite(it) }
+        bitmap?.let { drawSprite(it, filter) }
     }
 }
 
-internal fun DrawScope.drawSprite(image: ImageBitmap) {
+internal fun DrawScope.drawSprite(image: ImageBitmap, filter: ColorFilter? = null) {
     val scale = minOf(size.width / image.width, size.height / image.height)
     val factor = if (scale >= 1f) scale.toInt().toFloat() else scale
     val target = IntSize((image.width * factor).toInt(), (image.height * factor).toInt())
-    drawImage(image, dstSize = target, filterQuality = FilterQuality.None, dstOffset = IntOffset(
+    drawImage(image, dstSize = target, filterQuality = FilterQuality.None, colorFilter = filter, dstOffset = IntOffset(
         (size.width.toInt() - target.width) / 2, (size.height.toInt() - target.height) / 2,
     ))
 }

@@ -6,12 +6,14 @@ import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Surface
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dev.lockemon.game.GamepadInput
 import dev.lockemon.ui.AppNav
 import dev.lockemon.ui.theme.LockemonTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         setContent { LockemonTheme { Surface { AppNav() } } }
     }

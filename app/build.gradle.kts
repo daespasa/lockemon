@@ -49,6 +49,7 @@ baselineProfile {
 
 dependencies {
     implementation(libs.profileinstaller)
+    implementation(libs.core.splashscreen)
     baselineProfile(project(":baselineprofile"))
     implementation(libs.libretrodroid)
     implementation(libs.work.runtime)
