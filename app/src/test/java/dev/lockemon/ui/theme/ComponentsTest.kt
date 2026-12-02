@@ -76,4 +76,13 @@ class ComponentsTest {
             }
         }
     }
+
+    @Test
+    fun typographyUsesGameFont() {
+        val t = LockemonTypography
+        listOf(t.displayLarge, t.displayMedium, t.displaySmall, t.headlineLarge, t.headlineMedium, t.headlineSmall,
+            t.titleLarge, t.titleMedium, t.titleSmall, t.bodyLarge, t.bodyMedium, t.bodySmall,
+            t.labelLarge, t.labelMedium, t.labelSmall,
+        ).forEach { assertEquals(dev.lockemon.ui.gba.EmeraldFont, it.fontFamily) }
+    }
 }

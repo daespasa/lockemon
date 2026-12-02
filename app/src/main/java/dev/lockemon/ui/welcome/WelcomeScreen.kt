@@ -45,7 +45,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lockemon.ui.gba.*
-import dev.lockemon.ui.theme.Lexend
+import dev.lockemon.ui.gba.EmeraldFont
 import dev.lockemon.ui.theme.TrainerSprite
 import dev.lockemon.ui.welcome.WelcomeFlow.Step
 import kotlin.coroutines.cancellation.CancellationException
@@ -248,7 +248,7 @@ private fun Field(
     if (node != null) DisposableEffect(node) { tree += node; onDispose { tree.children.remove(node.id) } }
     BasicTextField(
         value, onChange, singleLine = true,
-        textStyle = TextStyle(fontFamily = Lexend, fontSize = 18.sp, color = Ink),
+        textStyle = TextStyle(fontFamily = EmeraldFont, fontSize = 18.sp, color = Ink),
         cursorBrush = SolidColor(Ink),
         visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = ime, autoCorrectEnabled = false),

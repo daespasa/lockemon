@@ -48,5 +48,5 @@ private val shapes = Shapes(medium = RoundedCornerShape(12.dp))
 
 @Composable
 fun LockemonTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = palette, typography = DiaryTypography, shapes = shapes, content = content)
+    MaterialTheme(colorScheme = palette, typography = LockemonTypography, shapes = shapes, content = content)
 }

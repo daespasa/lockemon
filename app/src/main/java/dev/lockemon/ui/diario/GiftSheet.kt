@@ -36,7 +36,7 @@ import dev.lockemon.ui.gba.GbaWindow
 import dev.lockemon.ui.gba.gbaText
 import dev.lockemon.ui.theme.Ink
 import dev.lockemon.ui.theme.InkButton
-import dev.lockemon.ui.theme.Lexend
+import dev.lockemon.ui.gba.EmeraldFont
 
 private enum class GiftKind(val tag: String, val label: String) { ITEM("item", "OBJETO"), POKEMON("pokemon", "POKÉMON"), EGG("egg", "HUEVO") }
 
@@ -72,7 +72,7 @@ fun GiftSheet(data: GameData, recipient: String, onSend: (SaveEdit) -> Unit, onC
                 }
             }
             BasicTextField(query, { query = it; sent = false }, singleLine = true,
-                textStyle = TextStyle(fontFamily = Lexend, fontSize = 18.sp, color = Ink.ink), cursorBrush = SolidColor(Ink.ink),
+                textStyle = TextStyle(fontFamily = EmeraldFont, fontSize = 18.sp, color = Ink.ink), cursorBrush = SolidColor(Ink.ink),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("giftSearch")
                     .semantics { contentDescription = "Buscar por nombre" },
                 decorationBox = { field -> if (query.isEmpty()) Text("Buscar…", color = Ink.inkSoft); field() })

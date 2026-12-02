@@ -34,7 +34,7 @@ import dev.lockemon.data.ButtonSize
 import dev.lockemon.data.GameOptions
 import dev.lockemon.data.LocalGameOptions
 import dev.lockemon.ui.gba.*
-import dev.lockemon.ui.theme.Lexend
+import dev.lockemon.ui.gba.EmeraldFont
 import dev.lockemon.ui.welcome.validServer
 
 /** Aplica las opciones al instante a todo lo que lee los CompositionLocal de juego. */
@@ -178,14 +178,14 @@ private fun ServerEditor(server: String, onSave: (String) -> Unit, onCancel: () 
             Text("SERVIDOR", style = gbaText())
             BasicTextField(
                 text, { text = it; bad = false }, singleLine = true,
-                textStyle = TextStyle(fontFamily = Lexend, fontSize = 18.sp, color = Ink),
+                textStyle = TextStyle(fontFamily = EmeraldFont, fontSize = 18.sp, color = Ink),
                 cursorBrush = SolidColor(Ink),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("serverField")
                     .semantics { contentDescription = "Dirección del servidor" },
             )
             Text(if (bad) "La dirección debe ser http o https." else "Cambiar el servidor cierra la sesión.",
-                style = TextStyle(fontFamily = Lexend, fontSize = 14.sp, color = Ink))
+                style = TextStyle(fontFamily = EmeraldFont, fontSize = 14.sp, color = Ink))
         }
     }
     ChoiceMenu(listOf("GUARDAR", "CANCELAR"), {

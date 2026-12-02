@@ -27,7 +27,7 @@ import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ShaderConfig
 import dev.lockemon.data.LocalGameOptions
-import dev.lockemon.ui.theme.Lexend
+import dev.lockemon.ui.gba.EmeraldFont
 import androidx.compose.ui.text.TextStyle
 import java.io.File
 import java.io.IOException
@@ -263,7 +263,7 @@ fun EmulatorScreen(
             { if (!exiting) paused = true }) {
             if (game != null) AndroidView(factory = { game.view }, modifier = Modifier.fillMaxSize())
         }
-        error?.let { Text(it, color = Color.White, style = TextStyle(fontFamily = Lexend), modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding()
+        error?.let { Text(it, color = Color.White, style = TextStyle(fontFamily = EmeraldFont), modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding()
             .background(Color(0xFF07211F)).padding(8.dp)) }
         if (pendingRewards > 0 && error == null) GbaWindow(modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding()
             .padding(8.dp).testTag("pendingRewards")) {
