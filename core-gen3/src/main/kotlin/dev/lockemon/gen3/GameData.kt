@@ -13,7 +13,11 @@ interface GameData {
     /** Rectángulo de la sección del mapa de región donde está ese mapa; null si no tiene (interiores, bases…). */
     fun regionBox(mapGroup: Int, mapNum: Int): RegionBox? = null
     fun sectionBox(section: String): RegionBox? = null
+    fun metLocationName(id: Int): String? = null
+    fun routes(): List<HoennRoute> = emptyList()
 }
+
+data class HoennRoute(val number: Int, val metLocation: Int, val name: String)
 
 /** En teselas de 8 px de la rejilla del mapa de región (28×15). */
 data class RegionBox(val x: Int, val y: Int, val w: Int, val h: Int)

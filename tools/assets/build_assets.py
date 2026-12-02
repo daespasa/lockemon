@@ -45,6 +45,9 @@ def check(out: Path) -> list[str]:
                 errs.append(f"region_sections sin {sec}")
         if db.execute("SELECT section FROM locations WHERE name_es = 'Villa Raíz' LIMIT 1").fetchone() != ("MAPSEC_LITTLEROOT_TOWN",):
             errs.append("locations: Villa Raíz no tiene la sección MAPSEC_LITTLEROOT_TOWN")
+        route_numbers = [r[0] for r in db.execute("SELECT route FROM met_locations WHERE route IS NOT NULL ORDER BY route")]
+        if route_numbers != list(range(101, 135)):
+            errs.append("met_locations: faltan rutas de Hoenn")
     except sqlite3.OperationalError as e:
         errs.append(f"mapa de región: {e}")
     try:
@@ -395,6 +398,17 @@ def add_map_data(db, out: Path):
     secs = json.loads(text("src/data/region_map/region_map_sections.json"))["map_sections"]
     db.executemany("INSERT INTO region_sections VALUES (?,?,?,?,?)",
                    [(m["id"], m["x"], m["y"], m["width"], m["height"]) for m in secs if "x" in m])
+    db.execute("DROP TABLE IF EXISTS met_locations")
+    db.execute("CREATE TABLE met_locations(id INTEGER PRIMARY KEY, name_es TEXT NOT NULL, route INTEGER)")
+    localized = dict(db.execute("SELECT section, MIN(name_es) FROM locations GROUP BY section"))
+    for i, section in enumerate(secs):
+        # Los ID de encuentro siguen el orden del enum generado a partir de este JSON.
+        route = re.fullmatch(r"MAPSEC_ROUTE_(1[0-3][0-9])", section["id"])
+        number = int(route[1]) if route else None
+        if number not in range(101, 135):
+            number = None
+        name = f"Ruta {number}" if number else localized.get(section["id"], title(section["name"]))
+        db.execute("INSERT INTO met_locations VALUES (?,?,?)", (i, name, number))
     # Teselas de 8 bpp con la paleta en la ranura 7 (índices 112+) y mapa afín de 64×64 con un byte por tesela.
     base = "graphics/pokenav/region_map/"
     tiles = Image.open(io.BytesIO(fetch(PRET + base + "map.png")))

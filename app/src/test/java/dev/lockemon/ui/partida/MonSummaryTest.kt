@@ -2,6 +2,7 @@ package dev.lockemon.ui.partida
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.input.key.Key
 import dev.lockemon.gen3.*
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -17,6 +18,7 @@ private object SummaryData : GameData {
     override fun move(id: Int) = if (id == 10) MoveInfo(10, "Arañazo", "Scratch", 35, 40, 100, "normal", "Araña con afiladas garras.") else null
     override fun ability(id: Int) = if (id == 66) AbilityInfo(66, "Mar Llamas", "Blaze", "Sube ataques tipo FUEGO.") else null
     override fun locationName(mapGroup: Int, mapNum: Int): String? = null
+    override fun metLocationName(id: Int) = if (id == 16) "Ruta 101" else null
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -26,7 +28,8 @@ class MonSummaryTest {
 
     // De caja (sin stats guardadas), Firme (pid 3): sube At y baja AtEsp.
     private fun torchic(isEgg: Boolean = false, moves: List<Int> = listOf(10, 0, 0, 0)) = Pokemon(3, 77, "", "Dani", 280, 13, 135, 70,
-        moves, listOf(35, 0, 0, 0), Stats(0, 0, 0, 0, 0, 0), Stats(31, 31, 31, 31, 31, 31), isEgg, 0, 0, 5, null, null, null)
+        moves, listOf(35, 0, 0, 0), Stats(0, 0, 0, 0, 0, 0), Stats(31, 31, 31, 31, 31, 31),
+        isEgg, 0, 16, 5, null, null, null, ppBonuses = 0, metLevel = 5)
 
     @Test
     fun infoPage() {
@@ -36,6 +39,7 @@ class MonSummaryTest {
         compose.onNodeWithText("FUEGO").assertExists()
         compose.onNodeWithText("Firme").assertExists()
         compose.onNodeWithText("Poción").assertExists()
+        listOf("Ruta 101", "70", "135", "44").forEach { compose.onNodeWithText(it).assertExists() }
     }
 
     @Test
@@ -43,7 +47,7 @@ class MonSummaryTest {
         compose.setContent { MonSummary(torchic(), SummaryData) {} }
         compose.onNodeWithTag("summary-STATS").performClick()
         // Calculadas con las fórmulas de Gen 3: 21 PS, 13 At (Firme), 10 Def, 11 AtEsp (Firme), 11 DefEsp, 11 Vel.
-        listOf("21", "13", "10").forEach { compose.onAllNodesWithText(it).onFirst().assertExists() }
+        listOf("21/21", "13", "10").forEach { compose.onAllNodesWithText(it).onFirst().assertExists() }
         compose.onNodeWithTag("stat-up-1").assertTextEquals("13")
         compose.onNodeWithTag("stat-down-4").assertTextEquals("11")
         compose.onNodeWithText("Mar Llamas").assertExists()
@@ -59,6 +63,17 @@ class MonSummaryTest {
         compose.onNodeWithText("Pot. 40").assertExists()
         compose.onNodeWithText("Prec. 100").assertExists()
         compose.onAllNodesWithText("—").assertCountEquals(3)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun shoulderButtonsWrapAndPpUsesTheBonuses() {
+        compose.setContent { MonSummary(torchic().copy(ppBonuses = 3), SummaryData) {} }
+        val summary = compose.onNodeWithTag("mon-summary")
+        summary.performKeyInput { pressKey(Key.ButtonL1) }
+        compose.onNodeWithText("PP 35/56").assertExists()
+        summary.performKeyInput { pressKey(Key.ButtonR1) }
+        compose.onNodeWithText("Ruta 101").assertExists()
     }
 
     @Test

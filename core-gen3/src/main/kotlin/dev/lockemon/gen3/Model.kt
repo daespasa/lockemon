@@ -23,6 +23,8 @@ class Pokemon(
     val isEgg: Boolean, val abilitySlot: Int, val metLocation: Int,
     val level: Int?, val currentHp: Int?, val maxHp: Int?, val stats: Stats?,   // null en Pokémon de caja
     @Transient val raw: ByteArray = ByteArray(0),
+    val ppBonuses: Int? = null, // Dos bits por movimiento. Null en resúmenes antiguos.
+    val metLevel: Int? = null, // Cero si eclosionó. Null en resúmenes antiguos.
 ) {
     init { require(moves.size == 4 && pp.size == 4) { "moves y pp deben tener 4 elementos (moves=${moves.size}, pp=${pp.size})" } }
 
@@ -36,11 +38,20 @@ class Pokemon(
         abilitySlot: Int = this.abilitySlot, metLocation: Int = this.metLocation, level: Int? = this.level,
         currentHp: Int? = this.currentHp, maxHp: Int? = this.maxHp, stats: Stats? = this.stats,
         raw: ByteArray = this.raw,
+        ppBonuses: Int? = this.ppBonuses, metLevel: Int? = this.metLevel,
     ) = Pokemon(pid, otId, nickname, otName, species, heldItem, experience, friendship, moves, pp, evs, ivs,
-        isEgg, abilitySlot, metLocation, level, currentHp, maxHp, stats, raw)
+        isEgg, abilitySlot, metLocation, level, currentHp, maxHp, stats, raw, ppBonuses, metLevel)
 
     private fun fields() = listOf(pid, otId, nickname, otName, species, heldItem, experience, friendship, moves, pp,
-        evs, ivs, isEgg, abilitySlot, metLocation, level, currentHp, maxHp, stats)
+        evs, ivs, isEgg, abilitySlot, metLocation, level, currentHp, maxHp, stats, ppBonuses, metLevel)
+
+    fun maxPp(slot: Int, basePp: Int): Int? =
+        ppBonuses?.let { basePp + basePp * ((it shr (2 * slot)) and 3) / 5 }
+
+    /** Los regalos obtenidos en rutas de Esmeralda almacenan el mismo origen que una captura. */
+    fun isEmeraldRouteGift(): Boolean =
+        (metLocation == 16 && species in 277..285) || // Iniciales de la Ruta 101, incluidas sus evoluciones.
+            (metLocation == 34 && species == 385) // Castform en el Instituto Meteorológico de la Ruta 119.
 
     override fun equals(other: Any?) = other is Pokemon && fields() == other.fields()
     override fun hashCode() = fields().hashCode()

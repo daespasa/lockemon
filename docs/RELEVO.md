@@ -95,6 +95,17 @@ Misma rama `piloto/coherencia-visual`, sin fusionar ni subir. Cada plan se ejecu
 - **Rendimiento:** la actividad de medición ya usa las pestañas de Ventanas Esmeralda. Compilan el APK optimizado y el generador de perfil. El macrobenchmark cumple ambos objetivos en el CPH2797 con los perfiles existentes. Arranque en frío de 304,3 ms y P90 de `frameOverrunMs` de −4,1 ms. [Resultados](perf/fase-1.md#antes-del-piloto--3-de-diciembre-de-2026).
 - **Siguiente:** probar la bienvenida con un nombre de 12 caracteres y comprobar el evento de medalla en otro cliente. La fusión en `main` y la distribución del APK siguen pendientes.
 
+### Rutas y ficha ampliada · 3 de diciembre de 2026
+
+- **Diario:** VER RUTAS abre el registro de las rutas 101–134, tanto para uno mismo como desde la ficha de otro entrenador. Distingue «Capturada» y «Sin registro» y permite filtrar. El mapa admite pellizco, desplazamiento y controles de zoom 1×, 2× y 3×.
+- **Ficha Pokémon:** lugar de encuentro o eclosión, amistad, experiencia total y hasta el siguiente nivel, sprite del objeto, PS actuales y máximos, atajos L/R y PP máximos según el byte de Más PP. Un resumen antiguo muestra el máximo de PP como desconocido hasta el siguiente guardado.
+- **Persistencia:** la migración 9 añade `members.caught_locations`. Cada snapshot conserva las ubicaciones de las capturas del entrenador en equipo, cajas y Guardería, incluidas las halladas en la primera subida. Se excluyen huevos, eclosiones, intercambios y los regalos del inicial y Castform. Liberar al Pokémon conserva su ruta. Cambiar a una partida con otro ID de entrenador inicia otro registro. El cliente también deduce las capturas visibles en la última snapshot si el servidor es anterior a la migración.
+- **Límite del histórico:** «Sin registro» indica que faltan pruebas de una captura exitosa. Una captura fallida, una captura liberada antes de que se registrara o una snapshot antigua sin nivel de encuentro pueden quedar sin registro.
+- **Android y datos:** 227 pruebas correctas y 2 omitidas sin `LOCKEMON_TEST_SAVE`. Las pruebas cubren el pellizco, los filtros por entrenador, L/R y los cuatro valores de Más PP. El paquete de datos pasa `build_assets.py --check`.
+- **Móvil:** APK release firmado instalado en el CPH2797. En PILOTO se comprobó el zoom 3× con desplazamiento y retorno a 1×, la lista de rutas y el filtro de capturas, y los gatillos L/R en la ficha de Torchic. La ficha de caja mostró 19/19 PS y 44 puntos de experiencia hasta el siguiente nivel. El máximo de PP de esa snapshot antigua apareció como desconocido.
+- **Servidor local:** 58 pruebas correctas con PocketBase aislado, incluida la persistencia tras liberar al Pokémon. La migración 9 se aplicó, se revirtió y volvió a aplicarse.
+- **Siguiente:** aplicar la migración 9 y su hook junto con el APK en el entorno del piloto, con autorización de despliegue. Quedan las pruebas manuales anteriores, incluida la medalla en otro cliente.
+
 ## Contratos para las siguientes tareas
 
 - Reglamento (`rooms.rules`, versión 1): lo resuelve `server/pb_hooks/lib/rules.js` a partir de `{ preset, overrides }`. Reglamentos de serie `tranquila`, `clasico` (por defecto) y `altomando`. Claves: `lives {mode none|player|group, count}`, `levelCap {mode free|leader|fixed, level}`, `ending hall_of_fame|admin`, `afterBadge`, `eggEvery`, `randomMonEvery`, `noLegendaries`, `coins`, `shop`, `roulette`. Un override desconocido o fuera de rango da 400 con `rules.<campo>`.

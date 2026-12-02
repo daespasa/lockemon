@@ -64,7 +64,11 @@ data class MemberView(
     val hallOfFame: Boolean = false,
     /** Recompensas sin aplicar a mi partida (solo se cuentan las mías). */
     val pendingEdits: Int = 0,
+    val catchHistory: CatchHistory? = null,
 )
+
+@Serializable
+data class CatchHistory(val trainer: Long, val locations: List<Int>)
 
 @Serializable
 data class RoomState(val room: RoomDto, val members: List<MemberView>, val events: List<EventDto>)
@@ -81,6 +85,7 @@ private data class MemberRecord(
     val user: String,
     val badges: Int = 0,
     @SerialName("dead_pids") val deadPids: List<Long>? = null,
+    @SerialName("caught_locations") val catchHistory: CatchHistory? = null,
     val lives: Int? = null,
     val eliminated: Boolean = false,
     @SerialName("hall_of_fame") val hallOfFame: Boolean = false,
@@ -184,7 +189,8 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
             val profile = member.expand?.user
             MemberView(member.id, profile?.name.orEmpty(), profile?.color.orEmpty(),
                 member.user == userId, member.badges, summary, member.deadPids.orEmpty(),
-                lives = member.lives, eliminated = member.eliminated, hallOfFame = member.hallOfFame, pendingEdits = pending)
+                lives = member.lives, eliminated = member.eliminated, hallOfFame = member.hallOfFame,
+                pendingEdits = pending, catchHistory = member.catchHistory)
         }
         val events = pb.list("events", roomFilter, EventDto.serializer(), sort = "-created,-id")
         return RoomState(if (room.graveyardBox == 0) room.copy(graveyardBox = 14) else room, views, events)

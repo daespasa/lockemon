@@ -55,6 +55,37 @@ class DiarioScreenTest {
     }
 
     @Test
+    fun routeRegisterShowsAndFiltersTheSelectedTrainersCaptures() {
+        val data = object : GameData by TestGameData {
+            override fun routes() = (101..103).map { HoennRoute(it, it - 85, "Ruta $it") }
+        }
+        val stats = Stats(0, 0, 0, 0, 0, 0)
+        val captured = Pokemon(1, 3, "Poochyena", "Dani", 286, 0, 0, 70,
+            List(4) { 0 }, List(4) { 0 }, stats, stats, false, 0, 17, 3, null, null, null, metLevel = 3)
+        val hatched = captured.copy(pid = 2, metLocation = 18, metLevel = 0)
+        val save = SaveSummary(GameVersion.EMERALD_ES, "Dani", 3, 0, 0, 0, 0, 2, 0, 0,
+            emptyList(), listOf(listOf(captured, hatched)), emptyList(), 0, emptyMap())
+        val base = roomFixture(save)
+        val state = base.copy(members = base.members.map {
+            if (it.isMe) it.copy(catchHistory = CatchHistory(3, listOf(16))) else it
+        })
+        compose.setContent { LockemonTheme { DiarioScreen(state, data) {} } }
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("menu")
+        compose.onNodeWithTag("menu-routes").performClick()
+        compose.onNode(hasText("Capturada") and hasAnyAncestor(hasTestTag("route-101"))).assertExists()
+        compose.onNode(hasText("Capturada") and hasAnyAncestor(hasTestTag("route-102"))).assertExists()
+        compose.onNode(hasText("Sin registro") and hasAnyAncestor(hasTestTag("route-103"))).assertExists()
+        compose.onNodeWithTag("route-filter-2").performClick()
+        compose.onNodeWithTag("route-101").assertDoesNotExist()
+        compose.onNodeWithTag("menu-close-routes").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("trainers")
+        compose.onNodeWithTag("trainer-m1").performClick()
+        compose.onNodeWithTag("menu-member-routes").performClick()
+        compose.onNodeWithText("RUTAS DE Lucía").assertExists()
+        compose.onNode(hasText("Sin registro") and hasAnyAncestor(hasTestTag("route-101"))).assertExists()
+    }
+
+    @Test
     fun noSaveShowsNotStarted() {
         val state = roomFixture()
         compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }

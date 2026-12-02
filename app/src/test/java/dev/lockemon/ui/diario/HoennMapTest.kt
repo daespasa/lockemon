@@ -3,6 +3,7 @@ package dev.lockemon.ui.diario
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -59,5 +60,22 @@ class HoennMapTest {
         val w = compose.onNodeWithTag("hoenn-map").fetchSemanticsNode().size.width
         assertTrue(w <= 360 * compose.density.density + 0.5f)
         assertEquals(0, w % 248)
+    }
+
+    @Test
+    fun pinchAndTabsChangeZoomWithoutExpandingViewport() {
+        compose.setContent { Box(Modifier.width(360.dp)) { HoennMap(emptyList(), data, {}) } }
+        val map = compose.onNodeWithTag("hoenn-map")
+        val size = map.fetchSemanticsNode().size
+        map.performTouchInput {
+            pinch(
+                start0 = center - Offset(14f, 0f), end0 = center - Offset(100f, 0f),
+                start1 = center + Offset(14f, 0f), end1 = center + Offset(100f, 0f),
+            )
+        }
+        compose.onNodeWithTag("map-zoom-1").assertIsNotSelected()
+        compose.onNodeWithTag("map-zoom-3").performClick().assertIsSelected()
+        assertEquals(size, map.fetchSemanticsNode().size)
+        compose.onNodeWithTag("map-zoom-1").performClick().assertIsSelected()
     }
 }

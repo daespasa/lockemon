@@ -15,6 +15,8 @@ class AssetGameData(context: Context) : GameData {
     private val locations = mutableMapOf<Pair<Int, Int>, String>()
     private val mapSections = mutableMapOf<Pair<Int, Int>, String>()
     private val sections = mutableMapOf<String, RegionBox>()
+    private val metLocations = mutableMapOf<Int, String>()
+    private val routes = mutableListOf<HoennRoute>()
     private val learnsets = mutableMapOf<Int, MutableList<Pair<Int, Int>>>()
 
     init {
@@ -51,6 +53,10 @@ class AssetGameData(context: Context) : GameData {
                 rows("SELECT id,x,y,w,h FROM region_sections") {
                     sections[getString(0)] = RegionBox(getInt(1), getInt(2), getInt(3), getInt(4))
                 }
+                rows("SELECT id,name_es,route FROM met_locations ORDER BY route") {
+                    metLocations[getInt(0)] = getString(1)
+                    if (!isNull(2)) routes += HoennRoute(getInt(2), getInt(0), getString(1))
+                }
             }
         } finally {
             SQLiteDatabase.deleteDatabase(copy)
@@ -64,6 +70,13 @@ class AssetGameData(context: Context) : GameData {
     override fun locationName(mapGroup: Int, mapNum: Int) = locations[mapGroup to mapNum]
     override fun regionBox(mapGroup: Int, mapNum: Int) = mapSections[mapGroup to mapNum]?.let(sections::get)
     override fun sectionBox(section: String) = sections[section]
+    override fun metLocationName(id: Int) = when (id) {
+        0xfd -> "Huevo especial"
+        0xfe -> "Intercambio"
+        0xff -> "Encuentro fatídico"
+        else -> metLocations[id]
+    }
+    override fun routes(): List<HoennRoute> = routes
     override fun learnset(internalId: Int): List<Pair<Int, Int>> = learnsets[internalId].orEmpty()
     override fun allSpecies(): List<SpeciesInfo> = species.values.toList()
     override fun allItems(): List<ItemInfo> = items.values.toList()

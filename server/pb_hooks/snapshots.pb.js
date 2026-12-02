@@ -41,6 +41,34 @@ onRecordCreateExecute((e) => {
       const boxes = (s) => (s && Array.isArray(s.boxes) ? s.boxes : []);
       // La Guarderia cuenta como presente: ni baja ni captura nueva.
       const daycare = (s) => (s && Array.isArray(s.daycare) ? s.daycare : []);
+      const trainerOf = (s) => ((s.trainerId >>> 0) + (s.secretId >>> 0) * 65536) >>> 0;
+      // Guarda los lugares aunque después se libere el Pokémon o caduque la snapshot.
+      // Una partida distinta inicia su propio historial. En una nueva base del mismo entrenador se conserva.
+      const hasTrainer = (s) => s && Number.isInteger(s.trainerId) && Number.isInteger(s.secretId);
+      if (hasTrainer(cur)) {
+        const trainer = trainerOf(cur);
+        const history = json(member.get("caught_locations"));
+        const caught = new Set(history && history.trainer === trainer ? history.locations : []);
+        // Los iniciales en Ruta 101 y Castform en Ruta 119 son regalos, aunque compartan el formato de origen.
+        const isRouteGift = (mon) => (mon.metLocation === 16 && mon.species >= 277 && mon.species <= 285)
+          || (mon.metLocation === 34 && mon.species === 385);
+        const consider = (mon) => {
+          if (mon && !mon.isEgg && Number.isInteger(mon.otId) && mon.otId === trainer
+              && Number.isInteger(mon.metLevel) && mon.metLevel > 0 && mon.metLevel <= 100
+              && Number.isInteger(mon.metLocation) && mon.metLocation >= 0 && mon.metLocation < 0xfd
+              && !isRouteGift(mon)) {
+            caught.add(mon.metLocation);
+          }
+        };
+        const addCaught = (s) => {
+          party(s).forEach(consider);
+          boxes(s).forEach((box) => { if (Array.isArray(box)) box.forEach(consider); });
+          daycare(s).forEach(consider);
+        };
+        if (hasTrainer(prev) && trainerOf(prev) === trainer) addCaught(prev);
+        addCaught(cur);
+        member.set("caught_locations", { trainer, locations: Array.from(caught).sort((a, b) => a - b) });
+      }
       const pidsOf = (s) => {
         const set = {};
         party(s).forEach((p) => { if (p) set[p.pid >>> 0] = true; });
@@ -55,7 +83,7 @@ onRecordCreateExecute((e) => {
         for (let b = Math.max(0, prev.badges || 0) + 1; b <= Math.min(8, cur.badges || 0); b++) events.push(["badge", { badge: b }]);
 
         const known = pidsOf(prev);
-        const trainer = ((cur.trainerId >>> 0) + (cur.secretId >>> 0) * 65536) >>> 0;
+        const trainer = trainerOf(cur);
         const seen = {};
         const consider = (p) => {
           if (!p || p.isEgg || known[p.pid >>> 0] || seen[p.pid >>> 0]) return;

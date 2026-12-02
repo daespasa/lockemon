@@ -66,6 +66,8 @@ object PokemonCodec {
             maxHp = if (party) u16(b, 0x58) else null,
             stats = if (party) Stats(u16(b, 0x58), u16(b, 0x5A), u16(b, 0x5C), u16(b, 0x5E), u16(b, 0x60), u16(b, 0x62)) else null,
             raw = b,
+            ppBonuses = u8(b, g + 8),
+            metLevel = u16(b, m + 2) and 0x7f,
         )
     }
 
@@ -87,6 +89,7 @@ object PokemonCodec {
         b[0x13] = ((u8(b, 0x13) and 0x06.inv()) or (if (p.species != 0) 0x02 else 0) or (if (p.isEgg) 0x04 else 0)).toByte()
         val g = DATA; val a = DATA + 12; val e = DATA + 24; val m = DATA + 36
         put16(b, g, p.species); put16(b, g + 2, p.heldItem); put32(b, g + 4, p.experience); b[g + 9] = p.friendship.toByte()
+        p.ppBonuses?.let { b[g + 8] = it.toByte() }
         for (i in 0 until 4) { put16(b, a + i * 2, p.moves[i]); b[a + 8 + i] = p.pp[i].toByte() }
         p.evs.let { listOf(it.hp, it.atk, it.def, it.spe, it.spa, it.spd) }.forEachIndexed { i, v -> b[e + i] = v.toByte() }
         b[m + 1] = p.metLocation.toByte()
@@ -94,6 +97,7 @@ object PokemonCodec {
             b[0x12] = language.toByte()
             origins?.let { put16(b, m + 2, it) }
         }
+        p.metLevel?.let { put16(b, m + 2, (u16(b, m + 2) and 0xff80) or (it and 0x7f)) }
         var iv = 0L
         p.ivs.let { listOf(it.hp, it.atk, it.def, it.spe, it.spa, it.spd) }.forEachIndexed { i, v -> iv = iv or ((v and 31).toLong() shl (5 * i)) }
         iv = iv or ((if (p.isEgg) 1L else 0L) shl 30) or ((p.abilitySlot and 1).toLong() shl 31)

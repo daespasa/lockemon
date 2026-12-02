@@ -52,7 +52,9 @@ fun DiarioScreen(
 ) {
     val mine = state.members.firstOrNull { it.isMe }
     var selected by rememberSaveable(state.room.id) { mutableStateOf<String?>(null) }
+    var routesFor by rememberSaveable(state.room.id) { mutableStateOf<String?>(null) }
     val member = state.members.firstOrNull { it.memberId == selected }
+    val routeTrainer = state.members.firstOrNull { it.memberId == routesFor }
     val today = LocalDate.now()
     // La creación de la sala inserta el primer evento joined en la misma transacción.
     val start = remember(state.events) { state.events.filter { it.kind == "joined" }.minOfOrNull { it.created }?.let(::localTime)?.toLocalDate() }
@@ -83,8 +85,12 @@ fun DiarioScreen(
                 else -> listOf(location?.let { "Estás en $it" } ?: "Ubicación desconocida", leader)
             }
             val menu = @Composable { m: Modifier ->
-                MenuWindow(listOf(MenuOption("JUGAR", "play", onPlay), MenuOption("MIS SALAS", "rooms", onRooms),
-                    MenuOption("OPCIONES", "options", onOptions)), m)
+                MenuWindow(buildList {
+                    add(MenuOption("JUGAR", "play", onPlay))
+                    if (mine != null) add(MenuOption("VER RUTAS", "routes") { routesFor = mine.memberId })
+                    add(MenuOption("MIS SALAS", "rooms", onRooms))
+                    add(MenuOption("OPCIONES", "options", onOptions))
+                }, m)
             }
             val box = @Composable { m: Modifier -> TextBox(m.testTag("status")) { Column { status.forEach { Text(it, style = gbaText()) } } } }
             BoxWithConstraints {
@@ -108,14 +114,24 @@ fun DiarioScreen(
         }
     }
     if (member != null) {
-        ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = Color.Transparent, dragHandle = null) {
+        ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = Color.Transparent, dragHandle = null,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             GbaWindow(modifier = Modifier.fillMaxWidth().padding(8.dp)) { LazyColumn(Modifier.testTag("playerSheet"), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                 item("profile") {
                     Text(member.name, style = gbaText())
+                    member.summary?.let { save ->
+                        data.locationName(save.mapGroup, save.mapNum)?.let { Text(it, style = gbaText()) }
+                    }
                     Text("${member.badges} de 8 medallas", style = gbaText())
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         repeat(8) { i -> MedalBadge(i, got = i < member.badges, Modifier.size(30.dp)) }
                     }
+                }
+                item("routes") {
+                    MenuWindow(listOf(MenuOption("VER RUTAS", "member-routes") {
+                        selected = null
+                        routesFor = member.memberId
+                    }))
                 }
                 if (onGift != null) item("gift") {
                     var giving by rememberSaveable(member.memberId) { mutableStateOf(false) }
@@ -139,6 +155,7 @@ fun DiarioScreen(
             } }
         }
     }
+    if (routeTrainer != null) RoutesDialog(routeTrainer, data) { routesFor = null }
 }
 
 @Composable

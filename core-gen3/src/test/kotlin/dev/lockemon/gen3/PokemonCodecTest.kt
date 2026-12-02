@@ -15,6 +15,7 @@ class PokemonCodecTest {
         Stats(0, 252, 4, 0, 252, 0), Stats(31, 30, 29, 1, 0, 17), egg, 1, 16,
         if (party) 22 else null, if (party) 60 else null, if (party) 65 else null,
         if (party) Stats(65, 40, 30, 35, 50, 33) else null,
+        ppBonuses = 0, metLevel = 0,
     )
 
     @Test fun pidOrderIsNotIdentity() = assertEquals(13, (pid % 24).toInt())
@@ -46,9 +47,11 @@ class PokemonCodecTest {
         w32(0, pid); w32(4, 0xABCD_1234L)
         val e = 0x20; val g = 0x2C; val m = 0x38; val a = 0x44   // EGMA
         w16(g, 277); w16(g + 2, 13); w32(g + 4, 1250); b[g + 9] = 70
+        b[g + 8] = 0b11100100.toByte()       // Slots: 0, 1, 2 y 3 Más PP.
         w16(a, 33); w16(a + 8, 35)
         b[e] = 1; b[e + 1] = 2; b[e + 2] = 3; b[e + 3] = 4; b[e + 4] = 5; b[e + 5] = 6
         b[m + 1] = 16
+        w16(m + 2, 22 or (3 shl 7) or (4 shl 11))
         w32(m + 4, 1L or (2L shl 5) or (3L shl 10) or (4L shl 15) or (5L shl 20) or (6L shl 25) or (1L shl 30) or (1L shl 31))
         var sum = 0
         for (i in 0 until 24) sum += (b[0x20 + 2 * i].toInt() and 0xFF) or ((b[0x21 + 2 * i].toInt() and 0xFF) shl 8)
@@ -59,6 +62,9 @@ class PokemonCodecTest {
         val p = assertNotNull(PokemonCodec.decode(b, 0, false))
         assertEquals(277, p.species); assertEquals(13, p.heldItem); assertEquals(1250L, p.experience); assertEquals(70, p.friendship)
         assertEquals(33, p.moves[0]); assertEquals(35, p.pp[0]); assertEquals(16, p.metLocation)
+        assertEquals(22, p.metLevel)
+        assertEquals(listOf(35, 42, 49, 56), (0..3).map { p.maxPp(it, 35) })
+        assertEquals(p, PokemonCodec.decode(PokemonCodec.encode(p, false), 0, false))
         assertEquals(Stats(1, 2, 3, 4, 5, 6), p.evs); assertEquals(Stats(1, 2, 3, 4, 5, 6), p.ivs)
         assertTrue(p.isEgg); assertEquals(1, p.abilitySlot)
     }

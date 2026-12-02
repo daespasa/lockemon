@@ -526,6 +526,28 @@ class ApiTest(unittest.TestCase):
         ev = self.events(r["room"], "capture")
         self.assertEqual([(e["payload"]["species"], e["payload"]["nickname"]) for e in ev], [(300, "M2")])
 
+    def test_caught_locations_persist_and_follow_the_save_trainer(self):
+        _, tok, r = self.room_via_api()
+        first = dict(self.mon(1, species=288), metLevel=4, metLocation=16)
+        hatched = dict(self.mon(2), metLevel=0, metLocation=17)
+        traded = dict(self.mon(3, ot=99), metLevel=4, metLocation=18)
+        egg = dict(self.mon(4, egg=True), metLevel=4, metLocation=19)
+        daycare = dict(self.mon(5), metLevel=3, metLocation=20)
+        starter = dict(self.mon(6, species=281), metLevel=5, metLocation=16)
+        castform = dict(self.mon(7, species=385), metLevel=25, metLocation=34)
+        self.upload(tok, r["member"], self.summary(party=[starter, hatched], box=[traded, egg, castform], daycare=[daycare]))
+        path = f"/api/collections/members/records/{r['member']}"
+        _, member = call("GET", path, token=tok)
+        self.assertEqual(member["caught_locations"], {"trainer": 131073, "locations": [20]})
+        self.assertIn(call("PATCH", path, {"caught_locations": {}}, tok)[0], (400, 403, 404))
+        self.upload(tok, r["member"], self.summary(box=[first]))
+        self.upload(tok, r["member"], self.summary())
+        _, member = call("GET", path, token=tok)
+        self.assertEqual(member["caught_locations"]["locations"], [16, 20])
+        self.upload(tok, r["member"], self.summary(tid=2))
+        _, member = call("GET", path, token=tok)
+        self.assertEqual(member["caught_locations"], {"trainer": 131074, "locations": []})
+
     def test_fainted_party_member_is_death_once(self):
         _, tok, r = self.room_via_api()
         self.upload(tok, r["member"], self.summary(party=[self.mon(1), self.mon(2)]))
