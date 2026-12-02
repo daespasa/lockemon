@@ -1,0 +1,77 @@
+package dev.lockemon.ui.gba
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+
+private const val UPPER = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZÁÉÍÓÚÜ.-"
+private const val COLS = 7
+private val Highlight = Color(0xFFFFD8A0)
+
+/** Teclado de nombre: cuadrícula de letras (MAYÚS/minús, acentos y ñ), BORRA y FIN. */
+@Composable
+fun GbaKeyboard(value: String, maxLength: Int, onChange: (String) -> Unit, onDone: () -> Unit) {
+    var upper by remember { mutableStateOf(true) }
+    var row by remember { mutableIntStateOf(0) }
+    var col by remember { mutableIntStateOf(0) }
+    val letters = if (upper) UPPER else UPPER.lowercase()
+    val letterRows = letters.chunked(COLS)
+    val lastRow = letterRows.size // fila de comandos: MAYÚS/minús, BORRA, FIN
+    val rowSize = { r: Int -> if (r == lastRow) 3 else letterRows[r].length }
+
+    fun move(r: Int, c: Int) { row = r.coerceIn(0, lastRow); col = c.coerceIn(0, rowSize(row) - 1) }
+    fun type(ch: Char) { if (value.length < maxLength) onChange(value + ch) }
+    fun delete() { if (value.isNotEmpty()) onChange(value.dropLast(1)) }
+    fun command(c: Int) = when (c) { 0 -> upper = !upper; 1 -> delete(); else -> onDone() }
+    fun activate(r: Int, c: Int) { if (r == lastRow) command(c) else type(letterRows[r][c]) }
+
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    GbaWindow(modifier = Modifier.focusRequester(focus).focusable().gbaKeys(
+        onUp = { move(row - 1, col) }, onDown = { move(row + 1, col) },
+        onLeft = { move(row, col - 1) }, onRight = { move(row, col + 1) },
+        onA = { activate(row, col) }, onB = ::delete,
+    )) {
+        Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text((value + "_".repeat((maxLength - value.length).coerceAtLeast(0))).toList().joinToString(" "),
+                style = GbaText, modifier = Modifier.testTag("keyboardValue").padding(bottom = 8.dp))
+            letterRows.forEachIndexed { r, chars ->
+                Row {
+                    chars.forEachIndexed { c, ch ->
+                        Key(ch.toString(), "key-$ch", r == row && c == col, Modifier.size(44.dp)) { move(r, c); type(ch) }
+                    }
+                }
+            }
+            Row(Modifier.padding(top = 4.dp)) {
+                listOf(if (upper) "minús" else "MAYÚS", "BORRA", "FIN").forEachIndexed { c, label ->
+                    Key(label, "cmd-$c", row == lastRow && c == col, Modifier.widthIn(min = 44.dp).height(44.dp).padding(horizontal = 6.dp)) {
+                        move(lastRow, c); command(c)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Key(label: String, tag: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.testTag(tag).background(if (selected) Highlight else Color.Transparent)
+            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, style = GbaText, textAlign = TextAlign.Center) }
+}
