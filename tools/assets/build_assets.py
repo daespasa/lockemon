@@ -40,6 +40,19 @@ def check(out: Path) -> list[str]:
             errs.append(f"falta sprite items/{s}.webp")
     if not db.execute("SELECT 1 FROM locations WHERE name_es = 'Ruta 118'").fetchone():
         errs.append("locations no tiene la Ruta 118")
+    # Datos del editor de partida: Torchic (interno 280), Arañazo (10), Gruñido (45), bolsillos.
+    try:
+        if db.execute("SELECT move FROM learnsets WHERE species = 280 AND level = 1 ORDER BY rowid").fetchall()[:2] != [(10,), (45,)]:
+            errs.append("learnsets: Torchic no aprende Arañazo y Gruñido a nivel 1")
+        if db.execute("SELECT pp FROM moves WHERE id = 10").fetchone() != (35,):
+            errs.append("moves.pp: Arañazo no tiene 35 PP")
+        if db.execute("SELECT egg_cycles FROM species WHERE internal_id = 280").fetchone() != (20,):
+            errs.append("species.egg_cycles: Torchic no tiene 20 ciclos")
+        for item, pocket in ((13, "items"), (68, "items"), (4, "balls"), (289, "tms"), (133, "berries")):
+            if db.execute("SELECT pocket FROM items WHERE gen3_id = ?", (item,)).fetchone() != (pocket,):
+                errs.append(f"items.pocket: el objeto {item} no está en {pocket}")
+    except sqlite3.OperationalError as e:
+        errs.append(f"faltan datos del editor de partida: {e}")
     size = sum(f.stat().st_size for f in (out / "sprites").rglob("*.webp"))
     if size >= MAX_SPRITES_BYTES:
         errs.append(f"sprites ocupan {size} bytes (>= 6 MB)")
@@ -269,6 +282,7 @@ def build(out: Path):
             else:
                 print("sprite missing:", dest, nid)
     trainers(out)
+    add_editor_data(db)
     db.commit(); db.execute("VACUUM"); db.close()
     (out / "CREDITS.md").write_text(CREDITS)
     print("downloads this run:", stats["downloads"])
@@ -294,14 +308,69 @@ Generado por `tools/assets/build_assets.py`.
 """
 
 
+POCKETS = {"POCKET_ITEMS": "items", "POCKET_KEY_ITEMS": "key", "POCKET_POKE_BALLS": "balls",
+           "POCKET_TM_HM": "tms", "POCKET_BERRIES": "berries"}
+
+
+def add_editor_data(db):
+    """Datos del editor de partida: ciclos de huevo, PP, bolsillo de cada objeto y movimientos por nivel (pret)."""
+    def add_column(table, column, decl):
+        if column not in [r[1] for r in db.execute(f"PRAGMA table_info({table})")]:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+    add_column("species", "egg_cycles", "INTEGER NOT NULL DEFAULT 0")
+    add_column("moves", "pp", "INTEGER NOT NULL DEFAULT 0")
+    add_column("items", "pocket", "TEXT NOT NULL DEFAULT 'items'")
+    db.execute("DROP TABLE IF EXISTS learnsets")
+    db.execute("CREATE TABLE learnsets(species INTEGER NOT NULL, level INTEGER NOT NULL, move INTEGER NOT NULL)")
+
+    internal = {m[0]: int(m[1]) for m in re.findall(r"#define SPECIES_(\w+) (\d+)\n", text("include/constants/species.h"))}
+    move_id = {m[0]: int(m[1]) for m in re.findall(r"#define MOVE_(\w+) (\d+)\n", text("include/constants/moves.h"))}
+    item_id = enum_ids(text("include/constants/items.h"), "ITEM_", "ITEM_NONE")
+
+    info = text("src/data/pokemon/species_info.h")
+    for name, body in zip(*[iter(re.split(r"\n    \[SPECIES_(\w+)\] =", info)[1:])] * 2):
+        m = re.search(r"\.eggCycles = (\d+)", body)
+        if m and name in internal:
+            db.execute("UPDATE species SET egg_cycles = ? WHERE internal_id = ?", (int(m.group(1)), internal[name]))
+
+    for name, body in re.findall(r"\[MOVE_(\w+)\] =\s*\{(.*?)\n    \}", text("src/data/battle_moves.h"), re.S):
+        m = re.search(r"\.pp = (\d+)", body)
+        if m and name in move_id:
+            db.execute("UPDATE moves SET pp = ? WHERE id = ?", (int(m.group(1)), move_id[name]))
+
+    # La clave del bloque puede ser un alias (ITEM_TM_FOCUS_PUNCH); .itemId lleva el id real (ITEM_TM01).
+    for _, body in re.findall(r"\[ITEM_(\w+)\] =\s*\{(.*?)\n    \}", text("src/data/items.h"), re.S):
+        m = re.search(r"\.pocket = (\w+)", body)
+        n = re.search(r"\.itemId = ITEM_(\w+)", body)
+        name = n.group(1) if n else None
+        if m and name in item_id and m.group(1) in POCKETS:
+            db.execute("UPDATE items SET pocket = ? WHERE gen3_id = ?", (POCKETS[m.group(1)], item_id[name]))
+
+    sets = dict(re.findall(r"static const u16 (s\w+LevelUpLearnset)\[\] = \{(.*?)\};", text("src/data/pokemon/level_up_learnsets.h"), re.S))
+    known = {r[0] for r in db.execute("SELECT internal_id FROM species")}
+    rows = []
+    for species, ref in re.findall(r"\[SPECIES_(\w+)\] = (s\w+LevelUpLearnset)", text("src/data/pokemon/level_up_learnset_pointers.h")):
+        sid = internal.get(species)
+        if sid not in known or ref not in sets:
+            continue
+        for level, move in re.findall(r"LEVEL_UP_MOVE\(\s*(\d+),\s*MOVE_(\w+)\)", sets[ref]):
+            rows.append((sid, int(level), move_id[move]))
+    db.executemany("INSERT INTO learnsets VALUES (?,?,?)", rows)
+    print(f"editor: {len(rows)} movimientos por nivel")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--trainers", action="store_true", help="solo descarga los sprites de entrenador")
+    ap.add_argument("--editor-data", action="store_true", help="solo añade al paquete existente los datos del editor de partida")
     a = ap.parse_args()
     if a.trainers:
         trainers(a.out)
+    elif a.editor_data:
+        with sqlite3.connect(a.out / "emerald.db") as db:
+            add_editor_data(db)
     elif not a.check:
         build(a.out)
     errs = check(a.out)
