@@ -118,4 +118,24 @@ class SaveReaderTest {
         assertEquals(1_957L, GrowthRate.FLUCTUATING.expAt(15))
         assertEquals(1_059_860L, GrowthRate.MEDIUM_SLOW.expAt(100))
     }
+
+    @Test fun readsHallOfFameFlag() {
+        val (b1, b2, st) = base()
+        b1[0x1270 + 0x864 / 8] = (1 shl (0x864 % 8)).toByte()
+        assertEquals(true, SaveReader.read(SaveBuilder.build(b1, b2, st), GameVersion.EMERALD_ES, growth)!!.hallOfFame)
+    }
+
+    @Test fun hallOfFameFalseByDefault() {
+        val (b1, b2, st) = base()
+        assertEquals(false, SaveReader.read(SaveBuilder.build(b1, b2, st), GameVersion.EMERALD_ES, growth)!!.hallOfFame)
+    }
+
+    @Test fun oldSummaryJsonWithoutHallOfFameDecodes() {
+        val (b1, b2, st) = base()
+        val s = SaveReader.read(SaveBuilder.build(b1, b2, st), GameVersion.EMERALD_ES, growth)!!
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val old = kotlinx.serialization.json.JsonObject(json.encodeToJsonElement(SaveSummary.serializer(), s).let {
+            (it as kotlinx.serialization.json.JsonObject) - "hallOfFame" })
+        assertEquals(false, json.decodeFromJsonElement(SaveSummary.serializer(), old).hallOfFame)
+    }
 }

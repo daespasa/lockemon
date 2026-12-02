@@ -70,4 +70,7 @@ data class SaveSummary(
     @EncodeDefault val saveIndex: Long = 0,
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault val daycare: List<Pokemon> = emptyList(),
+    /** Ha vencido al Campeón (FLAG_SYS_GAME_CLEAR). Un resumen antiguo sin la clave cuenta como false. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault val hallOfFame: Boolean = false,
 )
