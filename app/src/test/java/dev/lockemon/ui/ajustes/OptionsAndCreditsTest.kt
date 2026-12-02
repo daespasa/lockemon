@@ -49,7 +49,9 @@ class OptionsAndCreditsTest {
     @Test
     fun creditsContainLegalNotice() {
         compose.setContent { CreditsScreen {} }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText(LEGAL_NOTICE).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(LEGAL_NOTICE).assertExists()
+        // El aviso es fijo y sale enseguida; los créditos se leen de assets en segundo plano: esperar a ellos.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("LibretroDroid", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         for (source in listOf("PokeAPI", "PokeAPI/sprites", "Showdown", "pret/pokeemerald", "WikiDex", "Pixelarticons",
             "Lexend", "Pixelify Sans", "Emerald Pixel Vector", "mGBA", "LibretroDroid")) {
             compose.onNode(hasText(source, substring = true, ignoreCase = true)).assertExists()
