@@ -20,4 +20,16 @@ class AssetGameDataTest {
         assertEquals(GrowthRate.MEDIUM_SLOW, combusken.growthRate)
         assertEquals("Poción", data.item(13)?.nameEs)
     }
+
+    @Test
+    fun editorDataForMovesEggsAndPockets() {
+        val data = AssetGameData(RuntimeEnvironment.getApplication())
+        assertEquals(listOf(1 to 10, 1 to 45), data.learnset(280).take(2))
+        assertEquals(35, data.move(10)?.pp)
+        assertEquals("items", data.item(68)?.pocket)
+        assertEquals("tms", data.item(289)?.pocket)
+        assertEquals(20, data.species(280)?.eggCycles)
+        assertEquals((1..386).toList(), data.allSpecies().map { it.nationalId }.sorted())
+        assertEquals(true, data.allItems().any { it.nameEs == "Poción" })
+    }
 }

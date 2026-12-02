@@ -13,6 +13,7 @@ class AssetGameData(context: Context) : GameData {
     private val moves = mutableMapOf<Int, MoveInfo>()
     private val abilities = mutableMapOf<Int, AbilityInfo>()
     private val locations = mutableMapOf<Pair<Int, Int>, String>()
+    private val learnsets = mutableMapOf<Int, MutableList<Pair<Int, Int>>>()
 
     init {
         val copy = File.createTempFile("emerald-", ".db", context.cacheDir)
@@ -22,16 +23,19 @@ class AssetGameData(context: Context) : GameData {
                 fun rows(sql: String, read: Cursor.() -> Unit) {
                     db.rawQuery(sql, null).use { while (it.moveToNext()) it.read() }
                 }
-                rows("SELECT internal_id,national_id,name_es,name_en,type1,type2,growth_rate,ability1,ability2 FROM species") {
+                rows("SELECT internal_id,national_id,name_es,name_en,type1,type2,growth_rate,ability1,ability2,egg_cycles FROM species") {
                     species[getInt(0)] = SpeciesInfo(getInt(0), getInt(1), getString(2), getString(3),
                         listOfNotNull(getString(4), getString(5)), GrowthRate.valueOf(getString(6)),
-                        listOf(getInt(7), getInt(8)).filter { it > 0 })
+                        listOf(getInt(7), getInt(8)).filter { it > 0 }, getInt(9))
                 }
-                rows("SELECT gen3_id,name_es,name_en,sprite FROM items") {
-                    items[getInt(0)] = ItemInfo(getInt(0), getString(1), getString(2), getString(3).orEmpty())
+                rows("SELECT gen3_id,name_es,name_en,sprite,pocket FROM items") {
+                    items[getInt(0)] = ItemInfo(getInt(0), getString(1), getString(2), getString(3).orEmpty(), getString(4))
                 }
-                rows("SELECT id,name_es,name_en FROM moves") {
-                    moves[getInt(0)] = MoveInfo(getInt(0), getString(1), getString(2))
+                rows("SELECT id,name_es,name_en,pp FROM moves") {
+                    moves[getInt(0)] = MoveInfo(getInt(0), getString(1), getString(2), getInt(3))
+                }
+                rows("SELECT species,level,move FROM learnsets ORDER BY rowid") {
+                    learnsets.getOrPut(getInt(0)) { mutableListOf() } += getInt(1) to getInt(2)
                 }
                 rows("SELECT id,name_es,name_en FROM abilities") {
                     abilities[getInt(0)] = AbilityInfo(getInt(0), getString(1), getString(2))
@@ -50,4 +54,7 @@ class AssetGameData(context: Context) : GameData {
     override fun move(id: Int) = moves[id]
     override fun ability(id: Int) = abilities[id]
     override fun locationName(mapGroup: Int, mapNum: Int) = locations[mapGroup to mapNum]
+    override fun learnset(internalId: Int): List<Pair<Int, Int>> = learnsets[internalId].orEmpty()
+    override fun allSpecies(): List<SpeciesInfo> = species.values.toList()
+    override fun allItems(): List<ItemInfo> = items.values.toList()
 }
