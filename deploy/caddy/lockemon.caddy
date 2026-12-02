@@ -1,0 +1,26 @@
+# Lockemon: API (PocketBase), App Links, página de invitación y web provisional hasta la landing.
+# Copia versionada de /opt/proxy/sites/lockemon.caddy en el VPS. Sin llaves en los textos: Caddy las toma por marcadores.
+api.lockemon.es {
+	encode zstd gzip
+	reverse_proxy lockemon-pocketbase:8090
+}
+
+www.lockemon.es {
+	redir https://lockemon.es{uri} permanent
+}
+
+lockemon.es {
+	handle /.well-known/assetlinks.json {
+		header Content-Type application/json
+		respond `[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"dev.lockemon","sha256_cert_fingerprints":["CC:9F:FD:61:79:4F:58:4E:3A:4F:27:15:12:37:F8:64:37:F3:C5:E5:2B:40:48:33:15:CE:10:45:56:6D:24:09"]}}]` 200
+	}
+	handle /s/* {
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control "public, max-age=300"
+		respond `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Invitación a Lockemon</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#58A8B8;color:#383838;font:18px/1.5 system-ui,sans-serif;text-align:center;padding:24px"><main style="background:#fff;border:6px solid #7890C8;outline:3px solid #484858;border-radius:6px;padding:24px;max-width:28em"><h1 style="margin:0 0 8px;font-size:22px">Te han invitado a un locke</h1><p style="margin:0 0 16px">Abre Lockemon y únete con este código:</p><p id="c" style="display:inline-block;margin:0 0 16px;padding:8px 20px;background:#F8D030;border:3px solid #383838;border-radius:999px;font:700 28px/1.2 ui-monospace,monospace;letter-spacing:4px">······</p><p style="margin:0;font-size:15px">Si no tienes la app, pídele el APK a quien te invitó.</p><p style="margin:16px 0 0;font-size:12px;color:#5E594E">Proyecto de fans sin ánimo de lucro. Pokémon pertenece a Nintendo, Game Freak y The Pokémon Company.</p></main><script>var m=location.pathname.match(/^\/s\/([A-Za-z0-9]+)\/?$/);if(m&&m[1].length==6)document.getElementById("c").textContent=m[1].toUpperCase();</script></body></html>` 200
+	}
+	handle {
+		header Content-Type "text/html; charset=utf-8"
+		respond `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lockemon</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#F2F4EE;color:#2F2A22;font:16px/1.5 system-ui,sans-serif;text-align:center;padding:24px"><main><h1 style="margin:0 0 8px">Lockemon</h1><p style="margin:0 0 24px">Juega tus lockes con tus amigos. Pronto en Google Play.</p><p style="font-size:13px;color:#5E594E;max-width:36em">Proyecto de fans sin ánimo de lucro, sin anuncios ni pagos. No incluye ROMs. Pokémon y todos sus nombres y gráficos pertenecen a Nintendo, Game Freak y The Pokémon Company.</p></main></body></html>` 200
+	}
+}

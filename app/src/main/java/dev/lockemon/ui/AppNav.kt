@@ -1,8 +1,8 @@
 package dev.lockemon.ui
 
 import android.widget.Toast
-import android.content.Intent
 import dev.lockemon.share.inviteText
+import dev.lockemon.share.shareIntent
 import dev.lockemon.share.PendingInvite
 import dev.lockemon.share.codeFromLink
 import com.google.android.gms.common.ConnectionResult
@@ -326,9 +326,8 @@ private fun AppBody(
                                 val clipboard = LocalClipboardManager.current
                                 var inviting by rememberSaveable(current.room.id) { mutableStateOf(false) }
                                 if (inviting) Dialog(onDismissRequest = { inviting = false }) {
-                                    InviteWindow(current.room.name, current.room.inviteCode, onShare = { text ->
-                                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND)
-                                            .setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Invitar a ${current.room.name}"))
+                                    InviteWindow(current.room.name, current.room.inviteCode, onShare = {
+                                        context.startActivity(shareIntent(current.room.name, current.room.inviteCode))
                                     }, onCopy = {
                                         clipboard.setText(AnnotatedString(inviteText(current.room.name, current.room.inviteCode)))
                                         Toast.makeText(context, "Invitación copiada.", Toast.LENGTH_SHORT).show()
