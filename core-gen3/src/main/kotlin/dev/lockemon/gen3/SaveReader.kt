@@ -6,7 +6,7 @@ package dev.lockemon.gen3
  */
 object SaveReader {
     /** Desplazamientos por versión; para añadir `EMERALD_EN` basta otra instancia (las de Esmeralda inglesa coinciden salvo verificación). */
-    private object Emerald {
+    internal object Emerald {
         const val B2_NAME = 0x00; const val B2_TID = 0x0A; const val B2_SID = 0x0C; const val B2_TIME = 0x0E
         const val B2_DEX_OWNED = 0x28; const val B2_KEY = 0xAC
         const val B1_MAP = 0x04; const val B1_PARTY_COUNT = 0x234; const val B1_PARTY = 0x238; const val B1_MONEY = 0x490

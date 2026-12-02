@@ -69,7 +69,11 @@ object PokemonCodec {
         )
     }
 
-    fun encode(p: Pokemon, party: Boolean): ByteArray {
+    /**
+     * [language] y [origins] solo se escriben en un Pokémon nuevo ([Pokemon.raw] vacío): idioma en 0x12 (7 español,
+     * 1 japonés en huevos, como `CreateEgg`) y origen en M+2 (nivel de encuentro, juego, Poké Ball, género del entrenador).
+     */
+    fun encode(p: Pokemon, party: Boolean, language: Int = 7, origins: Int? = null): ByteArray {
         val size = if (party) PARTY_SIZE else BOX_SIZE
         val b = ByteArray(size)
         p.raw.copyInto(b, 0, 0, minOf(p.raw.size, size))
@@ -86,6 +90,10 @@ object PokemonCodec {
         for (i in 0 until 4) { put16(b, a + i * 2, p.moves[i]); b[a + 8 + i] = p.pp[i].toByte() }
         p.evs.let { listOf(it.hp, it.atk, it.def, it.spe, it.spa, it.spd) }.forEachIndexed { i, v -> b[e + i] = v.toByte() }
         b[m + 1] = p.metLocation.toByte()
+        if (fresh) {
+            b[0x12] = language.toByte()
+            origins?.let { put16(b, m + 2, it) }
+        }
         var iv = 0L
         p.ivs.let { listOf(it.hp, it.atk, it.def, it.spe, it.spa, it.spd) }.forEachIndexed { i, v -> iv = iv or ((v and 31).toLong() shl (5 * i)) }
         iv = iv or ((if (p.isEgg) 1L else 0L) shl 30) or ((p.abilitySlot and 1).toLong() shl 31)
