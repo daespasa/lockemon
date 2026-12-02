@@ -419,6 +419,66 @@ class ApiTest(unittest.TestCase):
                       {"member": r["member"], "summary": {"saveIndex": 1, **self.summary(party=self.mons(*range(1, 8)))}}, tok)
         self.assertEqual(s, 400, out)
 
+    def send_edit(self, tok, room, member, op):
+        return call("POST", f"/api/lockemon/rooms/{room}/edits", {"member": member, "op": op}, tok)
+
+    def edits_seen(self, tok, member):
+        q = "/api/collections/pending_edits/records?filter=" + urllib.parse.quote(f"member='{member}'")
+        return call("GET", q, token=tok)[1].get("items", [])
+
+    def test_admin_sends_edit_and_player_acks(self):
+        _, admin, r = self.room_with_rules()
+        _, player, mb = self.join_room(r["room"])
+        s, out = self.send_edit(admin, r["room"], mb, {"op": "give_item", "item": 68, "qty": 2})
+        self.assertEqual(s, 200, out)
+        [edit] = self.edits_seen(player, mb)
+        self.assertEqual((edit["status"], edit["op"], edit["source"]), ("pending", {"op": "give_item", "item": 68, "qty": 2}, "admin"))
+        s, out = call("POST", f"/api/lockemon/edits/{edit['id']}/ack", {"status": "applied"}, player)
+        self.assertEqual(s, 200, out)
+        done = self.get("pending_edits", edit["id"])
+        self.assertEqual(done["status"], "applied")
+        self.assertTrue(done["applied"])
+
+    def test_non_admin_cannot_send_edit(self):
+        _, _, r = self.room_with_rules()
+        _, player, mb = self.join_room(r["room"])
+        self.assertEqual(self.send_edit(player, r["room"], mb, {"op": "give_egg", "species": 280})[0], 403)
+
+    def test_edit_for_other_room_member_rejected(self):
+        _, admin, r = self.room_with_rules()
+        _, _, other = self.room_with_rules()
+        s, out = self.send_edit(admin, r["room"], other["member"], {"op": "give_egg", "species": 280})
+        self.assertEqual(s, 400, out)
+
+    def test_bad_op_rejected(self):
+        _, admin, r = self.room_with_rules()
+        for op, field in (({"op": "give_item", "item": 68, "qty": 0}, "op.qty"), ({"op": "give_pokemon", "species": 280, "level": 101}, "op.level"),
+                          ({"op": "give_egg", "species": 0}, "op.species"), ({"op": "steal"}, "op.op")):
+            s, out = self.send_edit(admin, r["room"], r["member"], op)
+            self.assertEqual(s, 400, out)
+            self.assertIn(field, out["message"].lower())
+
+    def test_only_owner_acks_and_only_once(self):
+        _, admin, r = self.room_with_rules()
+        _, player, mb = self.join_room(r["room"])
+        _, out = self.send_edit(admin, r["room"], mb, {"op": "give_egg", "species": 280})
+        ack = f"/api/lockemon/edits/{out['id']}/ack"
+        self.assertEqual(call("POST", ack, {"status": "applied"}, admin)[0], 403)
+        self.assertEqual(call("POST", ack, {"status": "failed", "reason": "boxes_full"}, player)[0], 200)
+        self.assertEqual(self.get("pending_edits", out["id"])["reason"], "boxes_full")
+        self.assertEqual(call("POST", ack, {"status": "applied"}, player)[0], 409)
+
+    def test_edits_visible_to_owner_and_admin_only(self):
+        _, admin, r = self.room_with_rules()
+        _, player, mb = self.join_room(r["room"])
+        _, other, _ = self.join_room(r["room"])
+        _, stranger = self.user()
+        self.send_edit(admin, r["room"], mb, {"op": "give_egg", "species": 280})
+        self.assertEqual(len(self.edits_seen(player, mb)), 1)
+        self.assertEqual(len(self.edits_seen(admin, mb)), 1)
+        self.assertEqual(self.edits_seen(other, mb), [])
+        self.assertEqual(self.edits_seen(stranger, mb), [])
+
     def test_create_room_validates_and_creates_member(self):
         u, tok = self.user()
         for body in ({"name": "", "rom_sha1": "a" * 40}, {"name": "x" * 41, "rom_sha1": "a" * 40},
