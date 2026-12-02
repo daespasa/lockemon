@@ -129,16 +129,7 @@ fun WelcomeScreen(
     }
     BackHandler(onBack = ::back)
 
-    val shrink = remember { Animatable(1f) }
-    val fade = remember { Animatable(0f) }
-    LaunchedEffect(leaving) {
-        if (!leaving) return@LaunchedEffect
-        if (!reduced) {
-            shrink.animateTo(0f, tween(600, easing = LinearEasing))
-            fade.animateTo(1f, tween(400, easing = LinearEasing))
-        }
-        onDone()
-    }
+    val shrinkToMap = rememberShrinkToMap(leaving, onDone)
 
     val sprite = when {
         flow.step == Step.Name || flow.step == Step.Done && flow.registering -> flow.avatar?.id ?: PROFESSOR
@@ -175,11 +166,7 @@ fun WelcomeScreen(
                     answering && flow.step == Step.Credentials -> CredentialsWindow(
                         flow, password, { password = it }, { email, srv -> flow = flow.edit(email, srv) },
                         ::submit, ::back)
-                    else -> Spotlight(sprite, Modifier.graphicsLayer {
-                        // Encoge a saltos de un octavo, como los sprites de la GBA.
-                        val s = ceil(shrink.value * 8) / 8
-                        scaleX = s; scaleY = s
-                    })
+                    else -> Spotlight(sprite, shrinkToMap.modifier)
                 }
                 if (answering && flow.step == Step.AskAccount) Box(Modifier.align(Alignment.BottomEnd)) {
                     ChoiceMenu(listOf("SÍ", "NO"), { go(flow.hasAccount(it == 0)) })
@@ -196,7 +183,7 @@ fun WelcomeScreen(
                 DialogBox(pages, speed, onDialogEnd, requestFocusOnStart = !answering)
             }
         }
-        if (fade.value > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.background(Color.Black))
+        shrinkToMap.Veil()
     }
 }
 

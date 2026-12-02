@@ -18,6 +18,8 @@ import dev.lockemon.ui.ajustes.OptionsScreen
 import dev.lockemon.ui.ajustes.ProvideGameOptions
 import dev.lockemon.ui.ajustes.CreditsScreen
 import dev.lockemon.ui.diario.DiarioScreen
+import dev.lockemon.ui.gba.BattleSwirl
+import dev.lockemon.ui.gba.FadeTransition
 import dev.lockemon.ui.partida.PartidaScreen
 import dev.lockemon.ui.sala.RoomCard
 import dev.lockemon.ui.sala.SalaPickerScreen
@@ -174,35 +176,49 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
             onExit = exit,
         )
     }) { AppPage(busy) {
-        when {
-            credits -> CreditsScreen { credits = false }
-            settings -> OptionsScreen(options, saveOptions, pb.endpoint, { url ->
-                act {
-                    auth.logout()
-                    prefs.edit().putString("server", url).apply()
-                    session = null; playing = false; settings = false; credits = false; roomId = null
-                    pb = PocketBaseClient(url, OkHttp.create())
+        val me = current?.members?.firstOrNull { it.isMe }
+        val inGame = playing && me != null && current != null && gameData != null && !credits && !settings && roomId != null
+        if (inGame) {
+            // El remolino se abre sobre el emulador, que arranca a la vez.
+            Box(Modifier.fillMaxSize()) {
+                val uploader = remember(pb, me!!.memberId) {
+                    SnapshotUploader.forMember(context, pb, db, me.memberId) { gameData!!.species(it)?.growthRate ?: GrowthRate.MEDIUM_FAST }
                 }
-            }, { credits = true }, logout) { settings = false }
-            roomId == null -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
-                { name, uri -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension) } },
-                { settings = true },
-                onRetry = if (listFailed) ({ reload++ }) else null)
-            current == null || gameData == null -> Column(Modifier.padding(20.dp)) {
-                if (error == null) CircularProgressIndicator()
-                InkButton("Actualizar la sala", { reload++ })
-                InkButton("Volver a mis salas", { roomId = null })
+                val serverKey = java.util.UUID.nameUUIDFromBytes(pb.endpoint.toByteArray())
+                EmulatorScreen(File(context.filesDir, "roms/${current!!.room.romSha1}.gba"),
+                    File(context.filesDir, "saves/$serverKey/${me.memberId}.sav"), { playing = false }, uploader::enqueue)
+                var swirling by remember { mutableStateOf(true) }
+                if (swirling) BattleSwirl({ swirling = false })
             }
-            else -> {
-                val rom = File(context.filesDir, "roms/${current.room.romSha1}.gba")
-                val me = current.members.firstOrNull { it.isMe }
-                if (playing && me != null) {
-                    val uploader = remember(pb, me.memberId) {
-                        SnapshotUploader.forMember(context, pb, db, me.memberId) { gameData.species(it)?.growthRate ?: GrowthRate.MEDIUM_FAST }
+        } else {
+            val page = when {
+                credits -> "credits"
+                settings -> "settings"
+                roomId == null -> "picker"
+                current == null || gameData == null -> "loading"
+                else -> "room"
+            }
+            FadeTransition(page) { when (it) {
+                "credits" -> CreditsScreen { credits = false }
+                "settings" -> OptionsScreen(options, saveOptions, pb.endpoint, { url ->
+                    act {
+                        auth.logout()
+                        prefs.edit().putString("server", url).apply()
+                        session = null; playing = false; settings = false; credits = false; roomId = null
+                        pb = PocketBaseClient(url, OkHttp.create())
                     }
-                    val serverKey = java.util.UUID.nameUUIDFromBytes(pb.endpoint.toByteArray())
-                    EmulatorScreen(rom, File(context.filesDir, "saves/$serverKey/${me.memberId}.sav"), { playing = false }, uploader::enqueue)
-                } else {
+                }, { credits = true }, logout) { settings = false }
+                "picker" -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
+                    { name, uri -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension) } },
+                    { settings = true },
+                    onRetry = if (listFailed) ({ reload++ }) else null)
+                "loading" -> Column(Modifier.padding(20.dp)) {
+                    if (error == null) CircularProgressIndicator()
+                    InkButton("Actualizar la sala", { reload++ })
+                    InkButton("Volver a mis salas", { roomId = null })
+                }
+                else -> if (current != null && gameData != null) Column(Modifier.fillMaxSize()) {
+                    val rom = File(context.filesDir, "roms/${current.room.romSha1}.gba")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         InkButton("Abrir mis salas", { roomId = null })
                         Text("Código ${current.room.inviteCode}", modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically))
@@ -219,7 +235,7 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
                     Bookmarks(listOf(Bookmark("Diario", Ink.diario, PixelIcons.map),
                         Bookmark("Partida", Ink.partida, PixelIcons.team)), tab) { tab = it }
                 }
-            }
+            } }
         }
     } }
     error?.let { message -> AlertDialog(onDismissRequest = { error = null }, text = { Text(message) },

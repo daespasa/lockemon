@@ -21,6 +21,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.lockemon.data.*
 import dev.lockemon.gen3.*
+import dev.lockemon.ui.gba.GbaWindow
+import dev.lockemon.ui.gba.gbaText
 import dev.lockemon.ui.theme.*
 import kotlinx.serialization.json.*
 
@@ -47,15 +49,15 @@ internal fun PokemonLine(mon: Pokemon, data: GameData) {
             else if (species != null) {
                 val parts = mon.otId xor mon.pid
                 val shiny = ((parts xor (parts ushr 16)) and 0xffffL) < 8
-                PokemonSprite(species.nationalId, shiny = shiny, sizeDp = 46)
+                PokemonSprite(species.nationalId, shiny = shiny, sizeDp = 46, hop = true)
             }
         }
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-            Text(if (mon.isEgg) "Huevo" else mon.nickname.ifBlank { species?.nameEs ?: "Pokémon" }, style = MaterialTheme.typography.labelLarge)
+            Text(if (mon.isEgg) "Huevo" else mon.nickname.ifBlank { species?.nameEs ?: "Pokémon" }, style = gbaText())
             if (!mon.isEgg && species != null) Text(species.nameEs, style = MaterialTheme.typography.bodySmall, color = Ink.inkSoft)
         }
         Column(horizontalAlignment = Alignment.End) {
-            mon.level?.let { Text("Nv $it", style = MaterialTheme.typography.titleSmall) }
+            mon.level?.let { Text("Nv $it", style = gbaText()) }
             if (mon.currentHp != null && mon.maxHp != null) Text("${mon.currentHp}/${mon.maxHp} PS", style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -67,9 +69,9 @@ internal fun DeathLine(pid: Long, events: List<EventDto>, member: MemberView, da
     val mon = member.summary?.let { summary -> summary.party.find { it.pid == pid } ?: summary.boxes.asSequence().flatten().filterNotNull().find { it.pid == pid } }
     val species = (event?.payload?.get("species")?.jsonPrimitive?.intOrNull ?: mon?.species)?.let(data::species)
     Line {
-        species?.let { PokemonSprite(it.nationalId, sizeDp = 48) }
+        species?.let { PokemonSprite(it.nationalId, sizeDp = 48, hop = true) }
         Text(event?.payload?.get("nickname")?.jsonPrimitive?.contentOrNull?.ifBlank { null }
-            ?: mon?.nickname?.ifBlank { null } ?: species?.nameEs ?: "Pokémon $pid", Modifier.padding(8.dp))
+            ?: mon?.nickname?.ifBlank { null } ?: species?.nameEs ?: "Pokémon $pid", Modifier.padding(8.dp), style = gbaText())
         if (species != null) Text(species.nameEs, style = MaterialTheme.typography.bodySmall, color = Ink.inkSoft)
     }
 }
@@ -82,10 +84,10 @@ fun PartidaScreen(state: RoomState, data: GameData) {
     var tab by rememberSaveable(state.room.id) { mutableIntStateOf(0) }
     var export by rememberSaveable(state.room.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Text("Mi partida", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(vertical = 12.dp))
+        Text("Mi partida", style = gbaText(), modifier = Modifier.padding(vertical = 12.dp))
         IndexTabs(listOf("Equipo", "Cajas", "Mochila", "Bajas"), tab) { tab = it }
         key(tab) {
-            LazyColumn(Modifier.fillMaxSize().background(Ink.surface), contentPadding = PaddingValues(12.dp)) {
+            GbaWindow(modifier = Modifier.fillMaxSize()) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(4.dp)) {
                 if (save == null && tab != 3) {
                     item("empty") { Text("Partida sin empezar") }
                 } else when (tab) {
@@ -101,7 +103,7 @@ fun PartidaScreen(state: RoomState, data: GameData) {
                         val filled = box.withIndex().filter { it.value != null }
                         item("box-$index") {
                             val name = save.boxNames.getOrNull(index).orEmpty().ifBlank { "Caja ${index + 1}" }
-                            Text("$name · ${filled.size}/${box.size}", style = MaterialTheme.typography.titleMedium,
+                            Text("$name · ${filled.size}/${box.size}", style = gbaText(),
                                 modifier = Modifier.padding(vertical = 8.dp))
                         }
                         items(filled, key = { "slot-$index-${it.index}" }) { PokemonLine(it.value!!, data) }
@@ -114,8 +116,8 @@ fun PartidaScreen(state: RoomState, data: GameData) {
                             val item = data.item(id)
                             Line {
                                 item?.sprite?.takeIf { it.isNotBlank() }?.let { ItemSprite(it, sizeDp = 44) }
-                                Text(item?.nameEs ?: "Objeto $id", Modifier.weight(1f).padding(start = 8.dp))
-                                Text("×${entries.getValue(id).sumOf { it.quantity }}", style = MaterialTheme.typography.titleSmall)
+                                Text(item?.nameEs ?: "Objeto $id", Modifier.weight(1f).padding(start = 8.dp), style = gbaText())
+                                Text("×${entries.getValue(id).sumOf { it.quantity }}", style = gbaText())
                             }
                         }
                     }
@@ -124,22 +126,22 @@ fun PartidaScreen(state: RoomState, data: GameData) {
                         else itemsIndexed(member.deadPids, key = { i, pid -> "death-$i-$pid" }) { _, pid -> DeathLine(pid, state.events, member, data) }
                     }
                 }
-            }
+            } }
         }
     }
     if (export && save != null) {
         val text = remember(save.party, data) { ShowdownExport.team(save.party, data) }
         val clipboard = LocalClipboardManager.current
         var copied by remember(text) { mutableStateOf(false) }
-        ModalBottomSheet(onDismissRequest = { export = false }, containerColor = Ink.surface) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("Equipo para Showdown", style = MaterialTheme.typography.titleLarge)
+        ModalBottomSheet(onDismissRequest = { export = false }, containerColor = Color.Transparent, dragHandle = null) {
+            GbaWindow(modifier = Modifier.fillMaxWidth().padding(8.dp)) { Column(Modifier.fillMaxWidth()) {
+                Text("Equipo para Showdown", style = gbaText())
                 SelectionContainer(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) { Text(text) }
                 InkButton(if (copied) "Equipo copiado" else "Copiar equipo", {
                     clipboard.setText(AnnotatedString(text))
                     copied = true
                 }, primary = true)
-            }
+            } }
         }
     }
 }

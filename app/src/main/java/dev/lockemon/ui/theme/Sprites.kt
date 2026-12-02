@@ -4,7 +4,12 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.drawscope.translate
+import dev.lockemon.ui.gba.rememberReducedMotion
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
@@ -22,15 +27,17 @@ import java.io.FileNotFoundException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private const val HOP_FRAME_MS = 70L
+
 private val spriteCache = object : LruCache<String, ImageBitmap>(4 * 1024 * 1024) {
     override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
 }
 
 
 @Composable
-fun PokemonSprite(nationalId: Int, shiny: Boolean = false, sizeDp: Int, silhouette: Color? = null) {
+fun PokemonSprite(nationalId: Int, shiny: Boolean = false, sizeDp: Int, silhouette: Color? = null, hop: Boolean = false) {
     val directory = if (shiny) "pokemon-shiny" else "pokemon"
-    Sprite("$directory/$nationalId.webp", sizeDp, silhouette?.let { ColorFilter.tint(it) })
+    Sprite("$directory/$nationalId.webp", sizeDp, silhouette?.let { ColorFilter.tint(it) }, hop)
 }
 
 @Composable
@@ -45,7 +52,7 @@ fun TrainerSprite(name: String, sizeDp: Int) {
 }
 
 @Composable
-private fun Sprite(path: String, sizeDp: Int, filter: ColorFilter? = null) {
+private fun Sprite(path: String, sizeDp: Int, filter: ColorFilter? = null, hop: Boolean = false) {
     val assets = LocalContext.current.assets
     val bitmap by produceState(spriteCache.get(path), path, assets) {
         value = spriteCache.get(path) ?: withContext(Dispatchers.IO) {
@@ -58,8 +65,17 @@ private fun Sprite(path: String, sizeDp: Int, filter: ColorFilter? = null) {
             }
         }
     }
-    Canvas(Modifier.size(sizeDp.dp)) {
-        bitmap?.let { drawSprite(it, filter) }
+    // Salto de dos fotogramas al tocarlo: sube y baja 3 dp; sin animaciones, se queda quieto.
+    val reduced = rememberReducedMotion()
+    var taps by remember { mutableIntStateOf(0) }
+    var up by remember { mutableStateOf(false) }
+    LaunchedEffect(taps) {
+        if (taps == 0) return@LaunchedEffect
+        up = true; delay(HOP_FRAME_MS); up = false
+    }
+    val tap = if (hop && !reduced) Modifier.pointerInput(Unit) { detectTapGestures { taps++ } } else Modifier
+    Canvas(Modifier.size(sizeDp.dp).then(tap)) {
+        bitmap?.let { if (up) translate(top = -3.dp.roundToPx().toFloat()) { drawSprite(it, filter) } else drawSprite(it, filter) }
     }
 }
 
