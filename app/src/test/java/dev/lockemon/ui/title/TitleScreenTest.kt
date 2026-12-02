@@ -45,7 +45,8 @@ class TitleScreenTest {
         var signedIn by mutableStateOf<Boolean?>(null)
         compose.setContent { TitleGate(signedIn, welcome = { Text("bienvenida") }, rooms = { Text("mis salas") }) }
         compose.onRoot().performKeyInput { pressKey(Key.ButtonA) }
-        compose.onNodeWithText("PULSA START").assertExists()
+        compose.onNodeWithTag("restoring").assertExists()
+        compose.onNodeWithText("PULSA START").assertDoesNotExist()
         signedIn = true
         compose.onNodeWithText("mis salas").assertExists()
     }

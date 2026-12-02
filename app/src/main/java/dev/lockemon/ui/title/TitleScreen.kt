@@ -80,13 +80,15 @@ private const val CloudCycleMs = 120_000
 
 /**
  * Tras la pantalla de título. Espera a saber si hay sesión: sin ella abre [welcome] y con ella [rooms].
- * `exit` de [welcome] vuelve a la pantalla de título.
+ * `exit` de [welcome] vuelve a la pantalla de título. Al volver a crear la pantalla (girar el móvil)
+ * no se repite el título: mientras se lee la sesión solo se ve el color de fondo.
  */
 @Composable
 fun TitleGate(signedIn: Boolean?, welcome: @Composable (exit: () -> Unit) -> Unit, rooms: @Composable () -> Unit) {
     var started by rememberSaveable { mutableStateOf(false) }
     when {
-        !started || signedIn == null -> TitleScreen { started = true }
+        !started -> TitleScreen { started = true }
+        signedIn == null -> Box(Modifier.fillMaxSize().background(TextShade).testTag("restoring"))
         signedIn -> rooms()
         else -> welcome { started = false }
     }

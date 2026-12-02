@@ -73,4 +73,12 @@ class AuthRepositoryTest {
         assertNull(auth.restore())
         assertTrue(authHeaders.isEmpty())
     }
+
+    @Test
+    fun storedSessionDoesNotWaitForNetwork() = runBlocking {
+        stored("old")
+        assertEquals(Session("old", "user1"), auth.stored())
+        assertTrue(authHeaders.isEmpty())
+        assertEquals("old", pb.session?.token)
+    }
 }

@@ -32,15 +32,28 @@ class AuthRepository internal constructor(
     private val lock = Mutex()
     private val preferences by lazy(preferences)
 
-    /**
-     * Carga la sesión guardada y la renueva. Sin red se sigue con la guardada; si el servidor
-     * responde 401 se borra y se lanza [SessionExpiredException].
-     */
-    suspend fun restore(): Session? = withContext(Dispatchers.IO) {
+    /** Carga la sesión guardada y la renueva ([stored] y después [refresh]). */
+    suspend fun restore(): Session? {
+        stored()
+        return refresh()
+    }
+
+    /** La sesión guardada, sin esperar a la red; deja [pb] autenticado con ella. */
+    suspend fun stored(): Session? = withContext(Dispatchers.IO) {
         lock.withLock {
             val token = preferences.getString("${pb.endpoint}/token", null)
             val userId = preferences.getString("${pb.endpoint}/user", null)
             pb.session = if (token != null && userId != null) Session(token, userId) else null
+            pb.session
+        }
+    }
+
+    /**
+     * Renueva la sesión de [pb]. Sin red se sigue con la actual; si el servidor responde 401 se
+     * borra y se lanza [SessionExpiredException].
+     */
+    suspend fun refresh(): Session? = withContext(Dispatchers.IO) {
+        lock.withLock {
             if (pb.session == null) return@withLock null
             try {
                 save(pb.authRefresh())
