@@ -26,7 +26,7 @@ Pendiente antes de dar el APK a amigos:
 
 ## Identidad GBA y marca · 2 de diciembre de 2026
 
-[Plan de identidad GBA](superpowers/plans/2026-12-02-identidad-gba.md): tareas 1–7 implementadas (`ebd78e3`…`31a1563`): componentes GBA, título, bienvenida del profesor, Mis salas, OPCIONES, créditos, transiciones, Diario y marco de consola. Falta la tarea 8 (recorrido en el móvil y macrobenchmark).
+[Plan de identidad GBA](superpowers/plans/2026-12-02-identidad-gba.md): tareas 1–7 implementadas (`ebd78e3`…`31a1563`): componentes GBA, título, bienvenida del profesor, Mis salas, OPCIONES, créditos, transiciones, Diario y marco de consola. Tarea 8 a medias: recorrido en el móvil de título, bienvenida (registro nuevo, error de red con reintento e inicio de sesión), Mis salas, OPCIONES y créditos; macrobenchmark repetido (305 ms y −4,6 ms, ver [rendimiento](perf/fase-1.md)). Arreglado durante el recorrido: tilde aguda que se leía como circunflejo bajo la sombra (fuente retocada con `tools/assets/fix_emerald_acute.py`) y barra de estado blanca sobre las pantallas (la pinta `AppPage` con el color de la página visible). Falta recorrer Diario, Partida y juego con una sala y una ROM reales, y girar el móvil en plena partida para cerrar el pendiente 2.
 
 Marca: [`BRAND.md`](../BRAND.md) v2 aprobado. Icono de candado con Pokéball (`2719911`, decisión del usuario asumiendo el riesgo en Google Play) y rótulo LOCKEMON en papel con sombra de tinta (`fae2082`). Propuestas en `diseno/marca/`. No se publica nada hasta terminar la app entera. `MainActivity` no se recrea al girar ni con el modo oscuro (`974197b`).
 

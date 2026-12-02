@@ -19,3 +19,16 @@ El primer comando escribe los perfiles de ART en `app/src/`. Conserva los archiv
 | Tres desplazamientos del Diario por iteración | Percentil 90 de frameOverrunMs | < 0 ms | **−6,1 ms** (P50 −8,3, P99 −2,7) |
 
 El 1 de diciembre de 2026 el generador completó sus dos recorridos en un CPH2797 con Android 17. Los perfiles están en `app/src/release/generated/baselineProfiles/`. El 2 de diciembre de 2026 se midió en el mismo CPH2797 (Android 17) con la variante `benchmarkRelease` optimizada por R8 y `CompilationMode.Partial()`. Los dos objetivos se cumplen. El arranque mide hasta la primera pantalla de MainActivity (inicio de sesión, sin servidor). La compilación R8 de `release` y `benchmarkRelease` termina sin avisos de clases ausentes.
+
+## Identidad GBA · 2 de diciembre de 2026
+
+Mismo CPH2797 con Android 17, estado térmico 0, desde `8c54b90` con los arreglos de la tilde y de las barras del sistema sin confirmar. Perfiles regenerados y variante `benchmarkRelease`.
+
+| Prueba | Objetivo | Resultado |
+|---|---|---|
+| Mediana de timeToInitialDisplayMs en cinco arranques en frío | < 1000 ms | **305 ms** (mín. 290, máx. 319) |
+| P90 de frameOverrunMs en el Diario | < 0 ms | **−4,6 ms** (P50 −7,4, P99 −2,1) |
+
+El arranque sube de 254 a 305 ms por la pantalla de título nueva y sigue muy por debajo del objetivo.
+
+Bienvenida en reposo (diálogo completo con la flecha parpadeando), medida con `dumpsys gfxinfo` durante 10 s: 26 fotogramas (el parpadeo cada 400 ms). Con `benchmarkRelease`, 11 ms por fotograma y ninguno tardío. Con la variante debug, 28 ms en el hilo de la interfaz y la GPU en 5 ms: el coste de Compose sin optimizar, no de la pantalla.
