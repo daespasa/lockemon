@@ -20,7 +20,7 @@ Las tareas 1–15 están implementadas y revisadas, incluida la revisión final 
 Pendiente antes de dar el APK a amigos:
 
 1. Comprobar el evento de medalla en otro cliente al ganar el primer gimnasio (la captura ya llega en menos de 1,5 s).
-2. Investigar un cierre de la pantalla de juego sin error durante la prueba en móvil (el proceso siguió vivo y la app volvió al Diario).
+2. Investigar un cierre de la pantalla de juego sin error durante la prueba en móvil (el proceso siguió vivo y la app volvió al Diario). Posible causa: el giro o el modo oscuro recreaban la actividad. Desde ahora `MainActivity` declara `configChanges` y no se recrea (prueba `MainActivityTest`). Falta confirmarlo en el móvil girándolo en plena partida.
 3. Copia `.bak` antes de sobrescribir un `.sav` legible con una SRAM ilegible (riesgo residual de la revisión final).
 4. HTTPS o firma para la variante `release` (hoy solo la debug habla HTTP con el servidor local).
 
