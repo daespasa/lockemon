@@ -72,7 +72,21 @@ Rama `piloto/coherencia-visual` (worktree `../lockemon-piloto`), sin fusionar en
 - **Pruebas:** `./gradlew :app:testDebugUnitTest` pasa entero.
 - **En el móvil (CPH2797, release firmado):** revisados el Diario de PILOTO (letrero, código, mapa, menú, estado y fichas) y Partida (pestañas y Cajas con Torchic). Pendiente en el móvil: la bienvenida con un nombre de 12 caracteres, Dar recompensa y OPCIONES.
 - **Sin hacer:** el macrobenchmark de `docs/perf/fase-1.md`.
-- **Siguiente:** plan `2026-12-02-compartir-codigo.md`. Tocar el VPS sigue requiriendo autorización.
+- **Siguiente:** ver los proyectos 2 a 6 más abajo.
+
+## Antes del piloto · 2 a 6 · 2 de diciembre de 2026
+
+Misma rama `piloto/coherencia-visual`, sin fusionar ni subir. Cada plan se ejecutó tarea a tarea con pruebas que fallaban primero; la revisión final de cada plan es una autorrevisión, no una revisión independiente. Suites al cerrar: `:app:testDebugUnitTest` y `:core-gen3:test` en verde.
+
+- **2. Compartir el código** (`d192054`…`dbd2961`). Al tocar el código se abre INVITAR, con el QR, ENVIAR (menú de compartir del sistema) y COPIAR. Los enlaces `https://lockemon.es/s/<código>` abren la app (App Links verificados en el móvil) y piden confirmación (UNIRME / AHORA NO) antes de unirse. Si no hay sesión, se espera al login. En Mis salas, ESCANEAR UN QR usa el escáner de Google Play Services. En el VPS, `deploy/caddy/lockemon.caddy` sirve `assetlinks.json` y una página `/s/*` para quien no tiene la app; está desplegado (copia en `/opt/proxy/lockemon.caddy.bak-20261202`). Arreglado en el móvil: ENVIAR cerraba la app (faltaba `FLAG_ACTIVITY_NEW_TASK`). Sin probar: escanear el QR con otro móvil.
+- **3. Mapa real de Hoenn** (`93115f9`…`91a9bb9`). `build_assets.py --map-data` añade `sprites/hoenn.webp` (mapa del PokéNav de pret, 248×152) y las tablas `region_sections` y `locations.section`. `HoennMap` lo dibuja a escala entera, con los ocho gimnasios (en color los que tienes) y un pin por jugador en la sección donde guardó. En los interiores se mantiene su última posición. Los jugadores sin partida no tienen pin; su ficha se abre desde ENTRENADORES. Comprobado en el móvil (pin en Villa Raíz).
+- **4. Avance rápido** (`3fe50a9`…`b86823a`). Botón ⏩ junto a la pausa (en horizontal, junto a START) y R2 del mando: 1× → 2× → 4×. La velocidad se guarda en OPCIONES («VELOCIDAD JUEGO») y por encima de 1× no hay sonido. En el móvil el botón cicla y cambia la etiqueta. **Falta comprobar a mano** que el juego acelera, que guardar a 4× sube la partida y que se conserva al girar.
+- **5. Ficha de tus Pokémon** (`a575ea6`…`428db90`). Al tocar un Pokémon (equipo, cajas o el equipo de otro jugador) se abre una ficha de solo lectura con INFO, ESTAD. y MOVS. El paquete añade estadísticas base, potencia y precisión de Gen 3 (pret) y descripciones en español (`--summary-data`). `core-gen3/StatCalc.kt` calcula las estadísticas de los Pokémon de caja; `RealStatsTest` coincide con la partida real del piloto. Sin hacer: atajos L/R y Más PP (el PP máximo es el base).
+- **6. Notificaciones push:** aplazado por decisión del usuario. El plan `2026-12-02-notificaciones.md` queda para más adelante.
+- **Pendiente antes de repartir el APK:**
+  - Probar a mano el avance rápido.
+  - Pendientes del proyecto 1: bienvenida con 12 caracteres, Dar recompensa, OPCIONES y el macrobenchmark.
+  - Fusionar la rama en `main`.
 
 ## Contratos para las siguientes tareas
 
