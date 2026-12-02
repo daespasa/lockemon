@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import dev.lockemon.data.GameOptions
 import dev.lockemon.ui.gba.FrameStyle
 import dev.lockemon.ui.gba.LocalFrameStyle
+import dev.lockemon.ui.gba.TextSpeed
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,6 +17,7 @@ import kotlin.test.assertEquals
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
+@OptIn(ExperimentalTestApi::class)
 class OptionsAndCreditsTest {
     @get:Rule val compose = createComposeRule()
 
@@ -26,16 +28,16 @@ class OptionsAndCreditsTest {
         compose.setContent {
             ProvideGameOptions(options) {
                 Text("marco ${LocalFrameStyle.current.name}")
-                OptionsScreen(options, { options = it }, "http://x", {}, {}, { logout++ }, {})
+                OptionsScreen(options, { options = it(options) }, "http://x", {}, {}, { logout++ }, {})
             }
         }
         compose.onNodeWithText("marco EMERALD").assertExists()
         compose.onNodeWithText("TIPO 2").assertExists()
-        compose.onNodeWithContentDescription("MARCO, TIPO 2").performClick() // un toque avanza al siguiente
+        compose.onNodeWithTag("option-frame").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) // un toque avanza al siguiente
         compose.onNodeWithText("marco PAPER").assertExists()
         compose.onNodeWithText("TIPO 3").assertExists()
         assertEquals(FrameStyle.PAPER, options.frame)
-        compose.onNodeWithTag("option-sound").performClick()
+        compose.onNodeWithTag("option-sound").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         assertEquals(false, options.sound)
         // Cerrar sesión pide confirmación.
         compose.onNodeWithTag("option-logout").performClick()
@@ -52,5 +54,30 @@ class OptionsAndCreditsTest {
             "Lexend", "Pixelify Sans", "Emerald Pixel Vector", "mGBA", "LibretroDroid")) {
             compose.onNode(hasText(source, substring = true, ignoreCase = true)).assertExists()
         }
+    }
+
+    @Test
+    fun quickChangesComposeInsteadOfOverwriting() {
+        val changes = mutableListOf<(GameOptions) -> GameOptions>()
+        compose.setContent { OptionsScreen(GameOptions(), { changes += it }, "http://x", {}, {}, {}, {}) }
+        compose.onNodeWithTag("option-sound").performClick()
+        compose.onNodeWithTag("option-vibration").performClick()
+        // Ambas se aplican sobre el último valor, no sobre la instantánea compuesta.
+        val result = changes.fold(GameOptions()) { o, f -> f(o) }
+        assertEquals(false, result.sound)
+        assertEquals(false, result.vibration)
+    }
+
+    @Test
+    fun holdingRightStepsThroughEveryValue() {
+        var options by mutableStateOf(GameOptions())
+        compose.setContent { OptionsScreen(options, { options = it(options) }, "http://x", {}, {}, {}, {}) }
+        compose.onNodeWithTag("option-speed").assertExists()
+        val seen = mutableListOf(options.textSpeed)
+        repeat(3) {
+            compose.onNodeWithTag("option-speed").performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionRight) }
+            seen += options.textSpeed
+        }
+        assertEquals(listOf(TextSpeed.MID, TextSpeed.FAST, TextSpeed.SLOW, TextSpeed.MID), seen)
     }
 }

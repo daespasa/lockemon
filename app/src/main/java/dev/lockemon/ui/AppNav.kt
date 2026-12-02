@@ -34,11 +34,11 @@ fun AppNav() {
     val store = remember { OptionsStore(context.optionsDataStore) }
     val options by store.options.collectAsState(GameOptions())
     val scope = rememberCoroutineScope()
-    ProvideGameOptions(options) { AppBody(options) { change -> scope.launch { store.update { change } } } }
+    ProvideGameOptions(options) { AppBody(options) { change -> scope.launch { store.update(change) } } }
 }
 
 @Composable
-private fun AppBody(options: GameOptions, saveOptions: (GameOptions) -> Unit) {
+private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOptions) -> Unit) {
     val context = LocalContext.current.applicationContext
     val prefs = remember { context.getSharedPreferences("connection", 0) }
     val debug = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -127,7 +127,7 @@ private fun AppBody(options: GameOptions, saveOptions: (GameOptions) -> Unit) {
         prefs.edit().putString("last/${pb.endpoint}/${user.userId}", id).apply()
         if (!playing) try {
             if (id == null) {
-                rooms = pb.list("rooms", "", RoomDto.serializer(), sort = "name").map { RoomCard.of(it, repo.cached(it.id)) }
+                rooms = pb.list("rooms", "", RoomDto.serializer(), sort = "name").map { RoomCard.of(it, runCatching { repo.cached(it.id) }.getOrNull()) }
                 listFailed = false
             } else repo.room(id).collect { state = it }
         } catch (e: Exception) {
@@ -178,7 +178,7 @@ private fun AppBody(options: GameOptions, saveOptions: (GameOptions) -> Unit) {
             credits -> CreditsScreen { credits = false }
             settings -> OptionsScreen(options, saveOptions, pb.endpoint, { url ->
                 act {
-                    runCatching { auth.logout() }
+                    auth.logout()
                     prefs.edit().putString("server", url).apply()
                     session = null; playing = false; settings = false; credits = false; roomId = null
                     pb = PocketBaseClient(url, OkHttp.create())

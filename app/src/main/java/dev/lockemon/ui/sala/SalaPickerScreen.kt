@@ -121,11 +121,11 @@ fun SalaPickerScreen(
         }
         when (mode) {
             JOIN -> Entering(
-                { GbaKeyboard(code, 6, { code = it }, { if (code.length == 6 && !busy) { onJoin(code); mode = NONE; code = "" } },
+                { GbaKeyboard(code, 6, { code = it }, { if (code.length == 6 && !busy) { onJoin(code); mode = NONE } },
                     alphabet = INVITE_ALPHABET, label = "Código") },
                 "Introduce el código de invitación") { mode = NONE }
             NAME -> Entering(
-                { GbaKeyboard(name, 20, { name = it }, { if (name.isNotBlank()) picker.launch(arrayOf("*/*")) },
+                { GbaKeyboard(name, 40, { name = it }, { if (name.isNotBlank()) picker.launch(arrayOf("*/*")) },
                     label = "Nombre de la sala") },
                 "Pon nombre a la sala; después elegirás la ROM") { mode = NONE }
         }

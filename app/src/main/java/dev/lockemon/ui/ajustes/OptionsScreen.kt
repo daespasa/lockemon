@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -49,7 +50,7 @@ private val Sky = Color(0xFF58A8B8)
 private val Ink = Color(0xFF383838)
 
 private class OptionRow(val tag: String, val label: String, val value: String? = null,
-                        val step: (Int) -> Unit = {}, val act: () -> Unit)
+                        val toggle: Boolean? = null, val step: (Int) -> Unit = {}, val act: () -> Unit)
 
 private fun <E : Enum<E>> Array<E>.cycle(from: E, by: Int) = this[(from.ordinal + by).mod(size)]
 
@@ -63,7 +64,7 @@ private const val CONFIRM = 2
  */
 @Composable
 fun OptionsScreen(
-    options: GameOptions, onChange: (GameOptions) -> Unit, server: String, onServer: (String) -> Unit,
+    options: GameOptions, onChange: ((GameOptions) -> GameOptions) -> Unit, server: String, onServer: (String) -> Unit,
     onCredits: () -> Unit, onLogout: () -> Unit, onBack: () -> Unit,
 ) {
     var mode by rememberSaveable { mutableIntStateOf(LIST) }
@@ -71,14 +72,14 @@ fun OptionsScreen(
     fun yesNo(v: Boolean) = if (v) "SÍ" else "NO"
     val rows = listOf(
         OptionRow("speed", "VELOCIDAD TEXTO", listOf("LENTA", "MEDIA", "RÁPIDA")[options.textSpeed.ordinal],
-            { onChange(options.copy(textSpeed = enumValues<TextSpeed>().cycle(options.textSpeed, it))) }, {}),
+            step = { d -> onChange { o -> o.copy(textSpeed = enumValues<TextSpeed>().cycle(o.textSpeed, d)) } }, act = {}),
         OptionRow("frame", "MARCO", "TIPO ${options.frame.ordinal + 1}",
-            { onChange(options.copy(frame = enumValues<FrameStyle>().cycle(options.frame, it))) }, {}),
-        OptionRow("sound", "SONIDO", yesNo(options.sound), { onChange(options.copy(sound = !options.sound)) }, {}),
+            step = { d -> onChange { o -> o.copy(frame = enumValues<FrameStyle>().cycle(o.frame, d)) } }, act = {}),
+        OptionRow("sound", "SONIDO", yesNo(options.sound), toggle = options.sound, step = { onChange { o -> o.copy(sound = !o.sound) } }, act = {}),
         OptionRow("buttons", "BOTONES", options.buttons.name,
-            { onChange(options.copy(buttons = enumValues<ButtonSize>().cycle(options.buttons, it))) }, {}),
+            step = { d -> onChange { o -> o.copy(buttons = enumValues<ButtonSize>().cycle(o.buttons, d)) } }, act = {}),
         OptionRow("vibration", "VIBRACIÓN", yesNo(options.vibration),
-            { onChange(options.copy(vibration = !options.vibration)) }, {}),
+            toggle = options.vibration, step = { onChange { o -> o.copy(vibration = !o.vibration) } }, act = {}),
         OptionRow("server", "SERVIDOR") { mode = SERVER },
         OptionRow("credits", "CRÉDITOS", act = onCredits),
         OptionRow("logout", "CERRAR SESIÓN") { mode = CONFIRM },
@@ -127,12 +128,14 @@ private fun OptionLine(row: OptionRow, active: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 44.dp).bringIntoViewRequester(bring).testTag("option-${row.tag}")
             .semantics(mergeDescendants = true) {
-                contentDescription = if (value == null) row.label else "${row.label}, $value"
-                if (value != null) customActions = listOf(
+                contentDescription = row.label
+                if (value != null) stateDescription = value
+                row.toggle?.let { toggleableState = ToggleableState(it) }
+                if (value != null && row.toggle == null) customActions = listOf(
                     CustomAccessibilityAction("Anterior") { row.step(-1); true },
                     CustomAccessibilityAction("Siguiente") { row.step(1); true })
             }
-            .clickable(role = if (value == null) Role.Button else Role.Button, indication = null,
+            .clickable(role = if (row.toggle != null) Role.Switch else Role.Button, indication = null,
                 interactionSource = remember { MutableInteractionSource() }, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -151,7 +154,7 @@ private fun OptionLine(row: OptionRow, active: Boolean, onClick: () -> Unit) {
 @Composable
 private fun Step(left: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(32.dp, 44.dp).clearAndSetSemantics {}
+        Modifier.size(44.dp).clearAndSetSemantics {}
             .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { PixelArrow(GbaInk, down = false, Modifier.size(10.dp, 14.dp).rotate(if (left) 180f else 0f)) }
