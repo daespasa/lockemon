@@ -250,7 +250,9 @@ fun EmulatorScreen(
     // Cerrar sesión o cambiar de servidor desde OPCIONES en partida: guardar primero, como «Salir».
     LaunchedEffect(leaveNow) { if (leaveNow) leave("OPCIONES en partida") }
     val sound = LocalGameOptions.current.sound
-    LaunchedEffect(game, sound) { game?.view?.audioEnabled = sound }
+    val speed = LocalGameOptions.current.speed
+    // Por encima de 1× el sonido se silencia (se oiría acelerado y a saltos).
+    LaunchedEffect(game, sound, speed) { game?.view?.apply { frameSpeed = speed; audioEnabled = sound && speed == 1 } }
     LaunchedEffect(game, paused) {
         val g = game ?: return@LaunchedEffect
         // En pausa la vista no puede quedarse el foco: la cruceta del mando debe llegar al menú.

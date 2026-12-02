@@ -21,12 +21,17 @@ class PreferencesTest {
         val first = CoroutineScope(Job())
         val store = open(first)
         assertEquals(GameOptions(), store.options.first())
-        store.update { it.copy(textSpeed = TextSpeed.FAST, frame = FrameStyle.PAPER, sound = false, buttons = ButtonSize.L, vibration = false) }
+        store.update { it.copy(textSpeed = TextSpeed.FAST, frame = FrameStyle.PAPER, sound = false, buttons = ButtonSize.L, vibration = false, speed = 4) }
         first.cancel()
         first.coroutineContext[Job]!!.join()
 
         val second = CoroutineScope(Job())
-        assertEquals(GameOptions(TextSpeed.FAST, FrameStyle.PAPER, false, ButtonSize.L, false), open(second).options.first())
+        assertEquals(GameOptions(TextSpeed.FAST, FrameStyle.PAPER, false, ButtonSize.L, false, 4), open(second).options.first())
         second.cancel()
+    }
+
+    @Test
+    fun speedCycles() {
+        assertEquals(listOf(2, 4, 1, 1), listOf(1, 2, 4, 3).map(::nextSpeed))
     }
 }

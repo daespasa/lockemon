@@ -18,7 +18,12 @@ data class GameOptions(
     val sound: Boolean = true,
     val buttons: ButtonSize = ButtonSize.M,
     val vibration: Boolean = true,
+    /** Velocidad de la emulación: 1, 2 o 4. */
+    val speed: Int = 1,
 )
+
+/** 1× → 2× → 4× → 1×. */
+fun nextSpeed(current: Int): Int = when (current) { 1 -> 2; 2 -> 4; else -> 1 }
 
 val Context.optionsDataStore: DataStore<Preferences> by preferencesDataStore("options")
 
@@ -28,6 +33,7 @@ class OptionsStore(private val store: DataStore<Preferences>) {
     private val sound = booleanPreferencesKey("sound")
     private val buttons = stringPreferencesKey("buttons")
     private val vibration = booleanPreferencesKey("vibration")
+    private val gameSpeed = intPreferencesKey("game_speed")
 
     val options: Flow<GameOptions> = store.data.map(::read)
 
@@ -36,7 +42,7 @@ class OptionsStore(private val store: DataStore<Preferences>) {
         store.edit { p ->
             val o = change(read(p))
             p[speed] = o.textSpeed.name; p[frame] = o.frame.name; p[sound] = o.sound
-            p[buttons] = o.buttons.name; p[vibration] = o.vibration
+            p[buttons] = o.buttons.name; p[vibration] = o.vibration; p[gameSpeed] = o.speed
         }
     }
 
@@ -48,6 +54,7 @@ class OptionsStore(private val store: DataStore<Preferences>) {
             p[sound] ?: d.sound,
             enumValues<ButtonSize>().firstOrNull { it.name == p[buttons] } ?: d.buttons,
             p[vibration] ?: d.vibration,
+            p[gameSpeed]?.takeIf { it in listOf(1, 2, 4) } ?: d.speed,
         )
     }
 }

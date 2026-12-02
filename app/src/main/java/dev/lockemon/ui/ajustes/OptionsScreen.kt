@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lockemon.data.ButtonSize
 import dev.lockemon.data.GameOptions
+import dev.lockemon.data.nextSpeed
 import dev.lockemon.data.LocalGameOptions
 import dev.lockemon.ui.gba.*
 import dev.lockemon.ui.gba.EmeraldFont
@@ -77,6 +78,8 @@ fun OptionsScreen(
             step = { d -> onChange { o -> o.copy(textSpeed = enumValues<TextSpeed>().cycle(o.textSpeed, d)) } }, act = {}),
         OptionRow("frame", "MARCO", "TIPO ${options.frame.ordinal + 1}",
             step = { d -> onChange { o -> o.copy(frame = enumValues<FrameStyle>().cycle(o.frame, d)) } }, act = {}),
+        OptionRow("gamespeed", "VELOCIDAD JUEGO", "${options.speed}×",
+            step = { onChange { o -> o.copy(speed = nextSpeed(o.speed)) } }, act = {}),
         OptionRow("sound", "SONIDO", yesNo(options.sound), toggle = options.sound, step = { onChange { o -> o.copy(sound = !o.sound) } }, act = {}),
         OptionRow("buttons", "BOTONES", options.buttons.name,
             step = { d -> onChange { o -> o.copy(buttons = enumValues<ButtonSize>().cycle(o.buttons, d)) } }, act = {}),

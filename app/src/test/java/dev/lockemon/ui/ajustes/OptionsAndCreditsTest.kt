@@ -40,7 +40,7 @@ class OptionsAndCreditsTest {
         compose.onNodeWithTag("option-sound").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         assertEquals(false, options.sound)
         // Cerrar sesión pide confirmación.
-        compose.onNodeWithTag("option-logout").performClick()
+        compose.onNodeWithTag("option-logout").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         assertEquals(0, logout)
         compose.onNodeWithTag("choice-0").performClick()
         assertEquals(1, logout)
@@ -81,6 +81,15 @@ class OptionsAndCreditsTest {
             seen += options.textSpeed
         }
         assertEquals(listOf(TextSpeed.MID, TextSpeed.FAST, TextSpeed.SLOW, TextSpeed.MID), seen)
+    }
+
+    @Test
+    fun gameSpeedCycles() {
+        var options by mutableStateOf(GameOptions())
+        compose.setContent { OptionsScreen(options, { options = it(options) }, "http://x", {}, {}, {}, {}) }
+        compose.onNodeWithTag("option-gamespeed").assertTextContains("1×", substring = true).performClick()
+        compose.onNodeWithTag("option-gamespeed").assertTextContains("2×", substring = true)
+        assertEquals(2, options.speed)
     }
 
     @Test
