@@ -28,6 +28,8 @@ import dev.lockemon.ui.ajustes.CreditsScreen
 import dev.lockemon.ui.ajustes.OptionsScreen
 import dev.lockemon.ui.ajustes.ProvideGameOptions
 import dev.lockemon.ui.diario.DiarioScreen
+import dev.lockemon.ui.gba.SectionTabs
+import dev.lockemon.ui.gba.Section
 import dev.lockemon.ui.gba.BattleSwirl
 import dev.lockemon.ui.gba.FadeTransition
 import dev.lockemon.ui.gba.GbaMenuSky
@@ -302,8 +304,8 @@ private fun AppBody(
                                     } else if (rom.isFile) playing = current.room.romSha1 to me.memberId else roomPicker.launch(arrayOf("*/*"))
                                 } else PartidaScreen(current, gameData)
                             }
-                            Bookmarks(listOf(Bookmark("Diario", Ink.diario, PixelIcons.map),
-                                Bookmark("Partida", Ink.partida, PixelIcons.team)), tab) { tab = it }
+                            SectionTabs(listOf(Section.DIARIO, Section.PARTIDA), Section.entries[tab],
+                                { tab = it.ordinal })
                         }
                     } }
                 }

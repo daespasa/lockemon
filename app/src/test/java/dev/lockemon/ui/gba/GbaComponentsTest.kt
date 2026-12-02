@@ -170,4 +170,13 @@ class GbaComponentsTest {
         compose.onNodeWithText("ZX987Q").performClick()
         assertEquals(1, n)
     }
+
+    @Test
+    fun sectionTabsSelect() {
+        var picked: Section? = null
+        compose.setContent { SectionTabs(listOf(Section.DIARIO, Section.PARTIDA), Section.DIARIO, { picked = it }) }
+        compose.onNodeWithTag("tab-DIARIO").assertIsSelected()
+        compose.onNodeWithTag("tab-PARTIDA").assertIsNotSelected().performClick()
+        assertEquals(Section.PARTIDA, picked)
+    }
 }
