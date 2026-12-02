@@ -1,5 +1,9 @@
 package dev.lockemon.ui.partida
 
+import androidx.compose.ui.platform.testTag
+
+import androidx.compose.ui.semantics.Role
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -38,18 +42,18 @@ private val types = mapOf(
 )
 
 internal fun typeLabel(type: String) = types[type]?.first ?: type
+internal fun typeColor(type: String) = types[type]?.second ?: Ink.paper
 
 @Composable
 internal fun PokemonLine(mon: Pokemon, data: GameData, onClick: (() -> Unit)? = null) {
     val species = data.species(mon.species)
-    LineRow(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier) {
+    LineRow(if (onClick != null) Modifier.testTag("mon-${mon.pid}")
+        .clickable(onClickLabel = "Ver ficha", role = Role.Button, onClick = onClick) else Modifier) {
         Box(Modifier.size(48.dp).background(types[species?.types?.firstOrNull()]?.second ?: Ink.paper, CircleShape)
             .border(2.dp, Ink.ink, CircleShape), contentAlignment = Alignment.Center) {
             if (mon.isEgg) Icon(PixelIcons.egg, null, Modifier.size(24.dp), tint = Ink.ink)
             else if (species != null) {
-                val parts = mon.otId xor mon.pid
-                val shiny = ((parts xor (parts ushr 16)) and 0xffffL) < 8
-                PokemonSprite(species.nationalId, shiny = shiny, sizeDp = 46, hop = true)
+                PokemonSprite(species.nationalId, shiny = mon.isShiny(), sizeDp = 46, hop = true)
             }
         }
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
@@ -89,6 +93,8 @@ fun PartidaScreen(state: RoomState, data: GameData) {
     val save = member?.summary
     var tab by rememberSaveable(state.room.id) { mutableIntStateOf(0) }
     var export by rememberSaveable(state.room.id) { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf<Pokemon?>(null) }
+    viewing?.let { MonDialog(it, data) { viewing = null } }
     val color = Section.PARTIDA.color
     Column(Modifier.fillMaxSize().background(GbaMenuSky).padding(horizontal = 12.dp)) {
         Box(Modifier.padding(vertical = 10.dp)) {
@@ -105,7 +111,7 @@ fun PartidaScreen(state: RoomState, data: GameData) {
                         item("party") {
                             TabCard("EQUIPO", color, Modifier.fillMaxWidth()) {
                                 if (party.isEmpty()) Text("Aún no tienes Pokémon.", style = gbaText())
-                                party.forEach { PokemonLine(it, data) }
+                                party.forEach { PokemonLine(it, data) { viewing = it } }
                             }
                         }
                         if (party.any { !it.isEgg && data.species(it.species) != null }) item("export") {
@@ -117,7 +123,7 @@ fun PartidaScreen(state: RoomState, data: GameData) {
                         if (filled.isNotEmpty()) item("box-$index") {
                             val name = save.boxNames.getOrNull(index).orEmpty().ifBlank { "Caja ${index + 1}" }
                             TabCard("$name · ${filled.size}/${box.size}", color, Modifier.fillMaxWidth()) {
-                                filled.forEach { PokemonLine(it, data) }
+                                filled.forEach { PokemonLine(it, data) { viewing = it } }
                             }
                         }
                     }
@@ -165,3 +171,8 @@ fun PartidaScreen(state: RoomState, data: GameData) {
         }
     }
 }
+
+/** Ficha de un Pokémon sobre la pantalla; atrás o CERRAR la cierran. */
+@Composable
+internal fun MonDialog(mon: Pokemon, data: GameData, onClose: () -> Unit) =
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) { MonSummary(mon, data, onClose) }

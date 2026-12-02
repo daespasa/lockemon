@@ -126,7 +126,9 @@ fun DiarioScreen(
                     val party = member.summary?.party.orEmpty()
                     TabCard("EQUIPO", Section.DIARIO.color, Modifier.fillMaxWidth()) {
                         if (party.isEmpty()) Text("Partida sin empezar", style = gbaText())
-                        party.forEach { PokemonLine(it, data) }
+                        var viewing by remember { mutableStateOf<dev.lockemon.gen3.Pokemon?>(null) }
+                        viewing?.let { dev.lockemon.ui.partida.MonDialog(it, data) { viewing = null } }
+                        party.forEach { PokemonLine(it, data) { viewing = it } }
                     }
                 }
                 item("losses") {

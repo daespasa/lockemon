@@ -60,4 +60,18 @@ class PartidaScreenTest {
         compose.onNodeWithText("Aún no has guardado.").assertExists()
         compose.onNodeWithTag("page-EQUIPO").assertIsSelected()
     }
+
+    @Test
+    fun tappingPartyMonOpensSummary() {
+        val zero = Stats(0, 0, 0, 0, 0, 0)
+        val mon = Pokemon(1, 3, "Hoja", "Dani", 1, 0, 100, 70, List(4) { 0 }, List(4) { 0 },
+            zero, Stats(31, 31, 31, 31, 31, 31), false, 0, 0, 5, 18, 19, null)
+        val save = SaveSummary(GameVersion.EMERALD_ES, "Dani", 3, 0, 0, 0, 0, 1, 0, 0,
+            listOf(mon), emptyList(), emptyList(), 0, emptyMap(), 1)
+        compose.setContent { LockemonTheme { PartidaScreen(roomFixture(save), TestGameData) } }
+        compose.onNodeWithTag("mon-1").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithTag("summary-INFO").assertExists()
+        compose.onNodeWithTag("menu-close-summary").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithTag("summary-INFO").assertDoesNotExist()
+    }
 }
