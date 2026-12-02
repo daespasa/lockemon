@@ -102,4 +102,12 @@ class SaveEditorTest {
         assertEquals(SaveEdit.GiveItem(68, 2), json.decodeFromString(SaveEdit.serializer(), """{"op":"give_item","item":68,"qty":2}"""))
         assertEquals(SaveEdit.GiveEgg(280), json.decodeFromString(SaveEdit.serializer(), """{"op":"give_egg","species":280}"""))
     }
+
+    @Test fun outOfRangeEditsFailWithoutWriting() {
+        val sram = save()
+        val out = SaveEditor.apply(sram, listOf(SaveEdit.GiveItem(13, 0), SaveEdit.RemoveItem(13, -5), SaveEdit.GiveItem(13, Int.MAX_VALUE),
+            SaveEdit.GivePokemon(280, 0), SaveEdit.GivePokemon(280, 200), SaveEdit.GiveEgg(0)), data)!!
+        assertEquals(List(6) { EditResult.Failed("invalid") }, out.results)
+        assertContentEquals(sram, out.sram)
+    }
 }

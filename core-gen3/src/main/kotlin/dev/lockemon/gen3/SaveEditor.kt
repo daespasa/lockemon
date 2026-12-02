@@ -19,7 +19,7 @@ sealed class SaveEdit {
 
 sealed class EditResult {
     data object Applied : EditResult()
-    /** Motivos: `bag_full`, `not_enough`, `boxes_full`, `unknown_item`, `unknown_species`. */
+    /** Motivos: `invalid`, `bag_full`, `not_enough`, `boxes_full`, `unknown_item`, `unknown_species`. */
     data class Failed(val reason: String) : EditResult()
 }
 
@@ -57,6 +57,7 @@ object SaveEditor {
             Gen3Charset.decode(save.block2, e.B2_NAME, 7), u8(save.block2, 0x08) and 1,
         )
         val results = edits.map { edit ->
+            if (!valid(edit)) return@map EditResult.Failed("invalid")
             when (edit) {
                 is SaveEdit.GiveItem -> changeItem(b1, e, key16, data, edit.item, edit.qty)
                 is SaveEdit.RemoveItem -> changeItem(b1, e, key16, data, edit.item, -edit.qty)
@@ -66,6 +67,14 @@ object SaveEditor {
         }
         if (results.none { it == EditResult.Applied }) return EditOutcome(sram, results)
         return EditOutcome(save.withBlocks(block1 = b1, storage = st), results)
+    }
+
+    /** Los mismos rangos que valida el servidor (`server/pb_hooks/lib/edits.js`): nada fuera de rango llega a la partida. */
+    private fun valid(edit: SaveEdit) = when (edit) {
+        is SaveEdit.GiveItem -> edit.item in 1..376 && edit.qty in 1..999
+        is SaveEdit.RemoveItem -> edit.item in 1..376 && edit.qty in 1..999
+        is SaveEdit.GivePokemon -> edit.species in 1..411 && edit.level in 1..100
+        is SaveEdit.GiveEgg -> edit.species in 1..411
     }
 
     private class Trainer(val otId: Long, val name: String, val gender: Int)
