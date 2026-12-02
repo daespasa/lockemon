@@ -55,6 +55,9 @@ fun AppNav(
     ProvideGameOptions(options) { AppBody(options, { change -> scope.launch { store.update(change) } }, engine, accounts) }
 }
 
+/** Servidor de Lockemon para la variante release (Caddy en el VPS, HTTPS de Let's Encrypt). */
+const val PUBLIC_SERVER = "https://api.lockemon.es"
+
 @Composable
 private fun AppBody(
     options: GameOptions, saveOptions: ((GameOptions) -> GameOptions) -> Unit,
@@ -65,7 +68,7 @@ private fun AppBody(
     val debug = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
     val isEmulator = android.os.Build.FINGERPRINT.startsWith("generic") || android.os.Build.MODEL.contains("sdk_gphone")
     val localUrl = if (isEmulator) "http://10.0.2.2:8090" else "http://127.0.0.1:8090"
-    val defaultUrl = prefs.getString("server", if (debug) localUrl else "")!!
+    val defaultUrl = prefs.getString("server", if (debug) localUrl else PUBLIC_SERVER)!!
     var pb by remember { mutableStateOf(PocketBaseClient(defaultUrl, engine())) }
     val auth = remember(pb) { accounts(pb, context) }
     val db = remember { LocalDb.open(context) }
