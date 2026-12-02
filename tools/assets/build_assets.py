@@ -32,6 +32,9 @@ def check(out: Path) -> list[str]:
         for d in ("pokemon", "pokemon-shiny", "box"):
             if not (out / "sprites" / d / f"{nid}.webp").exists():
                 errs.append(f"falta sprite {d}/{nid}.webp")
+    for t in TRAINERS:
+        if not (out / "sprites/trainers" / f"{t}.webp").exists():
+            errs.append(f"falta sprite trainers/{t}.webp")
     for (s,) in db.execute("SELECT sprite FROM items WHERE sprite IS NOT NULL"):
         if not (out / "sprites/items" / f"{s}.webp").exists():
             errs.append(f"falta sprite items/{s}.webp")
@@ -48,6 +51,9 @@ POKEAPI = "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/
 PRET = "https://raw.githubusercontent.com/pret/pokeemerald/master/"
 SPRITES = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/"
 GEN3 = SPRITES + "pokemon/versions/generation-iii/"
+SHOWDOWN_TRAINERS = "https://play.pokemonshowdown.com/sprites/trainers/"
+# Profesores y protagonistas de Gen 3 (80x80): nombre en la app -> fichero de Showdown.
+TRAINERS = {"oak": "oak-gen3", "birch": "birch-gen3", "boy": "brendan-e", "girl": "may-e"}
 ES, EN = "7", "9"
 GROWTH = {"GROWTH_MEDIUM_FAST": "MEDIUM_FAST", "GROWTH_ERRATIC": "ERRATIC", "GROWTH_FLUCTUATING": "FLUCTUATING",
           "GROWTH_MEDIUM_SLOW": "MEDIUM_SLOW", "GROWTH_FAST": "FAST", "GROWTH_SLOW": "SLOW"}
@@ -122,6 +128,11 @@ def title(s: str) -> str:
 def save_webp(data: bytes, dest: Path):
     dest.parent.mkdir(parents=True, exist_ok=True)
     Image.open(io.BytesIO(data)).convert("RGBA").save(dest, "WEBP", lossless=True, quality=100, method=6)
+
+
+def trainers(out: Path):
+    for name, src in TRAINERS.items():
+        save_webp(fetch(f"{SHOWDOWN_TRAINERS}{src}.png"), out / "sprites/trainers" / f"{name}.webp")
 
 
 def build(out: Path):
@@ -257,6 +268,7 @@ def build(out: Path):
                 save_webp(data, out / "sprites" / dest / f"{nid}.webp")
             else:
                 print("sprite missing:", dest, nid)
+    trainers(out)
     db.commit(); db.execute("VACUUM"); db.close()
     (out / "CREDITS.md").write_text(CREDITS)
     print("downloads this run:", stats["downloads"])
@@ -270,7 +282,11 @@ Generado por `tools/assets/build_assets.py`.
 - **PokeAPI/sprites** (https://github.com/PokeAPI/sprites): sprites de Pokémon y objetos. Los sprites son propiedad de
   Nintendo, Game Freak y The Pokémon Company; se usan de forma privada, sin distribución pública.
 - **pret/pokeemerald** (https://github.com/pret/pokeemerald): tablas de especies, objetos, habilidades y mapas de Esmeralda.
+- **Pokémon Showdown / Smogon** (https://play.pokemonshowdown.com/sprites/trainers/): sprites de entrenador de Gen 3
+  (profesores Oak y Abedul, Bruno y Aura). Propiedad de Nintendo, Game Freak y The Pokémon Company; uso fan-made sin ánimo de lucro.
 - **Pixelarticons** (https://github.com/halfmage/pixelarticons): iconos de interfaz. Licencia MIT.
+- **Emerald Pixel Vector** (https://github.com/pizzacatz/pokemon-custom-emerald-font, pizzacatz): fuente de los textos de juego, reconstrucción de la fuente de diálogo de Pokémon Esmeralda. La reconstrucción es de dominio público (Unlicense, `licenses/EmeraldPixelVector-Unlicense.txt`); el diseño original de los glifos pertenece a Nintendo, Game Freak y Creatures, y se usa como fan-made sin ánimo de lucro.
+- **Pixelify Sans** (https://github.com/eifetx/Pixelify-Sans, The Pixelify Sans Project Authors): fuente de los títulos del Diario. Licencia SIL OFL 1.1 (`licenses/PixelifySans-OFL.txt`).
 """
 
 
@@ -278,8 +294,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--trainers", action="store_true", help="solo descarga los sprites de entrenador")
     a = ap.parse_args()
-    if not a.check:
+    if a.trainers:
+        trainers(a.out)
+    elif not a.check:
         build(a.out)
     errs = check(a.out)
     if errs:

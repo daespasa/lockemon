@@ -80,7 +80,6 @@ private const val CloudCycleMs = 120_000
 
 /**
  * Tras la pantalla de título. Espera a saber si hay sesión: sin ella abre [welcome] y con ella [rooms].
- * La Task 4 cambia `welcome` por la bienvenida del profesor en AppNav.
  */
 @Composable
 fun TitleGate(signedIn: Boolean?, welcome: @Composable () -> Unit, rooms: @Composable () -> Unit) {

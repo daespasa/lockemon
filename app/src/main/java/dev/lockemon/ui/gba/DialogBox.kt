@@ -29,7 +29,7 @@ private val Arrow = Color(0xFFD83828)
 /**
  * Diálogo inferior: texto letra a letra; un toque (o A) completa la página y otro pasa a la siguiente.
  * `onFinished` se llama una sola vez por `pages`. Con varios componentes de juego en pantalla
- * (diálogo + menú), solo el activo debe tener `requestFocusOnStart = true`; la Task 4 pasa `false`
+ * (diálogo + menú), solo el activo debe tener `requestFocusOnStart = true`; la bienvenida pasa `false`
  * al diálogo mientras el menú de respuesta está activo.
  */
 @Composable

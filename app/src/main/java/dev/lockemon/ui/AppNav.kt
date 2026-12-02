@@ -16,15 +16,14 @@ import dev.lockemon.game.*
 import dev.lockemon.gen3.GrowthRate
 import dev.lockemon.ui.ajustes.AjustesScreen
 import dev.lockemon.ui.ajustes.CreditsScreen
-import dev.lockemon.ui.auth.AuthScreen
 import dev.lockemon.ui.diario.DiarioScreen
 import dev.lockemon.ui.partida.PartidaScreen
 import dev.lockemon.ui.sala.SalaPickerScreen
 import dev.lockemon.ui.theme.*
 import dev.lockemon.ui.title.TitleGate
+import dev.lockemon.ui.welcome.WelcomeScreen
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.File
-import java.net.URI
 import kotlinx.coroutines.*
 
 @Composable
@@ -41,6 +40,8 @@ fun AppNav() {
     val repo = remember(pb) { RoomRepository(pb, db) }
     val scope = rememberCoroutineScope()
     var session by remember { mutableStateOf<Session?>(null) }
+    // Sesión iniciada en la bienvenida; pasa a `session` al acabar la despedida del profesor.
+    var welcomed by remember { mutableStateOf<Session?>(null) }
     var initialized by remember { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -138,27 +139,28 @@ fun AppNav() {
     val logout = { act { auth.logout(); session = null; playing = false; settings = false; credits = false } }
     val current = state
     val gameData = data
-    // Única entrada sin sesión: la Task 4 cambia AuthScreen por la bienvenida del profesor.
     TitleGate(if (initialized) session != null else null, welcome = {
-        AppPage(busy) {
-            AuthScreen(pb.endpoint, busy) { url, email, password, name ->
-                act {
-                    val address = URI(url)
-                    require(address.scheme in setOf("http", "https") && address.host != null &&
-                        address.userInfo == null && address.query == null && address.fragment == null) { "Introduce la dirección del servidor" }
-                    val client = if (url == pb.endpoint) pb else PocketBaseClient(url, OkHttp.create())
-                    try {
-                        val accounts = if (client === pb) auth else AuthRepository(client, context)
-                        if (name != null) accounts.register(email, password, name)
-                        val signedIn = accounts.login(email, password)
-                        prefs.edit().putString("server", url).apply()
-                        pb = client
-                        session = signedIn
-                        roomId = null
-                    } finally { if (client !== pb) client.close() }
-                }
-            }
+        // Cliente para la dirección elegida en la bienvenida; uno nuevo si no es la actual.
+        suspend fun <T> withServer(url: String, block: suspend (PocketBaseClient, AuthRepository) -> T): T {
+            val client = if (url == pb.endpoint) pb else PocketBaseClient(url, OkHttp.create())
+            try {
+                return block(client, if (client === pb) auth else AuthRepository(client, context))
+            } finally { if (client !== pb) client.close() }
         }
+        WelcomeScreen(
+            pb.endpoint,
+            register = { url, email, password, name, avatar ->
+                withServer(url) { _, accounts -> accounts.register(email, password, name, avatar.id) }
+            },
+            login = { url, email, password ->
+                withServer(url) { client, accounts ->
+                    welcomed = accounts.login(email, password)
+                    prefs.edit().putString("server", url).apply()
+                    pb = client
+                }
+            },
+            onDone = { session = welcomed; roomId = null },
+        )
     }) { AppPage(busy) {
         when {
             roomId == null -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },

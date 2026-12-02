@@ -1,0 +1,131 @@
+package dev.lockemon.ui.welcome
+
+import android.provider.Settings
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.core.app.ApplicationProvider
+import dev.lockemon.data.PocketBaseException
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
+class WelcomeScreenTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val calls = mutableListOf<String>()
+    private var loginFailures = 0
+    private var done = 0
+
+    @Before
+    fun instantText() {
+        // «Quitar animaciones»: texto completo al instante y sin animación de salida.
+        Settings.Global.putFloat(ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+    }
+
+    private val screen = @androidx.compose.runtime.Composable {
+        WelcomeScreen(
+            server = "http://127.0.0.1:8090",
+            register = { server, email, password, name, avatar -> calls += "register $server $email $password $name ${avatar.id}" },
+            login = { server, email, password ->
+                calls += "login $server $email $password"
+                if (loginFailures-- > 0) throw PocketBaseException(400)
+            },
+            onDone = { done++ },
+        )
+    }
+
+    private fun tapDialog() = compose.onNodeWithTag("dialogBox").performClick()
+    private fun say(text: String) = compose.onNodeWithText(text).assertExists()
+
+    private fun toName() {
+        say("¡Hola! ¡Bienvenido al mundo de los lockes!")
+        tapDialog()
+        say("¿Ya tienes una cuenta de entrenador?")
+        tapDialog()
+        compose.onNodeWithText("NO").performClick()
+        say("¿Eres chico o chica?")
+        tapDialog()
+        compose.onNodeWithText("CHICA").performClick()
+        say("¿Cómo te llamas?")
+        tapDialog()
+        for (c in "MAY") compose.onNodeWithTag("key-$c").performClick()
+    }
+
+    private fun credentials(email: String, password: String) {
+        compose.onNodeWithTag("email").performTextReplacement(email)
+        compose.onNodeWithTag("password").performTextReplacement(password)
+        compose.onNodeWithTag("accept").performClick()
+    }
+
+    @Test
+    fun welcomeRegistersWithNameFromKeyboard() {
+        compose.setContent(screen)
+        toName()
+        compose.onNodeWithTag("cmd-2").performClick() // FIN
+        say("¡MAY! Apunta tu correo y una contraseña para tu ficha de entrenador.")
+        tapDialog()
+        credentials("may@test.local", "secreto123")
+        say("¡Muy bien, MAY!")
+        assertEquals(listOf(
+            "register http://127.0.0.1:8090 may@test.local secreto123 MAY girl",
+            "login http://127.0.0.1:8090 may@test.local secreto123",
+        ), calls)
+        tapDialog()
+        say("¡Tu aventura está a punto de comenzar!")
+        assertEquals(0, done)
+        tapDialog()
+        compose.waitForIdle()
+        assertEquals(1, done)
+    }
+
+    @Test
+    fun wrongPasswordShowsProfessorErrorAndRetriesFromCredentials() {
+        loginFailures = 1
+        compose.setContent(screen)
+        tapDialog()
+        tapDialog()
+        compose.onNodeWithText("SÍ").performClick()
+        tapDialog()
+        credentials("ash@test.local", "mala")
+        say("Hmm… esa contraseña no parece correcta.")
+        tapDialog()
+        // De vuelta en las credenciales, sin introducción y con el correo escrito.
+        compose.onNodeWithText("¡Hola! ¡Bienvenido al mundo de los lockes!").assertDoesNotExist()
+        compose.onNodeWithTag("email").assertTextEquals("ash@test.local")
+        credentials("ash@test.local", "buena123")
+        say("¡Tu aventura está a punto de comenzar!")
+        assertEquals(listOf("login http://127.0.0.1:8090 ash@test.local mala",
+            "login http://127.0.0.1:8090 ash@test.local buena123"), calls)
+    }
+
+    @Test
+    fun rotationKeepsTypedName() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent(screen)
+        toName()
+        compose.onNodeWithTag("keyboardValue").assertTextEquals("M A Y _ _ _ _")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("keyboardValue").assertTextEquals("M A Y _ _ _ _")
+        compose.onNodeWithTag("cmd-2").performClick()
+        say("¡MAY! Apunta tu correo y una contraseña para tu ficha de entrenador.")
+    }
+
+    @Test
+    fun interruptedSubmitIsRestoredAsCredentialsAndRegistersOnlyOnce() {
+        val saver = WelcomeFlow.Saver
+        val sending = WelcomeFlow("http://s", WelcomeFlow.Step.Submitting, registering = true, email = "a@b")
+        val restored = saver.restore(with(saver) { androidx.compose.runtime.saveable.SaverScope { true }.save(sending) }!!)!!
+        assertEquals(WelcomeFlow.Step.Credentials, restored.step)
+        val created = restored.submitted().created().failed("x").retry()
+        assertEquals(false, created.needsRegister)
+        assertEquals(true, created.edit(email = "otro@b").needsRegister)
+    }
+}

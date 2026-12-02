@@ -70,7 +70,8 @@ class AuthRepository internal constructor(
         pb.session = null
     }
 
-    suspend fun register(email: String, password: String, name: String) = pb.register(email, password, name)
+    suspend fun register(email: String, password: String, name: String, avatar: String) =
+        pb.register(email, password, name, avatar)
 
     suspend fun login(email: String, password: String): Session = withContext(Dispatchers.IO) {
         lock.withLock {

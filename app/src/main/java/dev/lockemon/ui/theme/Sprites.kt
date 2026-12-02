@@ -38,6 +38,12 @@ fun ItemSprite(sprite: String, sizeDp: Int) {
     Sprite("items/$sprite.webp", sizeDp)
 }
 
+/** Sprite de entrenador de Gen 3 (80×80 px): "oak", "birch", "boy" o "girl". */
+@Composable
+fun TrainerSprite(name: String, sizeDp: Int) {
+    Sprite("trainers/$name.webp", sizeDp)
+}
+
 @Composable
 private fun Sprite(path: String, sizeDp: Int, filter: ColorFilter? = null) {
     val assets = LocalContext.current.assets

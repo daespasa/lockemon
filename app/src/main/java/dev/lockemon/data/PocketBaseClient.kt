@@ -96,13 +96,15 @@ class PocketBaseClient internal constructor(
             .also { session = it }
     }
 
-    suspend fun register(email: String, password: String, name: String): Unit = withContext(Dispatchers.IO) {
+    /** Alta pública en users; [avatar] es "boy" o "girl" (4_users_avatar.js). */
+    suspend fun register(email: String, password: String, name: String, avatar: String): Unit = withContext(Dispatchers.IO) {
         http.post("$endpoint/api/collections/users/records") {
             jsonBody(buildJsonObject {
                 put("email", email)
                 put("password", password)
                 put("passwordConfirm", password)
                 put("name", name)
+                put("avatar", avatar)
             })
         }.objectBody()
         Unit

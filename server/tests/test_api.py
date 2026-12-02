@@ -103,6 +103,23 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(r["name"], "T")
         self.assertNotIn("email", r)
 
+    def test_users_avatar_on_signup_and_update(self):
+        pw = "pass-" + uuid.uuid4().hex
+        body = {"email": f"{uuid.uuid4().hex[:10]}@test.local", "password": pw, "passwordConfirm": pw, "name": "T"}
+        self.assertEqual(call("POST", "/api/collections/users/records", {**body, "avatar": "cat"})[0], 400)
+        s, u = call("POST", "/api/collections/users/records", {**body, "avatar": "girl"})  # alta pública, como la app
+        self.assertEqual(s, 200, u)
+        self.created.append(("users", u["id"]))
+        _, r = call("POST", f"/api/collections/users/impersonate/{u['id']}", {"duration": 3600}, self.admin)
+        s, r = call("PATCH", f"/api/collections/users/records/{u['id']}", {"avatar": "boy"}, r["token"])
+        self.assertEqual((s, r.get("avatar")), (200, "boy"), r)
+        v, tok = self.user()
+        room, _ = self.room_with_member(v)
+        self.make("members", {"room": room["id"], "user": u["id"], "emulator_mode": "external"})
+        s, r = call("GET", f"/api/collections/users/records/{u['id']}", token=tok)
+        self.assertEqual((s, r.get("avatar")), (200, "boy"), r)
+        self.assertEqual(call("PATCH", f"/api/collections/users/records/{u['id']}", {"avatar": "girl"}, tok)[0], 404)
+
     def test_cannot_create_snapshot_for_other_member(self):
         u, tok = self.user()
         v, _ = self.user()
