@@ -1,5 +1,7 @@
 package dev.lockemon.ui.sala
 
+import androidx.compose.runtime.*
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import dev.lockemon.data.RoomDto
@@ -30,8 +32,26 @@ class SalaPickerScreenTest {
         compose.onNodeWithTag("key-I").assertDoesNotExist() // el servidor no usa I, O, 0 ni 1
         compose.onNodeWithTag("key-O").assertDoesNotExist()
         compose.onNodeWithTag("key-1").assertDoesNotExist()
-        for (c in "AB2CDE") compose.onNodeWithTag("key-$c").performClick()
-        compose.onNodeWithTag("cmd-1").performClick()
+        // En una pantalla baja el teclado se desplaza.
+        for (c in "AB2CDE") compose.onNodeWithTag("key-$c").performScrollTo().performClick()
+        compose.onNodeWithTag("cmd-1").performScrollTo().performClick()
         assertEquals(listOf("AB2CDE"), joined)
+    }
+
+    @Test
+    @OptIn(ExperimentalTestApi::class)
+    fun cursorStaysInRangeWhenTheListShrinks() {
+        var rooms by mutableStateOf(listOf(RoomCard.of(RoomDto("r1", "Uno"), null), RoomCard.of(RoomDto("r2", "Dos"), null)))
+        var retry by mutableStateOf<(() -> Unit)?>({})
+        var options = 0
+        compose.setContent { SalaPickerScreen(rooms, false, {}, {}, { _, _ -> }, { options++ }, retry) }
+        // Cursor en la última acción (OPCIONES), luego la lista se vacía y desaparece «VOLVER A CARGAR».
+        repeat(8) { compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) } }
+        rooms = emptyList()
+        retry = null
+        compose.waitForIdle()
+        compose.onNodeWithTag("cursor-action-2", useUnmergedTree = true).assertExists()
+        compose.onRoot().performKeyInput { pressKey(Key.ButtonA) }
+        compose.runOnIdle { assertEquals(1, options) }
     }
 }

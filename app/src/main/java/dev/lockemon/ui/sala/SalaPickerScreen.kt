@@ -76,6 +76,8 @@ fun SalaPickerScreen(
         add("OPCIONES" to onOptions)
     }
     val total = rooms.size + actions.size
+    // El cursor se guarda, pero la lista puede encoger (carga vacía, desaparece «VOLVER A CARGAR»).
+    if (cursor >= total) cursor = total - 1
     fun activate(i: Int) {
         if (busy) return
         if (i < rooms.size) onRoom(rooms[i].room.id) else actions[i - rooms.size].second()
