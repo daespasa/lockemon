@@ -39,7 +39,16 @@ object GamepadInput {
     @Volatile
     var onMenu: (() -> Unit)? = null
 
+    /** R2 del mando cambia la velocidad de emulación; no llega al núcleo (la GBA no tiene R2). */
+    @Volatile
+    var onSpeed: (() -> Unit)? = null
+
     fun onKey(event: KeyEvent): Boolean {
+        val speed = onSpeed
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_R2 && speed != null) {
+            if (event.action == KeyEvent.ACTION_UP) speed()
+            return true
+        }
         val menu = onMenu
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE && menu != null) {
             if (event.action == KeyEvent.ACTION_UP) menu()

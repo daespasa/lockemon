@@ -175,6 +175,8 @@ fun EmulatorScreen(
     prepareSave: suspend (AtomicFile) -> Unit = {},
     /** Recompensas que han llegado con el juego abierto: se aplican al volver a entrar. */
     pendingRewards: Int = 0,
+    /** ⏩ y R2 del mando: pasa a la siguiente velocidad (lo guarda OPCIONES). */
+    onSpeed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val host = LocalLifecycleOwner.current
@@ -247,6 +249,12 @@ fun EmulatorScreen(
         GamepadInput.onMenu = open
         onDispose { if (GamepadInput.onMenu === open) GamepadInput.onMenu = null }
     }
+    val speedUp by rememberUpdatedState(onSpeed)
+    DisposableEffect(Unit) {
+        val next = { speedUp() }
+        GamepadInput.onSpeed = next
+        onDispose { if (GamepadInput.onSpeed === next) GamepadInput.onSpeed = null }
+    }
     // Cerrar sesión o cambiar de servidor desde OPCIONES en partida: guardar primero, como «Salir».
     LaunchedEffect(leaveNow) { if (leaveNow) leave("OPCIONES en partida") }
     val sound = LocalGameOptions.current.sound
@@ -262,7 +270,7 @@ fun EmulatorScreen(
     }
     Box(Modifier.fillMaxSize()) {
         ConsoleShell({ key, down -> game?.view?.sendKeyEvent(if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, key) },
-            { if (!exiting) paused = true }) {
+            { if (!exiting) paused = true }, onSpeed) {
             if (game != null) AndroidView(factory = { game.view }, modifier = Modifier.fillMaxSize())
         }
         error?.let { Text(it, color = Color.White, style = TextStyle(fontFamily = EmeraldFont), modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding()

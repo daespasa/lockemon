@@ -275,7 +275,8 @@ private fun AppBody(
                                 gameData) { writeSave(sav, it) }
                             pendingRewards = edits.pending(memberId).size
                         },
-                        pendingRewards = pendingRewards)
+                        pendingRewards = pendingRewards,
+                        onSpeed = { saveOptions { it.copy(speed = nextSpeed(it.speed)) } })
                     var swirling by rememberSaveable { mutableStateOf(true) }
                     if (swirling) BattleSwirl({ swirling = false })
                 }

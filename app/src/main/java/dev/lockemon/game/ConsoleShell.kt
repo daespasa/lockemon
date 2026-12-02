@@ -66,10 +66,12 @@ private const val AB_GAP = 12f
 internal data class ShellLayout(
     val screen: Rect, val dpad: Rect, val a: Rect, val b: Rect,
     val l: Rect, val r: Rect, val select: Rect, val start: Rect, val menu: Rect,
+    /** Avance rápido (⏩): junto a la pausa en vertical, junto a START en horizontal. */
+    val speed: Rect,
     /** Zona táctil de la cruceta: algo mayor que su cuadro, pero sin entrar en el bisel. */
     val dpadReach: Rect,
 ) {
-    val controls get() = listOf(dpad, a, b, l, r, select, start, menu)
+    val controls get() = listOf(dpad, a, b, l, r, select, start, menu, speed)
 }
 
 /** Escala entera de 240×160 si cabe; si no, la mayor con la misma proporción. */
@@ -99,7 +101,8 @@ internal fun shellLayout(width: Float, height: Float, density: Float, size: Butt
     val smallTop = height - m - t
 
     if (width < height) {
-        val menu = Rect(Offset(width / 2 - t / 2, m), Size(t, t))
+        val menu = Rect(Offset(width / 2 - g / 2 - t, m), Size(t, t))
+        val speed = Rect(Offset(width / 2 + g / 2, m), Size(t, t))
         val select = Rect(width / 2 - g / 2 - dp(SMALL_W), smallTop, width / 2 - g / 2, smallTop + t)
         val start = Rect(width / 2 + g / 2, smallTop, width / 2 + g / 2 + dp(SMALL_W), smallTop + t)
         val padsH = maxOf(pad.height, abBlock.height)
@@ -111,19 +114,20 @@ internal fun shellLayout(width: Float, height: Float, density: Float, size: Butt
         val dpad = pad.centeredAt(Offset(m + g + pad.width / 2, cy))
         val (a, b) = abAt(abBlock.centeredAt(Offset(width - m - g - abBlock.width / 2, cy)))
         val reach = dpad.inflate(dpad.width / 4)
-        return ShellLayout(screen, dpad, a, b, l, r, select, start, menu,
+        return ShellLayout(screen, dpad, a, b, l, r, select, start, menu, speed,
             reach.copy(top = maxOf(reach.top, screen.bottom + bz + g / 2)))
     }
     val col = maxOf(pad.width, abBlock.width, dp(SHOULDER_W)) + 2 * m
     val select = Rect(m, smallTop, m + dp(SMALL_W), smallTop + t)
     val menu = Rect(Offset(select.right + g, smallTop), Size(t, t))
     val start = Rect(width - m - dp(SMALL_W), smallTop, width - m, smallTop + t)
+    val speed = Rect(Offset(start.left - g - t, smallTop), Size(t, t))
     val area = Rect(col + bz, m + bz, width - col - bz, height - m - bz)
     val screen = Rect(Offset.Zero, fit(area.width, area.height)).centeredAt(area.center)
     val dpad = pad.centeredAt(Offset(col / 2, height / 2))
     val (a, b) = abAt(abBlock.centeredAt(Offset(width - col / 2, height / 2)))
     val reach = dpad.inflate(dpad.width / 4)
-    return ShellLayout(screen, dpad, a, b, l, r, select, start, menu,
+    return ShellLayout(screen, dpad, a, b, l, r, select, start, menu, speed,
         reach.copy(left = maxOf(reach.left, 0f), right = minOf(reach.right, screen.left - bz - g / 2)))
 }
 
@@ -138,7 +142,7 @@ internal fun keysAt(s: ShellLayout, p: Offset): Set<Int> {
         s.select to KeyEvent.KEYCODE_BUTTON_SELECT, s.start to KeyEvent.KEYCODE_BUTTON_START,
         s.a.inflate(slack) to KeyEvent.KEYCODE_BUTTON_A, s.b.inflate(slack) to KeyEvent.KEYCODE_BUTTON_B,
     ).firstOrNull { it.first.contains(p) }?.let { return setOf(it.second) }
-    if (!s.dpadReach.contains(p) || s.menu.contains(p)) return emptySet()
+    if (!s.dpadReach.contains(p) || s.menu.contains(p) || s.speed.contains(p)) return emptySet()
     val dx = p.x - s.dpad.center.x
     val dy = p.y - s.dpad.center.y
     if (hypot(dx, dy) < s.dpad.width * 0.08f) return emptySet()
@@ -154,7 +158,9 @@ internal fun keysAt(s: ShellLayout, p: Offset): Set<Int> {
  * levantarse o al deslizarse a otra ([onKey] recibe la tecla y si baja). Lee tamaño y vibración de OPCIONES.
  */
 @Composable
-internal fun ConsoleShell(onKey: (key: Int, down: Boolean) -> Unit, onMenu: () -> Unit, screen: @Composable () -> Unit) {
+internal fun ConsoleShell(
+    onKey: (key: Int, down: Boolean) -> Unit, onMenu: () -> Unit, onSpeed: () -> Unit = {}, screen: @Composable () -> Unit,
+) {
     val options = LocalGameOptions.current
     val view = LocalView.current
     val send by rememberUpdatedState(onKey)
@@ -226,6 +232,10 @@ internal fun ConsoleShell(onKey: (key: Int, down: Boolean) -> Unit, onMenu: () -
             }
             Box(Modifier.at(s.menu).clickable(role = Role.Button, onClickLabel = "Pausar") { onMenu() }
                 .semantics { contentDescription = "Menú de pausa" })
+            Box(Modifier.at(s.speed).testTag("key-speed").clickable(role = Role.Button, onClickLabel = "Cambiar velocidad") { onSpeed() }
+                .semantics { contentDescription = "Velocidad ${options.speed}×" }, contentAlignment = Alignment.Center) {
+                Text(if (options.speed == 1) "▶▶" else "${options.speed}×", style = SmallLabel.copy(color = Label))
+            }
         }
     }
 }
@@ -292,7 +302,8 @@ private fun DrawScope.drawShell(s: ShellLayout, pressed: Set<Int>, d: Float) {
         val pill = Rect(Offset(rect.center.x - 20 * d, rect.top + 6 * d), Size(40 * d, 12 * d))
         raised(pill, 6 * d, down(key), d)
     }
-    // Menú: tres barras sobre un botón del color del bisel.
+    // Menú: tres barras sobre un botón del color del bisel; el de velocidad, igual con su rótulo encima.
+    raised(s.speed.deflate(6 * d), 8 * d, false, d, Bezel)
     val m = s.menu.deflate(6 * d)
     raised(m, 8 * d, false, d, Bezel)
     for (i in -1..1) {

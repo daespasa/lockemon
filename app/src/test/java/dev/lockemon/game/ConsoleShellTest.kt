@@ -156,4 +156,37 @@ class ConsoleShellTest {
             GamepadInput.onMenu = null
         }
     }
+
+    @Test
+    fun speedButtonIsSeparateFromKeys() {
+        for (density in listOf(2f, 3f)) for ((w, h) in listOf(360f to 780f, 800f to 360f)) for (buttons in ButtonSize.entries) {
+            val s = shellLayout(w * density, h * density, density, buttons)
+            assertTrue("⏩ entre los controles", s.speed in s.controls)
+            assertEquals(emptySet<Int>(), keysAt(s, s.speed.center))
+        }
+    }
+
+    @Test
+    fun speedButtonCallsOnSpeed() {
+        var taps = 0
+        compose.setContent { ConsoleShell({ _, _ -> }, {}, { taps++ }) {} }
+        compose.onNodeWithTag("key-speed").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        assertEquals(1, taps)
+    }
+
+    @Test
+    fun gamepadR2ChangesSpeedWithoutReachingTheGame() {
+        var speeds = 0
+        GamepadInput.target = null
+        GamepadInput.onSpeed = { speeds++ }
+        try {
+            val up = KeyEvent(0, 0, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_R2, 0, 0, 0, 0, 0, InputDevice.SOURCE_GAMEPAD)
+            val down = KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_R2, 0, 0, 0, 0, 0, InputDevice.SOURCE_GAMEPAD)
+            assertTrue(GamepadInput.onKey(down))
+            assertTrue(GamepadInput.onKey(up))
+            assertEquals(1, speeds)
+        } finally {
+            GamepadInput.onSpeed = null
+        }
+    }
 }
