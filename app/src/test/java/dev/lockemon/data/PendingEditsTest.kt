@@ -31,6 +31,10 @@ class PendingEditsTest {
                         {"id":"e2","op":{"op":"teleport"}},
                         {"id":"e3","op":{"op":"give_egg","species":280}}],"page":1,"perPage":100,"totalPages":1,"totalItems":3}""", headers = json)
                 }
+                path == "/api/lockemon/rooms/room00000000001/edits" -> {
+                    ackBody = request.body.toByteArray().decodeToString()
+                    respond("""{"id":"e9"}""", headers = json)
+                }
                 path == "/api/lockemon/edits/e1/ack" -> {
                     ackBody = request.body.toByteArray().decodeToString()
                     respond("""{"ok":true}""", headers = json)
@@ -54,5 +58,12 @@ class PendingEditsTest {
     fun ackPostsStatus() = runBlocking {
         repository().ack("e1", applied = false, reason = "boxes_full")
         assertEquals(buildJsonObject { put("status", "failed"); put("reason", "boxes_full") }, Json.parseToJsonElement(ackBody!!))
+    }
+
+    @Test
+    fun sendEditPostsMemberAndOp() = runBlocking {
+        repository().send("room00000000001", "member000000001", SaveEdit.GivePokemon(280, 12))
+        assertEquals(Json.parseToJsonElement("""{"member":"member000000001","op":{"op":"give_pokemon","species":280,"level":12}}"""),
+            Json.parseToJsonElement(ackBody!!))
     }
 }

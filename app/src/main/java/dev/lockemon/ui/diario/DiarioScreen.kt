@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.lockemon.data.*
+import dev.lockemon.gen3.SaveEdit
 import dev.lockemon.gen3.GameData
 import dev.lockemon.ui.partida.DeathLine
 import dev.lockemon.ui.partida.PokemonLine
@@ -37,7 +38,12 @@ private fun localTime(created: String) = runCatching {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DiarioScreen(state: RoomState, data: GameData, onPlay: () -> Unit) {
+fun DiarioScreen(
+    state: RoomState, data: GameData,
+    /** Solo para admins: manda una recompensa a la partida de un jugador. */
+    onGift: ((memberId: String, edit: SaveEdit) -> Unit)? = null,
+    onPlay: () -> Unit,
+) {
     val mine = state.members.firstOrNull { it.isMe }
     var selected by rememberSaveable(state.room.id) { mutableStateOf<String?>(null) }
     val member = state.members.firstOrNull { it.memberId == selected }
@@ -87,6 +93,11 @@ fun DiarioScreen(state: RoomState, data: GameData, onPlay: () -> Unit) {
                         repeat(8) { i -> MedalBadge(i, got = i < member.badges, Modifier.size(30.dp)) }
                     }
                     Text("Equipo", style = gbaText())
+                }
+                if (onGift != null) item("gift") {
+                    var giving by rememberSaveable(member.memberId) { mutableStateOf(false) }
+                    if (giving) GiftSheet(data, member.name.ifBlank { "Entrenador" }, { onGift(member.memberId, it) }, { giving = false })
+                    else InkButton("Dar recompensa", { giving = true })
                 }
                 val party = member.summary?.party.orEmpty()
                 if (party.isEmpty()) item("empty") { Text("Partida sin empezar") }

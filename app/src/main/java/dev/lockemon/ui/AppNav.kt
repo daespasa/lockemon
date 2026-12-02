@@ -289,7 +289,10 @@ private fun AppBody(
                                 InkIconButton(PixelIcons.gear, "OPCIONES", { settings = true })
                             }
                             Box(Modifier.weight(1f)) {
-                                if (tab == 0) DiarioScreen(current, gameData) {
+                                val isAdmin = session?.userId in current.room.admins
+                                if (tab == 0) DiarioScreen(current, gameData, onGift = if (!isAdmin) null else { memberId, edit ->
+                                    act { PendingEditsRepository(pb).send(current.room.id, memberId, edit) }
+                                }) {
                                     if (me == null) {
                                         error = "Actualiza la sala para cargar tu jugador"
                                         reload++

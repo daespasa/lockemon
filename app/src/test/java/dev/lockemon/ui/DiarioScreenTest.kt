@@ -2,6 +2,8 @@ package dev.lockemon.ui
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import dev.lockemon.data.*
 import dev.lockemon.gen3.*
 import dev.lockemon.ui.diario.DiarioScreen
@@ -125,5 +127,16 @@ class DiarioScreenTest {
             compose.onNode(hasScrollToIndexAction()).performScrollToKey("event-$id")
             compose.onNodeWithText(text).assertExists()
         }
+    }
+
+    @Test
+    fun giftButtonOnlyForAdmins() {
+        val state = roomFixture()
+        var admin by androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData, onGift = if (admin) ({ _, _ -> }) else null) {} } }
+        compose.onNodeWithContentDescription("Lucía, 1 medallas").performClick()
+        compose.onNodeWithText("Dar recompensa").assertDoesNotExist()
+        admin = true
+        compose.onNodeWithText("Dar recompensa").assertExists()
     }
 }

@@ -23,6 +23,15 @@ class PendingEditsRepository(private val pb: PocketBaseClient) {
             .mapNotNull { r -> runCatching { PendingEdit(r.id, json.decodeFromJsonElement(SaveEdit.serializer(), r.op)) }.getOrNull() }
     }
 
+    /** Solo el admin de la sala (si no, el servidor responde 403). */
+    suspend fun send(roomId: String, memberId: String, edit: SaveEdit) {
+        require(roomId.matches(Regex("[a-zA-Z0-9]+")) && memberId.matches(Regex("[a-zA-Z0-9]+"))) { "Identificador de PocketBase inválido" }
+        pb.post("/api/lockemon/rooms/$roomId/edits", buildJsonObject {
+            put("member", memberId)
+            put("op", json.encodeToJsonElement(SaveEdit.serializer(), edit))
+        })
+    }
+
     suspend fun ack(id: String, applied: Boolean, reason: String? = null) {
         require(id.matches(Regex("[a-zA-Z0-9]+"))) { "Identificador de PocketBase inválido" }
         pb.post("/api/lockemon/edits/$id/ack", buildJsonObject {
