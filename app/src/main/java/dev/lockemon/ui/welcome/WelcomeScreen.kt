@@ -1,9 +1,6 @@
 package dev.lockemon.ui.welcome
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -25,7 +22,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -86,7 +82,6 @@ fun WelcomeScreen(
     var password by remember { mutableStateOf("") }
     var leaving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val reduced = rememberReducedMotion()
     val speed = LocalTextSpeed.current
 
     fun go(next: WelcomeFlow, answer: Boolean = false) {

@@ -1,5 +1,6 @@
 package dev.lockemon.ui.gba
 
+import dev.lockemon.ui.motion.rememberReducedMotion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource

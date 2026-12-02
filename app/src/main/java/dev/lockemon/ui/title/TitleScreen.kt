@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.lockemon.ui.gba.EmeraldFont
 import dev.lockemon.ui.gba.gbaKeys
-import dev.lockemon.ui.gba.rememberReducedMotion
+import dev.lockemon.ui.motion.rememberReducedMotion
 import dev.lockemon.ui.theme.PokemonSprite
 import kotlin.math.ceil
 import kotlin.math.roundToInt

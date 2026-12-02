@@ -26,7 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.lockemon.ui.gba.gbaKeys
 import dev.lockemon.ui.gba.gbaText
-import dev.lockemon.ui.gba.rememberReducedMotion
+import dev.lockemon.ui.motion.rememberReducedMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext

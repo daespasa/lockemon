@@ -1,5 +1,6 @@
 package dev.lockemon.ui.gba
 
+import dev.lockemon.ui.motion.rememberReducedMotion
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -7,6 +8,7 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -34,12 +36,15 @@ private const val SWIRL_MS = 600
 @Composable
 fun <T> FadeTransition(page: T, white: Boolean = false, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
     val reduced = rememberReducedMotion()
-    Box(modifier.background(if (white) Color.White else Color.Black)) {
-        AnimatedContent(page, Modifier.fillMaxSize(), transitionSpec = {
+    val transition = updateTransition(page, label = "fade")
+    // El fondo de color solo se pinta mientras dura el fundido; fuera de él cada página pone el suyo.
+    val veil = if (transition.isRunning) (if (white) Color.White else Color.Black) else Color.Transparent
+    Box(modifier.background(veil)) {
+        transition.AnimatedContent(Modifier.fillMaxSize(), transitionSpec = {
             if (reduced) EnterTransition.None togetherWith ExitTransition.None
             else (fadeIn(tween(FADE_MS / 2, delayMillis = FADE_MS / 2, easing = LinearEasing)) togetherWith
                 fadeOut(tween(FADE_MS / 2, easing = LinearEasing))).using(SizeTransform(clip = false))
-        }, label = "fade") { content(it) }
+        }) { content(it) }
     }
 }
 

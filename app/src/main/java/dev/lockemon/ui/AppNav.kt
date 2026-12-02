@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -187,7 +188,7 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
                 val serverKey = java.util.UUID.nameUUIDFromBytes(pb.endpoint.toByteArray())
                 EmulatorScreen(File(context.filesDir, "roms/${current!!.room.romSha1}.gba"),
                     File(context.filesDir, "saves/$serverKey/${me.memberId}.sav"), { playing = false }, uploader::enqueue)
-                var swirling by remember { mutableStateOf(true) }
+                var swirling by rememberSaveable { mutableStateOf(true) }
                 if (swirling) BattleSwirl({ swirling = false })
             }
         } else {
@@ -212,12 +213,12 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
                     { name, uri -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension) } },
                     { settings = true },
                     onRetry = if (listFailed) ({ reload++ }) else null)
-                "loading" -> Column(Modifier.padding(20.dp)) {
+                "loading" -> Column(Modifier.fillMaxSize().background(Ink.paper).padding(20.dp)) {
                     if (error == null) CircularProgressIndicator()
                     InkButton("Actualizar la sala", { reload++ })
                     InkButton("Volver a mis salas", { roomId = null })
                 }
-                else -> if (current != null && gameData != null) Column(Modifier.fillMaxSize()) {
+                else -> if (current != null && gameData != null) Column(Modifier.fillMaxSize().background(Ink.paper)) {
                     val rom = File(context.filesDir, "roms/${current.room.romSha1}.gba")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         InkButton("Abrir mis salas", { roomId = null })

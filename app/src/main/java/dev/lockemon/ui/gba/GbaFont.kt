@@ -1,12 +1,10 @@
 package dev.lockemon.ui.gba
 
-import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.Font
@@ -48,11 +46,4 @@ internal fun dialogText(): TextStyle {
                 shadow = Shadow(GbaShadow, Offset(px.toFloat(), px.toFloat()), 0f))
         }
     }
-}
-
-/** «Quitar animaciones» del sistema: sin transiciones ni texto letra a letra. */
-@Composable
-internal fun rememberReducedMotion(): Boolean {
-    val resolver = LocalContext.current.contentResolver
-    return remember { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
 }
