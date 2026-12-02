@@ -72,4 +72,19 @@ class ApplyPendingTest {
         assertThrows(CancellationException::class.java) { runBlocking { preparingSave { throw CancellationException() } } }
         Unit
     }
+
+    @Test
+    fun ackFailureDoesNotApplyTwice() = runBlocking {
+        val file = sav(sram(1))
+        val edit = PendingEdit("e1", SaveEdit.GiveItem(13, 2))
+        var acked = mutableListOf<String>()
+        var failAck = true
+        val ack: suspend (String, EditResult) -> Unit = { id, _ -> if (failAck) throw IOException("sin red") else acked += id }
+        preparingSave { syncPending(file, { listOf(edit) }, ack, ItemsOnly) { writeSave(file, it) } }
+        failAck = false
+        syncPending(file, { listOf(edit) }, ack, ItemsOnly) { writeSave(file, it) }
+        val bag = SaveReader.read(file.readFully(), GameVersion.EMERALD_ES) { GrowthRate.MEDIUM_FAST }!!.bag["items"]!!
+        assertEquals(BagSlot(13, 2), bag[0])
+        assertEquals(listOf("e1"), acked)
+    }
 }

@@ -245,9 +245,9 @@ private fun AppBody(
                         onSettings = { settings = true }, covered = settings || credits, leaveNow = leavingTo != null,
                         prepareSave = { sav ->
                             val edits = PendingEditsRepository(pb)
-                            applyPending(sav, edits.pending(memberId), gameData) { writeSave(sav, it) }.forEach { (id, result) ->
-                                edits.ack(id, result == EditResult.Applied, (result as? EditResult.Failed)?.reason)
-                            }
+                            syncPending(sav, { edits.pending(memberId) },
+                                { id, result -> edits.ack(id, result == EditResult.Applied, (result as? EditResult.Failed)?.reason) },
+                                gameData) { writeSave(sav, it) }
                         },
                         pendingRewards = current?.members?.firstOrNull { it.isMe }?.pendingEdits ?: 0)
                     var swirling by rememberSaveable { mutableStateOf(true) }

@@ -3,6 +3,7 @@ package dev.lockemon.game
 import android.util.AtomicFile
 import android.util.Log
 import dev.lockemon.data.PendingEdit
+import dev.lockemon.data.PocketBaseException
 import dev.lockemon.gen3.EditResult
 import dev.lockemon.gen3.GameData
 import dev.lockemon.gen3.SaveEditor
@@ -33,6 +34,34 @@ suspend fun applyPending(
         if (back == null) results = results.map { if (it == EditResult.Applied) EditResult.Failed("write_failed") else it }
     }
     edits.map { it.id }.zip(results)
+}
+
+/**
+ * Ciclo completo antes de jugar: reintenta las confirmaciones que quedaron sin enviar, aplica las
+ * pendientes nuevas y las confirma. Las ya aplicadas se apuntan en `<partida>.acks` hasta que el
+ * servidor las confirma, así un fallo de red tras escribir no hace que un regalo se aplique dos veces.
+ */
+suspend fun syncPending(
+    sav: AtomicFile, fetch: suspend () -> List<PendingEdit>, ack: suspend (String, EditResult) -> Unit,
+    data: GameData, write: (ByteArray) -> Unit,
+) {
+    val ledger = File(sav.baseFile.path + ".acks")
+    suspend fun unacked() = withContext(Dispatchers.IO) { if (ledger.exists()) ledger.readLines().filter { it.isNotBlank() }.toSet() else emptySet() }
+    suspend fun keep(ids: Set<String>) = withContext(Dispatchers.IO) { if (ids.isEmpty()) ledger.delete() else ledger.writeText(ids.joinToString("\n")) }
+    val alreadyApplied = unacked()
+    var waiting = alreadyApplied
+    for (id in alreadyApplied) {
+        try { ack(id, EditResult.Applied) } catch (e: PocketBaseException) { if (e.status != 409) continue }
+        waiting = waiting - id
+        keep(waiting)
+    }
+    val results = applyPending(sav, fetch().filter { it.id !in alreadyApplied }, data, write)
+    waiting = waiting + results.filter { it.second == EditResult.Applied }.map { it.first }
+    keep(waiting)
+    for ((id, result) in results) {
+        ack(id, result)
+        if (id in waiting) { waiting = waiting - id; keep(waiting) }
+    }
 }
 
 /** Preparar la partida nunca impide jugar: sin red o con el servidor caído, el juego arranca igual. */
