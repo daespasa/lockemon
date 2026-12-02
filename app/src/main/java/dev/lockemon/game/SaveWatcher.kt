@@ -53,10 +53,10 @@ internal suspend fun persistSram(bytes: ByteArray, write: (ByteArray) -> Unit, u
     if (SaveFile.parse(bytes) != null) upload(bytes)
 }
 
-/** Si el `.sav` actual se lee y la SRAM nueva no, lo aparta como `<nombre>.sav.bak` (solo la última copia). */
+/** Si el `.sav` actual se lee y la SRAM nueva no, lo aparta como `<nombre>.sav.prev` (solo la última copia). */
 internal fun keepReadableBackup(sav: File, incoming: ByteArray) {
     if (!sav.exists() || SaveFile.parse(incoming) != null || SaveFile.parse(sav.readBytes()) == null) return
-    val bak = File(sav.path + ".bak")
+    val bak = File(sav.path + ".prev")
     bak.delete()
     sav.renameTo(bak)
 }

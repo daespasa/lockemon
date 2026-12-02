@@ -37,13 +37,13 @@ class SaveWatcherTest {
     }
 
     @Test
-    fun unreadableSramKeepsReadableSaveAsBak() {
+    fun unreadableSramKeepsReadableSaveAsPrev() {
         val dir = kotlin.io.path.createTempDirectory().toFile()
         val sav = File(dir, "1.sav")
         val original = sram(1)
         sav.writeBytes(original)
         keepReadableBackup(sav, ByteArray(SaveFile.SRAM_SIZE) { 0xff.toByte() })
-        assertArrayEquals(original, File(dir, "1.sav.bak").readBytes())
+        assertArrayEquals(original, File(dir, "1.sav.prev").readBytes())
         assertEquals(false, sav.exists())
         dir.deleteRecursively()
     }
@@ -55,7 +55,7 @@ class SaveWatcherTest {
         sav.writeBytes(sram(1))
         keepReadableBackup(sav, sram(2))
         assertEquals(true, sav.exists())
-        assertEquals(false, File(dir, "1.sav.bak").exists())
+        assertEquals(false, File(dir, "1.sav.prev").exists())
         dir.deleteRecursively()
     }
 
