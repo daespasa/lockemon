@@ -22,7 +22,19 @@ android {
         versionName = "0.1.0"
     }
 
+    // Release key lives outside the repo; its LOCKEMON_* values come from ~/.gradle/gradle.properties.
+    val storeFile = providers.gradleProperty("LOCKEMON_STORE_FILE").orNull
+    if (storeFile != null) {
+        signingConfigs.create("release") {
+            this.storeFile = file(storeFile)
+            storePassword = providers.gradleProperty("LOCKEMON_STORE_PASSWORD").get()
+            keyAlias = providers.gradleProperty("LOCKEMON_KEY_ALIAS").get()
+            keyPassword = providers.gradleProperty("LOCKEMON_KEY_PASSWORD").get()
+        }
+    }
+
     buildTypes.getByName("release") {
+        signingConfigs.findByName("release")?.let { signingConfig = it }
         isMinifyEnabled = true
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }

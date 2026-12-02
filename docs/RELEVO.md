@@ -46,7 +46,14 @@ Siguiente: recorrer Diario, Partida y juego con una sala real y girar el móvil 
 
 ## Servidor público · 2 de diciembre de 2026
 
-`https://api.lockemon.es` (PocketBase en el VPS de Contabo, detrás del Caddy común de `/opt/proxy`, certificados de Let's Encrypt) y `https://lockemon.es` con una página provisional hasta la landing (`www` redirige). DNS en Strato: A y AAAA de `lockemon.es` y `api` al VPS (77.216.176.202, 2a02:c207:2380:9557::1). La variante `release` usa `PUBLIC_SERVER = https://api.lockemon.es`. Pendiente 4 resuelto en lo que toca al HTTPS; falta firmar el APK de release.
+`https://api.lockemon.es` (PocketBase en el VPS de Contabo, detrás del Caddy común de `/opt/proxy`, certificados de Let's Encrypt) y `https://lockemon.es` con una página provisional hasta la landing (`www` redirige). DNS en Strato: A y AAAA de `lockemon.es` y `api` al VPS (77.216.176.202, 2a02:c207:2380:9557::1). La variante `release` usa `PUBLIC_SERVER = https://api.lockemon.es`. Pendiente 4 resuelto.
+
+## Preparación del piloto · 2 de diciembre de 2026
+
+- Servidor: el VPS (`/opt/apps/lockemon`) ya tiene los hooks y las migraciones 1–8 idénticos a `main`. `pending_edits` y `locke_history` responden en `api.lockemon.es`. Los errores `1796228115_updated_pending_edits.js` del log son anteriores a `3e24bfd` y no se repiten.
+- Firma: `app/build.gradle.kts` firma el `release` si existen `LOCKEMON_STORE_FILE`, `LOCKEMON_STORE_PASSWORD`, `LOCKEMON_KEY_ALIAS` y `LOCKEMON_KEY_PASSWORD` en `~/.gradle/gradle.properties`. El almacén de claves está en `~/.keystores/lockemon-release.jks` (alias `lockemon`, SHA-256 `CC:9F:FD:61:…:6D:24:09`), fuera de Git. **Si se pierde, los jugadores no podrán actualizar la app sin desinstalarla: guarda una copia fuera del equipo.**
+- `./gradlew :app:assembleRelease` genera `app/build/outputs/apk/release/app-release.apk` (11,6 MB), verificado con `apksigner`. Instalado en el CPH2797 (antes se desinstaló el debug; copia de sus datos en `~/Documentos/lockemon-copias/`). Arranca sin errores.
+- Falta: recorrido completo con el release (registro, sala, ROM, guardado, Diario) para comprobar R8 contra el servidor real, y los pendientes 1 y 2 de la fase 1.
 
 ## Contratos para las siguientes tareas
 
