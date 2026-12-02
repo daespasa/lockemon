@@ -174,4 +174,15 @@ class RoomRepositoryTest {
         val state = withTimeout(60_000) { repository.room(roomId).take(1).toList() }.single()
         assertEquals(listOf(null, good), state.members.map { it.summary })
     }
+
+    @Test
+    fun membersCarryLivesEliminationAndHallOfFame() = runBlocking {
+        memberRecords = listOf(
+            """{"id":"memberbad000001","user":"other0000000001","badges":1,"lives":0,"eliminated":true}""",
+            """{"id":"$memberId","user":"$userId","badges":8,"lives":2,"hall_of_fame":true}""",
+        )
+        val state = withTimeout(60_000) { repository.room(roomId).take(1).toList() }.single()
+        assertEquals(listOf(0 to true, 2 to false), state.members.map { it.lives to it.eliminated })
+        assertEquals(listOf(false, true), state.members.map { it.hallOfFame })
+    }
 }

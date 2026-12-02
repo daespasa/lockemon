@@ -30,7 +30,14 @@ data class RoomDto(
     val owner: String = "",
     val admins: List<String> = emptyList(),
     @SerialName("graveyard_box") val graveyardBox: Int = 14,
+    val rules: Rules? = null,
+    /** `playing` o `finished`; vacío en salas anteriores al reglamento (en curso). */
+    val status: String = "",
+    val result: RoomResult? = null,
+    @SerialName("group_lives") val groupLives: Int? = null,
 )
+
+val RoomDto.finished: Boolean get() = status == "finished"
 
 @Serializable
 data class EventDto(
@@ -51,6 +58,10 @@ data class MemberView(
     val badges: Int,
     val summary: SaveSummary?,
     val deadPids: List<Long>,
+    /** Vidas que le quedan con vidas por jugador; null si el reglamento no las usa. */
+    val lives: Int? = null,
+    val eliminated: Boolean = false,
+    val hallOfFame: Boolean = false,
 )
 
 @Serializable
@@ -68,6 +79,9 @@ private data class MemberRecord(
     val user: String,
     val badges: Int = 0,
     @SerialName("dead_pids") val deadPids: List<Long>? = null,
+    val lives: Int? = null,
+    val eliminated: Boolean = false,
+    @SerialName("hall_of_fame") val hallOfFame: Boolean = false,
     val expand: ExpandedUser? = null,
 )
 
@@ -78,12 +92,23 @@ private data class SnapshotRecord(val summary: JsonElement? = null)
 class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun create(name: String, romSha1: String): String {
+    suspend fun create(name: String, romSha1: String, rules: RulesChoice): String {
         val result = pb.post("/api/lockemon/rooms", buildJsonObject {
             put("name", name)
             put("rom_sha1", romSha1)
+            put("rules", rules.toJson())
         })
         return result.getValue("room").jsonPrimitive.content
+    }
+
+    /** Solo el admin y antes de que empiece el locke (si no, el servidor responde 403 o 409). */
+    suspend fun changeRules(roomId: String, rules: RulesChoice) {
+        pb.post("/api/lockemon/rooms/${recordId(roomId)}/rules", rules.toJson())
+    }
+
+    /** Cierra el locke con la clasificación de ahora. Solo el admin. */
+    suspend fun close(roomId: String) {
+        pb.post("/api/lockemon/rooms/${recordId(roomId)}/close", buildJsonObject {})
     }
 
     suspend fun join(code: String): String {
@@ -148,7 +173,8 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
             ).firstOrNull()?.summary?.let { runCatching { json.decodeFromJsonElement(SaveSummary.serializer(), it) }.getOrNull() }
             val profile = member.expand?.user
             MemberView(member.id, profile?.name.orEmpty(), profile?.color.orEmpty(),
-                member.user == userId, member.badges, summary, member.deadPids.orEmpty())
+                member.user == userId, member.badges, summary, member.deadPids.orEmpty(),
+                lives = member.lives, eliminated = member.eliminated, hallOfFame = member.hallOfFame)
         }
         val events = pb.list("events", roomFilter, EventDto.serializer(), sort = "-created,-id")
         return RoomState(if (room.graveyardBox == 0) room.copy(graveyardBox = 14) else room, views, events)
