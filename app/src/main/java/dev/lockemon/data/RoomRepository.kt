@@ -62,6 +62,8 @@ data class MemberView(
     val lives: Int? = null,
     val eliminated: Boolean = false,
     val hallOfFame: Boolean = false,
+    /** Recompensas sin aplicar a mi partida (solo se cuentan las mías). */
+    val pendingEdits: Int = 0,
 )
 
 @Serializable
@@ -84,6 +86,9 @@ private data class MemberRecord(
     @SerialName("hall_of_fame") val hallOfFame: Boolean = false,
     val expand: ExpandedUser? = null,
 )
+
+@Serializable
+private data class IdOnly(val id: String)
 
 /** El resumen se descifra aparte por miembro: uno ilegible no debe tumbar la sala entera. */
 @Serializable
@@ -139,6 +144,7 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
         val topics = listOf(
             "rooms/$roomId", roomTopic("members", filter), roomTopic("events", filter),
             roomTopic("snapshots", "member.$filter"), roomTopic("users", "members_via_user.room ?= '$roomId'"),
+            roomTopic("pending_edits", filter),
         )
         val backoff = Backoff()
         pb.subscribe(topics).map { Unit }.onStart { emit(Unit) }.conflate().map {
@@ -171,10 +177,14 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
                 "snapshots", "member = '${recordId(member.id)}'", SnapshotRecord.serializer(),
                 sort = "-created,-id", limit = 1,
             ).firstOrNull()?.summary?.let { runCatching { json.decodeFromJsonElement(SaveSummary.serializer(), it) }.getOrNull() }
+            // Secundario: un servidor sin pending_edits o un fallo de red no impiden abrir la sala.
+            val pending = if (member.user != userId) 0 else try {
+                pb.list("pending_edits", "member = '${recordId(member.id)}' && status = 'pending'", IdOnly.serializer()).size
+            } catch (e: java.io.IOException) { 0 }
             val profile = member.expand?.user
             MemberView(member.id, profile?.name.orEmpty(), profile?.color.orEmpty(),
                 member.user == userId, member.badges, summary, member.deadPids.orEmpty(),
-                lives = member.lives, eliminated = member.eliminated, hallOfFame = member.hallOfFame)
+                lives = member.lives, eliminated = member.eliminated, hallOfFame = member.hallOfFame, pendingEdits = pending)
         }
         val events = pb.list("events", roomFilter, EventDto.serializer(), sort = "-created,-id")
         return RoomState(if (room.graveyardBox == 0) room.copy(graveyardBox = 14) else room, views, events)

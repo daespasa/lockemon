@@ -55,7 +55,8 @@ class AppNavTest {
                     headers = json)
                 "/api/collections/members/records" -> respond(page(
                     """{"id":"member1","user":"user1","badges":0,"expand":{"user":{"name":"Rojo","color":"#3E7A34"}}}"""), headers = json)
-                "/api/collections/snapshots/records", "/api/collections/events/records" -> respond(page(), headers = json)
+                "/api/collections/snapshots/records", "/api/collections/events/records",
+                "/api/collections/pending_edits/records" -> respond(page(), headers = json)
                 // Tiempo real: la conexión queda abierta sin eventos.
                 "/api/realtime" -> respond(realtime, headers = headersOf(HttpHeaders.ContentType, "text/event-stream"))
                 else -> respond("{}", HttpStatusCode.NotFound, json)

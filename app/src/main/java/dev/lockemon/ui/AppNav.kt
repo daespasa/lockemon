@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import dev.lockemon.data.*
+import dev.lockemon.gen3.EditResult
 import dev.lockemon.game.*
 import dev.lockemon.gen3.GrowthRate
 import dev.lockemon.ui.ajustes.CreditsScreen
@@ -241,7 +242,14 @@ private fun AppBody(
                     val serverKey = java.util.UUID.nameUUIDFromBytes(pb.endpoint.toByteArray())
                     EmulatorScreen(File(context.filesDir, "roms/$romSha1.gba"),
                         File(context.filesDir, "saves/$serverKey/$memberId.sav"), { playing = null }, uploader::enqueue,
-                        onSettings = { settings = true }, covered = settings || credits, leaveNow = leavingTo != null)
+                        onSettings = { settings = true }, covered = settings || credits, leaveNow = leavingTo != null,
+                        prepareSave = { sav ->
+                            val edits = PendingEditsRepository(pb)
+                            applyPending(sav, edits.pending(memberId), gameData) { writeSave(sav, it) }.forEach { (id, result) ->
+                                edits.ack(id, result == EditResult.Applied, (result as? EditResult.Failed)?.reason)
+                            }
+                        },
+                        pendingRewards = current?.members?.firstOrNull { it.isMe }?.pendingEdits ?: 0)
                     var swirling by rememberSaveable { mutableStateOf(true) }
                     if (swirling) BattleSwirl({ swirling = false })
                 }

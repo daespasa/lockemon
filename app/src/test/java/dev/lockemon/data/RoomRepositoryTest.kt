@@ -53,6 +53,8 @@ class RoomRepositoryTest {
     private val eventVisible = AtomicBoolean(false)
     private var joinBody: String? = null
     private var memberRecords = emptyList<String>()
+    private var pendingRecords = emptyList<String>()
+    private var pendingMissing = false
     private var snapshotRecords: (filter: String) -> List<String> = { emptyList() }
     private lateinit var db: LocalDb
     private lateinit var pb: PocketBaseClient
@@ -85,6 +87,8 @@ class RoomRepositoryTest {
                     eventTopic.complete(topics.single { it.substringBefore('?') == "events/*" })
                     respond("", HttpStatusCode.NoContent)
                 }
+                pendingMissing && path == "/api/collections/pending_edits/records" ->
+                    respond("""{"message":"Missing collection"}""", HttpStatusCode.NotFound, jsonHeaders)
                 else -> {
                     assertEquals(HttpMethod.Get, request.method)
                     val records = when (path) {
@@ -98,6 +102,7 @@ class RoomRepositoryTest {
                         }
                         "/api/collections/members/records" -> memberRecords
                         "/api/collections/snapshots/records" -> snapshotRecords(request.url.parameters["filter"].orEmpty())
+                        "/api/collections/pending_edits/records" -> pendingRecords
                         else -> error("Petición inesperada: $path")
                     }
                     val page = """{"items":[${records.joinToString()}],"page":1,"perPage":100,"totalPages":1,"totalItems":${records.size}}"""
@@ -184,5 +189,24 @@ class RoomRepositoryTest {
         val state = withTimeout(60_000) { repository.room(roomId).take(1).toList() }.single()
         assertEquals(listOf(0 to true, 2 to false), state.members.map { it.lives to it.eliminated })
         assertEquals(listOf(false, true), state.members.map { it.hallOfFame })
+    }
+
+    @Test
+    fun pendingEditsCountedOnlyForMe() = runBlocking {
+        memberRecords = listOf(
+            """{"id":"memberbad000001","user":"other0000000001","badges":1}""",
+            """{"id":"$memberId","user":"$userId","badges":3}""",
+        )
+        pendingRecords = listOf("""{"id":"e1"}""", """{"id":"e2"}""")
+        val state = withTimeout(60_000) { repository.room(roomId).take(1).toList() }.single()
+        assertEquals(listOf(0, 2), state.members.map { it.pendingEdits })
+    }
+
+    @Test
+    fun roomOpensWhenServerHasNoPendingEdits() = runBlocking {
+        memberRecords = listOf("""{"id":"$memberId","user":"$userId","badges":3}""")
+        pendingMissing = true
+        val state = withTimeout(60_000) { repository.room(roomId).take(1).toList() }.single()
+        assertEquals(listOf(0), state.members.map { it.pendingEdits })
     }
 }

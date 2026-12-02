@@ -1,5 +1,8 @@
 package dev.lockemon.game
 
+import androidx.compose.ui.platform.testTag
+import dev.lockemon.ui.gba.gbaText
+import dev.lockemon.ui.gba.GbaWindow
 import android.util.AtomicFile
 import android.util.Log
 import android.view.KeyEvent
@@ -144,7 +147,7 @@ private class GameSession(
     suspend fun awaitWrites() = writer.join()
 }
 
-private fun writeSave(file: AtomicFile, bytes: ByteArray) {
+internal fun writeSave(file: AtomicFile, bytes: ByteArray) {
     val current = try {
         if (file.baseFile.exists() || File(file.baseFile.path + ".bak").exists()) file.readFully() else null
     } catch (e: IOException) { null }
@@ -168,6 +171,10 @@ fun EmulatorScreen(
     onSettings: () -> Unit = {},
     covered: Boolean = false,
     leaveNow: Boolean = false,
+    /** Aplica las recompensas pendientes a la partida antes de cargarla; un fallo no impide jugar. */
+    prepareSave: suspend (AtomicFile) -> Unit = {},
+    /** Recompensas que han llegado con el juego abierto: se aplican al volver a entrar. */
+    pendingRewards: Int = 0,
 ) {
     val context = LocalContext.current
     val host = LocalLifecycleOwner.current
@@ -187,6 +194,7 @@ fun EmulatorScreen(
             pendingSaves[sramFile]?.join()
             // Se sale sin arrancar si OPCIONES pidió salir mientras se recreaba la pantalla.
             if (exiting) return@LaunchedEffect
+            preparingSave { prepareSave(file) }
             val initial = withContext(Dispatchers.IO) {
                 if (file.baseFile.exists() || File(sramFile.path + ".bak").exists()) file.readFully() else null
             }
@@ -257,6 +265,10 @@ fun EmulatorScreen(
         }
         error?.let { Text(it, color = Color.White, style = TextStyle(fontFamily = Lexend), modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding()
             .background(Color(0xFF07211F)).padding(8.dp)) }
+        if (pendingRewards > 0 && error == null) GbaWindow(modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding()
+            .padding(8.dp).testTag("pendingRewards")) {
+            Text("Tienes recompensas pendientes. Guarda y vuelve a entrar para recibirlas.", style = gbaText())
+        }
         if (paused || exiting) PauseMenu(exiting, covered, { paused = false }, onSettings, { leave("menú Salir del juego") })
     }
 }
