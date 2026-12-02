@@ -46,7 +46,6 @@ fun ProvideGameOptions(options: GameOptions, content: @Composable () -> Unit) {
     )
 }
 
-private val Sky = Color(0xFF58A8B8)
 private val Ink = Color(0xFF383838)
 
 private class OptionRow(val tag: String, val label: String, val value: String? = null,
@@ -90,7 +89,7 @@ fun OptionsScreen(
     BackHandler(enabled = mode != LIST) { mode = LIST }
     fun activate(row: OptionRow) { if (row.value != null) row.step(1) else row.act() }
 
-    Column(Modifier.fillMaxSize().background(Sky).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().background(GbaMenuSky).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GbaWindow(modifier = Modifier.fillMaxWidth()) { Text("OPCIONES", style = gbaText()) }
         GbaWindow(
             modifier = Modifier.fillMaxWidth().weight(1f, fill = false).focusRequester(focus).focusable().gbaKeys(

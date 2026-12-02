@@ -16,6 +16,9 @@ import kotlin.math.roundToInt
 internal val GbaInk = Color(0xFF383838)
 internal val GbaShadow = Color(0xFFB8B8C0)
 
+/** Fondo de las pantallas de menú (Mis salas, OPCIONES). */
+internal val GbaMenuSky = Color(0xFF58A8B8)
+
 /** Fuente de diálogo de Esmeralda (reconstrucción de pizzacatz); cubre á é í ó ú ñ ¿ ¡ ü y mayúsculas. */
 val EmeraldFont = FontFamily(Font(R.font.emerald_pixel_vector))
 

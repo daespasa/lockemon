@@ -31,7 +31,6 @@ import dev.lockemon.data.RoomDto
 import dev.lockemon.data.RoomState
 import dev.lockemon.ui.gba.*
 
-private val Sky = Color(0xFF58A8B8)
 
 /** Alfabeto de los códigos de invitación del servidor. */
 const val INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -86,7 +85,7 @@ fun SalaPickerScreen(
     val focus = remember { FocusRequester() }
     LaunchedEffect(mode) { if (mode == NONE) focus.requestFocus() }
 
-    Column(Modifier.fillMaxSize().background(Sky).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().background(GbaMenuSky).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (mode == NONE) Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).focusRequester(focus).focusable()
                 .gbaKeys(

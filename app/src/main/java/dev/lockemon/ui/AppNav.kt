@@ -1,6 +1,8 @@
 package dev.lockemon.ui
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,18 +13,23 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import dev.lockemon.data.*
 import dev.lockemon.game.*
 import dev.lockemon.gen3.GrowthRate
+import dev.lockemon.ui.ajustes.CreditsScreen
 import dev.lockemon.ui.ajustes.OptionsScreen
 import dev.lockemon.ui.ajustes.ProvideGameOptions
-import dev.lockemon.ui.ajustes.CreditsScreen
 import dev.lockemon.ui.diario.DiarioScreen
 import dev.lockemon.ui.gba.BattleSwirl
 import dev.lockemon.ui.gba.FadeTransition
+import dev.lockemon.ui.gba.GbaMenuSky
 import dev.lockemon.ui.partida.PartidaScreen
 import dev.lockemon.ui.sala.RoomCard
 import dev.lockemon.ui.sala.SalaPickerScreen
@@ -212,7 +219,13 @@ private fun AppBody(
             onDone = { session = welcomed; roomId = null; playing = null },
             onExit = exit,
         )
-    }) { AppPage(busy) {
+    }) { AppPage(busy, bars = when {
+        credits -> Color.Black
+        settings -> GbaMenuSky
+        playing != null && gameData != null -> ConsoleBody
+        roomId == null -> GbaMenuSky
+        else -> Ink.paper
+    }) {
         val me = current?.members?.firstOrNull { it.isMe }
         val game = playing
         // En partida, OPCIONES y créditos se abren encima del emulador, que sigue en pausa debajo.
@@ -285,10 +298,22 @@ private fun AppBody(
         confirmButton = { InkButton("Entendido", { error = null }) }) }
 }
 
-/** Página de la app bajo las barras del sistema, con la barra de progreso mientras hay una operación en curso. */
+/**
+ * Página de la app bajo las barras del sistema, con la barra de progreso mientras hay una operación en curso.
+ * La franja de las barras se pinta con [bars], el fondo de la página visible, y sus iconos se ven sobre él.
+ */
 @Composable
-private fun AppPage(busy: Boolean, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().systemBarsPadding()) {
+private fun AppPage(busy: Boolean, bars: Color, content: @Composable ColumnScope.() -> Unit) {
+    val view = LocalView.current
+    if (!view.isInEditMode) SideEffect {
+        val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }
+            .firstNotNullOfOrNull { it as? Activity }?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = bars.luminance() > 0.5f
+            isAppearanceLightNavigationBars = bars.luminance() > 0.5f
+        }
+    }
+    Column(Modifier.fillMaxSize().background(bars).systemBarsPadding()) {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         content()
     }

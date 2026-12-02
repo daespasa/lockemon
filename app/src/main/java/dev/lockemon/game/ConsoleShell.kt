@@ -44,7 +44,8 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 // Carcasa con el cielo verde del título; los botones, en gris carbón como los de la GBA.
-private val Body = Color(0xFF195E51)
+/** Carcasa de la consola; también pinta la franja de las barras del sistema en partida. */
+internal val ConsoleBody = Color(0xFF195E51)
 private val BodyEdge = Color(0xFF0C3B3A)
 private val Bezel = Color(0xFF07211F)
 private val KeyColor = Color(0xFF1C2A28)
@@ -159,7 +160,7 @@ internal fun ConsoleShell(onKey: (key: Int, down: Boolean) -> Unit, onMenu: () -
     val send by rememberUpdatedState(onKey)
     val vibrate by rememberUpdatedState(options.vibration)
     var pressed by remember { mutableStateOf(emptySet<Int>()) }
-    Box(Modifier.fillMaxSize().background(Body)) {
+    Box(Modifier.fillMaxSize().background(ConsoleBody)) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val density = LocalDensity.current.density
             val w = constraints.maxWidth.toFloat()
