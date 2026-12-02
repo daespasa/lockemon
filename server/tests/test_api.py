@@ -186,14 +186,15 @@ class ApiTest(unittest.TestCase):
         return {"pid": pid, "otId": tid + sid * 65536 if ot is None else ot, "species": species,
                 "nickname": f"M{pid}", "isEgg": egg, "currentHp": hp}
 
-    def summary(self, party=(), box=(), badges=0, undecodable=0, grave=(), daycare=(), tid=1):
+    def summary(self, party=(), box=(), badges=0, undecodable=0, grave=(), daycare=(), tid=1, hall_of_fame=False, play_seconds=0):
         boxes = [[None] * 30 for _ in range(14)]
         for i, p in enumerate(box):
             boxes[0][i] = p
         for i, p in enumerate(grave):
             boxes[13][i] = p
         return {"badges": badges, "trainerId": tid, "secretId": 2, "party": list(party),
-                "boxes": boxes, "undecodable": undecodable, "daycare": list(daycare)}
+                "boxes": boxes, "undecodable": undecodable, "daycare": list(daycare),
+                "hallOfFame": hall_of_fame, "playSeconds": play_seconds}
 
     def room_via_api(self):
         u, tok = self.user()
@@ -330,6 +331,81 @@ class ApiTest(unittest.TestCase):
         q = "/api/collections/locke_history/records?filter=" + urllib.parse.quote(f"room='{r['room']}'")
         self.assertEqual(len(call("GET", q, token=tok2)[1]["items"]), 2)
         self.assertEqual(call("GET", q, token=stranger)[1]["items"], [])
+
+    def mons(self, *pids, tid=1):
+        return [self.mon(p, tid=tid) for p in pids]
+
+    def test_player_lives_and_elimination(self):
+        _, tok, r = self.room_with_rules({"preset": "altomando"})
+        m = r["member"]
+        self.upload(tok, m, self.summary(party=self.mons(1, 2, 3, 4)))
+        for alive, lives in (((1, 3, 4), 2), ((1, 4), 1), ((1,), 0)):
+            self.upload(tok, m, self.summary(party=self.mons(*alive)))
+            self.assertEqual(self.get("members", m)["lives"], lives)
+        self.assertEqual(len(self.events(r["room"], "life_lost")), 3)
+        self.assertEqual(len(self.events(r["room"], "eliminated")), 1)
+        self.assertTrue(self.get("members", m)["eliminated"])
+        room = self.get("rooms", r["room"])
+        self.assertEqual((room["status"], room["result"]["reason"]), ("finished", "all_eliminated"))
+
+    def test_group_lives_shared(self):
+        _, tok, r = self.room_with_rules({"overrides": {"lives": {"mode": "group", "count": 2}}})
+        _, tok2, mb = self.join_room(r["room"])
+        self.upload(tok, r["member"], self.summary(party=self.mons(1, 2)))
+        self.upload(tok2, mb, self.summary(party=self.mons(5, 6, tid=7), tid=7))
+        self.upload(tok, r["member"], self.summary(party=self.mons(1)))
+        self.assertEqual(self.get("rooms", r["room"])["group_lives"], 1)
+        self.upload(tok2, mb, self.summary(party=self.mons(5, tid=7), tid=7))
+        room = self.get("rooms", r["room"])
+        self.assertEqual((room["group_lives"], room["status"]), (0, "finished"))
+        self.assertTrue(self.get("members", r["member"])["eliminated"])
+        self.assertTrue(self.get("members", mb)["eliminated"])
+
+    def test_hall_of_fame_wins(self):
+        u, tok, r = self.room_with_rules()
+        self.upload(tok, r["member"], self.summary(party=self.mons(1), badges=8))
+        self.upload(tok, r["member"], self.summary(party=self.mons(1), badges=8, hall_of_fame=True))
+        room = self.get("rooms", r["room"])
+        self.assertEqual((room["result"]["reason"], room["result"]["winner"]), ("hall_of_fame", r["member"]))
+        self.assertEqual(len(self.events(r["room"], "hall_of_fame")), 1)
+        _, hist = call("GET", "/api/collections/locke_history/records?filter=" + urllib.parse.quote(f"room='{r['room']}'"), token=self.admin)
+        self.assertEqual([(h["place"], h["winner"]) for h in hist["items"]], [(1, True)])
+
+    def test_hall_of_fame_on_baseline_ignored(self):
+        _, tok, r = self.room_with_rules()
+        self.upload(tok, r["member"], self.summary(party=self.mons(1), hall_of_fame=True))
+        self.assertEqual(self.get("rooms", r["room"])["status"], "playing")
+        self.upload(tok, r["member"], self.summary(party=self.mons(9, tid=3), tid=3, hall_of_fame=True))  # otra partida
+        self.assertEqual(self.get("rooms", r["room"])["status"], "playing")
+
+    def test_second_hall_of_fame_does_not_change_result(self):
+        _, tok, r = self.room_with_rules()
+        _, tok2, mb = self.join_room(r["room"])
+        self.upload(tok, r["member"], self.summary(party=self.mons(1)))
+        self.upload(tok2, mb, self.summary(party=self.mons(5, tid=7), tid=7))
+        self.upload(tok, r["member"], self.summary(party=self.mons(1), hall_of_fame=True))
+        self.upload(tok2, mb, self.summary(party=self.mons(5, tid=7), tid=7, hall_of_fame=True))
+        self.assertEqual(self.get("rooms", r["room"])["result"]["winner"], r["member"])
+        self.assertEqual(len(self.events(r["room"], "locke_end")), 1)
+        self.assertFalse(self.get("members", mb)["hall_of_fame"])
+
+    def test_snapshots_after_finish_keep_result(self):
+        _, tok, r = self.room_with_rules({"preset": "altomando"})
+        self.upload(tok, r["member"], self.summary(party=self.mons(1, 2)))
+        self.assertEqual(call("POST", f"/api/lockemon/rooms/{r['room']}/close", {}, tok)[0], 200)
+        before = self.get("rooms", r["room"])["result"]
+        self.upload(tok, r["member"], self.summary(party=self.mons(1)))
+        self.assertEqual(len(self.events(r["room"], "death")), 1)
+        self.assertEqual(self.events(r["room"], "life_lost"), [])
+        self.assertEqual(self.get("rooms", r["room"])["result"], before)
+        self.assertEqual(self.get("members", r["member"])["lives"], 3)
+
+    def test_usage_counts_party_species(self):
+        _, tok, r = self.room_with_rules()
+        torchic = [self.mon(1, species=255)]
+        self.upload(tok, r["member"], self.summary(party=torchic))
+        self.upload(tok, r["member"], self.summary(party=torchic))
+        self.assertEqual(self.get("members", r["member"])["usage"], {"255": 2})
 
     def test_create_room_validates_and_creates_member(self):
         u, tok = self.user()

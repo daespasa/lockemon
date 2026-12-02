@@ -89,6 +89,45 @@ onRecordCreateExecute((e) => {
       }
       if (cur && typeof cur.badges === "number") member.set("badges", Math.max(0, Math.min(8, cur.badges)));
 
+      // Reglamento: uso del equipo, vidas, eliminación y Salón de la Fama. Con la sala terminada
+      // se siguen registrando medallas, capturas y bajas, pero ya no cambian el resultado.
+      const rules = json(room.get("rules")) || {};
+      const lives = rules.lives || { mode: "none" };
+      const playing = room.getString("status") !== "finished";
+      if (!baseline) {
+        const usage = json(member.get("usage")) || {};
+        party(cur).forEach((p) => { if (p && !p.isEgg) usage[String(p.species)] = (usage[String(p.species)] || 0) + 1; });
+        member.set("usage", usage);
+      }
+      let winner = null;
+      let groupOut = false;
+      if (playing && !member.getBool("eliminated")) {
+        const deaths = events.filter((ev) => ev[0] === "death");
+        const spend = (left) => {
+          deaths.forEach((d) => {
+            if (left > 0) { left--; events.push(["life_lost", { pid: d[1].pid, species: d[1].species, lives: left }]); }
+          });
+          return left;
+        };
+        if (lives.mode === "player" && deaths.length) {
+          const left = spend(member.getInt("lives"));
+          member.set("lives", left);
+          if (left === 0) { member.set("eliminated", true); events.push(["eliminated", {}]); }
+        } else if (lives.mode === "group" && deaths.length) {
+          const left = spend(room.getInt("group_lives"));
+          room.set("group_lives", left);
+          app.save(room);
+          groupOut = left === 0;
+        }
+        const ending = rules.ending || "hall_of_fame";
+        if (prev && !baseline && cur.hallOfFame === true && !member.getBool("hall_of_fame") &&
+            !member.getBool("eliminated") && !groupOut && ending === "hall_of_fame") {
+          member.set("hall_of_fame", true);
+          events.push(["hall_of_fame", {}]);
+          winner = member.id;
+        }
+      }
+
       const col = app.findCollectionByNameOrId("events");
       events.forEach((ev) => {
         const r = new Record(col);
@@ -99,6 +138,27 @@ onRecordCreateExecute((e) => {
         app.save(r);
       });
       app.save(member);
+      if (playing) {
+        const { finishRoom } = require(`${__hooks}/lib/ending.js`);
+        const all = app.findRecordsByFilter("members", "room = {:r}", "", 0, 0, { r: room.id });
+        if (groupOut) {
+          all.forEach((m) => {
+            if (m.getBool("eliminated")) return;
+            m.set("eliminated", true);
+            app.save(m);
+            const r = new Record(col);
+            r.set("room", room.id);
+            r.set("member", m.id);
+            r.set("kind", "eliminated");
+            r.set("payload", {});
+            app.save(r);
+          });
+        }
+        if (winner) finishRoom(app, room, winner, "hall_of_fame");
+        else if (groupOut || (all.length && all.every((m) => m.id === member.id ? member.getBool("eliminated") : m.getBool("eliminated")))) {
+          finishRoom(app, room, null, "all_eliminated");
+        }
+      }
       const old = app.findRecordsByFilter("snapshots", "member = {:m}", "-@rowid", 1000, KEEP, { m: member.id });
       old.forEach((o) => app.delete(o));
     } finally {
