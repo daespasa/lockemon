@@ -9,6 +9,9 @@ const addMember = (app, room, userId) => {
   member.set("emulator_mode", "integrated");
   member.set("dead_pids", []);
   member.set("badges", 0);
+  const rules = room.get("rules");
+  const lives = rules == null ? null : JSON.parse(String(rules)).lives;
+  if (lives && lives.mode === "player") member.set("lives", lives.count);
   app.save(member);
   const ev = new Record(app.findCollectionByNameOrId("events"));
   ev.set("room", room.id);

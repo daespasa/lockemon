@@ -215,6 +215,46 @@ class ApiTest(unittest.TestCase):
         _, r = call("GET", f"/api/collections/events/records?perPage=200&sort=created&filter=" + urllib.parse.quote(f"({f})"), token=self.admin)
         return r["items"]
 
+    def room_with_rules(self, rules=None):
+        u, tok = self.user()
+        body = {"name": "Sala", "rom_sha1": "a" * 40}
+        if rules is not None:
+            body["rules"] = rules
+        s, r = call("POST", "/api/lockemon/rooms", body, tok)
+        self.assertEqual(s, 200, r)
+        self.created += [("rooms", r["room"])]
+        return u, tok, r
+
+    def get(self, col, rid):
+        s, r = call("GET", f"/api/collections/{col}/records/{rid}", token=self.admin)
+        self.assertEqual(s, 200, r)
+        return r
+
+    def test_room_default_rules(self):
+        _, _, r = self.room_with_rules()
+        room = self.get("rooms", r["room"])
+        self.assertEqual(room["rules"]["preset"], "clasico")
+        self.assertEqual(room["rules"]["ending"], "hall_of_fame")
+        self.assertEqual(room["rules"]["version"], 1)
+        self.assertIn(room["status"], ("", "playing"))
+
+    def test_room_preset_altomando_gives_player_lives(self):
+        _, _, r = self.room_with_rules({"preset": "altomando"})
+        self.assertEqual(self.get("rooms", r["room"])["rules"]["lives"], {"mode": "player", "count": 3})
+        self.assertEqual(self.get("members", r["member"])["lives"], 3)
+
+    def test_room_group_lives(self):
+        _, _, r = self.room_with_rules({"preset": "clasico", "overrides": {"lives": {"mode": "group", "count": 5}}})
+        self.assertEqual(self.get("rooms", r["room"])["group_lives"], 5)
+        self.assertIn(self.get("members", r["member"])["lives"], (0, None))
+
+    def test_member_cannot_edit_own_lives_or_result(self):
+        _, tok, r = self.room_with_rules({"preset": "altomando"})
+        for body in ({"lives": 99}, {"eliminated": False}, {"hall_of_fame": True}, {"usage": {"1": 5}}):
+            s, _ = call("PATCH", f"/api/collections/members/records/{r['member']}", body, tok)
+            self.assertNotEqual(s, 200, body)
+        self.assertEqual(self.get("members", r["member"])["lives"], 3)
+
     def test_create_room_validates_and_creates_member(self):
         u, tok = self.user()
         for body in ({"name": "", "rom_sha1": "a" * 40}, {"name": "x" * 41, "rom_sha1": "a" * 40},

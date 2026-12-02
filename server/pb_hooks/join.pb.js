@@ -5,7 +5,9 @@
 
 routerAdd("POST", "/api/lockemon/rooms", (e) => {
   const { addMember } = require(`${__hooks}/lib/members.js`);
+  const { resolveRules } = require(`${__hooks}/lib/rules.js`);
   const body = e.requestInfo().body || {};
+  const rules = resolveRules(body.rules);
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const sha1 = typeof body.rom_sha1 === "string" ? body.rom_sha1 : "";
   if (name.length < 1 || name.length > 40) throw new BadRequestError("name: 1-40 caracteres");
@@ -26,6 +28,9 @@ routerAdd("POST", "/api/lockemon/rooms", (e) => {
     room.set("owner", e.auth.id);
     room.set("admins", [e.auth.id]);
     room.set("graveyard_box", 14);
+    room.set("rules", rules);
+    room.set("status", "playing");
+    if (rules.lives.mode === "group") room.set("group_lives", rules.lives.count);
     tx.save(room);
     const member = addMember(tx, room, e.auth.id);
     out = { room: room.id, member: member.id, invite_code: code };
