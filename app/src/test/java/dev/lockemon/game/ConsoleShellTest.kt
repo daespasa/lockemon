@@ -1,18 +1,26 @@
 package dev.lockemon.game
 
+import android.view.InputDevice
 import android.view.KeyEvent
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import dev.lockemon.data.ButtonSize
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -49,6 +57,9 @@ class ConsoleShellTest {
             else assertTrue("pantalla pequeña: $case", s.screen.height >= h * 0.4f)
             val scale = s.screen.width / 240f
             if (scale >= 1f) assertEquals("escala entera: $case", scale.roundToInt().toFloat(), scale, 0.001f)
+            val bezel = s.screen.inflate(10 * density)
+            assertFalse("la cruceta ampliada entra en el bisel: $case", s.dpadReach.overlaps(bezel))
+            assertTrue("zona de la cruceta: $case", s.dpadReach.contains(s.dpad.center) && s.dpadReach.width >= s.dpad.width)
             s.controls.forEachIndexed { i, c ->
                 assertFalse("control $i tapa la pantalla: $case", c.overlaps(s.screen))
                 assertTrue("control $i fuera: $case $c", c.left >= 0 && c.top >= 0 && c.right <= bounds.right && c.bottom <= bounds.bottom)
@@ -88,7 +99,7 @@ class ConsoleShellTest {
         var exited = false
         compose.setContent {
             val scope = rememberCoroutineScope()
-            PauseMenu(saving = closed, notice = null, onContinue = {}, onSaveState = {}, onSettings = {},
+            PauseMenu(saving = closed, covered = false, onContinue = {}, onSettings = {},
                 onExit = { scope.leaveGame({ closed = true }, { writes.await() }, { exited = true }) })
         }
         compose.onNodeWithText("Salir del juego").performClick()
@@ -99,5 +110,50 @@ class ConsoleShellTest {
         writes.complete(Unit)
         compose.waitForIdle()
         assertTrue(exited)
+    }
+
+    @Test
+    @OptIn(ExperimentalTestApi::class)
+    fun pauseMenuRegainsFocusAfterSettings() {
+        var covered by mutableStateOf(false)
+        var settings = 0
+        compose.setContent {
+            Box {
+                // Hace de GLRetroView: una vista enfocable en modo táctil que puede quedarse el foco.
+                AndroidView({ android.view.View(it).apply { isFocusable = true; isFocusableInTouchMode = true } }, Modifier.size(10.dp))
+                PauseMenu(saving = false, covered = covered, onContinue = {}, onSettings = { settings++ }, onExit = {})
+                // Como OPCIONES: se lleva el foco mientras tapa el menú.
+                if (covered) {
+                    val focus = remember { FocusRequester() }
+                    Box(Modifier.size(10.dp).focusRequester(focus).focusable())
+                    LaunchedEffect(Unit) { focus.requestFocus() }
+                }
+            }
+        }
+        compose.waitForIdle()
+        covered = true
+        compose.waitForIdle()
+        covered = false
+        compose.waitForIdle()
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onRoot().performKeyInput { pressKey(Key.ButtonA) }
+        compose.runOnIdle { assertEquals(1, settings) }
+    }
+
+    @Test
+    fun gamepadModeTogglesMenuWhilePaused() {
+        var toggles = 0
+        GamepadInput.target = null
+        GamepadInput.onMenu = { toggles++ }
+        try {
+            val up = KeyEvent(0, 0, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_MODE, 0, 0, 0, 0, 0, InputDevice.SOURCE_GAMEPAD)
+            val down = KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_MODE, 0, 0, 0, 0, 0, InputDevice.SOURCE_GAMEPAD)
+            assertTrue(GamepadInput.onKey(down))
+            assertTrue(GamepadInput.onKey(up))
+            assertTrue(GamepadInput.onKey(up))
+            assertEquals(2, toggles)
+        } finally {
+            GamepadInput.onMenu = null
+        }
     }
 }

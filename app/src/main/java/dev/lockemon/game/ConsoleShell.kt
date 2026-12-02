@@ -65,6 +65,8 @@ private const val AB_GAP = 12f
 internal data class ShellLayout(
     val screen: Rect, val dpad: Rect, val a: Rect, val b: Rect,
     val l: Rect, val r: Rect, val select: Rect, val start: Rect, val menu: Rect,
+    /** Zona táctil de la cruceta: algo mayor que su cuadro, pero sin entrar en el bisel. */
+    val dpadReach: Rect,
 ) {
     val controls get() = listOf(dpad, a, b, l, r, select, start, menu)
 }
@@ -107,7 +109,9 @@ internal fun shellLayout(width: Float, height: Float, density: Float, size: Butt
         val cy = smallTop - 2 * g - padsH / 2
         val dpad = pad.centeredAt(Offset(m + g + pad.width / 2, cy))
         val (a, b) = abAt(abBlock.centeredAt(Offset(width - m - g - abBlock.width / 2, cy)))
-        return ShellLayout(screen, dpad, a, b, l, r, select, start, menu)
+        val reach = dpad.inflate(dpad.width / 4)
+        return ShellLayout(screen, dpad, a, b, l, r, select, start, menu,
+            reach.copy(top = maxOf(reach.top, screen.bottom + bz + g / 2)))
     }
     val col = maxOf(pad.width, abBlock.width, dp(SHOULDER_W)) + 2 * m
     val select = Rect(m, smallTop, m + dp(SMALL_W), smallTop + t)
@@ -117,7 +121,9 @@ internal fun shellLayout(width: Float, height: Float, density: Float, size: Butt
     val screen = Rect(Offset.Zero, fit(area.width, area.height)).centeredAt(area.center)
     val dpad = pad.centeredAt(Offset(col / 2, height / 2))
     val (a, b) = abAt(abBlock.centeredAt(Offset(width - col / 2, height / 2)))
-    return ShellLayout(screen, dpad, a, b, l, r, select, start, menu)
+    val reach = dpad.inflate(dpad.width / 4)
+    return ShellLayout(screen, dpad, a, b, l, r, select, start, menu,
+        reach.copy(left = maxOf(reach.left, 0f), right = minOf(reach.right, screen.left - bz - g / 2)))
 }
 
 /**
@@ -131,7 +137,7 @@ internal fun keysAt(s: ShellLayout, p: Offset): Set<Int> {
         s.select to KeyEvent.KEYCODE_BUTTON_SELECT, s.start to KeyEvent.KEYCODE_BUTTON_START,
         s.a.inflate(slack) to KeyEvent.KEYCODE_BUTTON_A, s.b.inflate(slack) to KeyEvent.KEYCODE_BUTTON_B,
     ).firstOrNull { it.first.contains(p) }?.let { return setOf(it.second) }
-    if (!s.dpad.inflate(s.dpad.width / 4).contains(p) || s.menu.contains(p)) return emptySet()
+    if (!s.dpadReach.contains(p) || s.menu.contains(p)) return emptySet()
     val dx = p.x - s.dpad.center.x
     val dy = p.y - s.dpad.center.y
     if (hypot(dx, dy) < s.dpad.width * 0.08f) return emptySet()
@@ -293,14 +299,17 @@ private fun DrawScope.drawShell(s: ShellLayout, pressed: Set<Int>, d: Float) {
     }
 }
 
-internal val PauseOptions = listOf("Continuar", "Guardar estado", "Ajustes", "Salir del juego")
+internal val PauseOptions = listOf("Continuar", "Ajustes", "Salir del juego")
 
-/** Menú de pausa con estilo de juego sobre el emulador detenido. [saving] sustituye el menú mientras se guarda al salir. */
+/**
+ * Menú de pausa con estilo de juego sobre el emulador detenido. [saving] sustituye el menú mientras
+ * se guarda al salir. Con [covered] (OPCIONES encima) no se compone, así al volver pide el foco de nuevo.
+ */
 @Composable
 internal fun PauseMenu(
-    saving: Boolean, notice: String?, onContinue: () -> Unit, onSaveState: () -> Unit,
-    onSettings: () -> Unit, onExit: () -> Unit,
+    saving: Boolean, covered: Boolean, onContinue: () -> Unit, onSettings: () -> Unit, onExit: () -> Unit,
 ) {
+    if (covered) return
     Box(
         Modifier.fillMaxSize().background(Scrim).pointerInput(Unit) {
             awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
@@ -312,11 +321,9 @@ internal fun PauseMenu(
             else {
                 ChoiceMenu(PauseOptions, { when (it) {
                     0 -> onContinue()
-                    1 -> onSaveState()
-                    2 -> onSettings()
+                    1 -> onSettings()
                     else -> onExit()
                 } }, onB = onContinue)
-                notice?.let { GbaWindow { Text(it, style = gbaText()) } }
             }
         }
     }

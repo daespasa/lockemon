@@ -35,16 +35,17 @@ object GamepadInput {
     @Volatile
     var target: GLRetroView? = null
 
-    /** Abre el menú de pausa con el botón central (MODE) del mando. */
+    /** Abre o cierra el menú de pausa con el botón central (MODE) del mando, también en pausa. */
     @Volatile
     var onMenu: (() -> Unit)? = null
 
     fun onKey(event: KeyEvent): Boolean {
-        val view = target ?: return false
-        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
-            if (event.action == KeyEvent.ACTION_UP) onMenu?.invoke()
+        val menu = onMenu
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE && menu != null) {
+            if (event.action == KeyEvent.ACTION_UP) menu()
             return true
         }
+        val view = target ?: return false
         val key = gamepadKey(event.keyCode, event.source) ?: return false
         if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) return true
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0) return true

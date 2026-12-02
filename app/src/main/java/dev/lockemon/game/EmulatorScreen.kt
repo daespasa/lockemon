@@ -24,6 +24,8 @@ import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ShaderConfig
 import dev.lockemon.data.LocalGameOptions
+import dev.lockemon.ui.theme.Lexend
+import androidx.compose.ui.text.TextStyle
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -159,6 +161,8 @@ fun EmulatorScreen(
     onExit: () -> Unit,
     onSave: suspend (ByteArray) -> Unit = {},
     onSettings: () -> Unit = {},
+    covered: Boolean = false,
+    leaveNow: Boolean = false,
 ) {
     val context = LocalContext.current
     val host = LocalLifecycleOwner.current
@@ -169,7 +173,6 @@ fun EmulatorScreen(
     var error by remember(romFile, sramFile) { mutableStateOf<String?>(null) }
     var exiting by remember(romFile, sramFile) { mutableStateOf(false) }
     var paused by rememberSaveable(romFile, sramFile) { mutableStateOf(false) }
-    var notice by remember(romFile, sramFile) { mutableStateOf<String?>(null) }
     val pausedNow by rememberUpdatedState(paused)
 
     LaunchedEffect(romFile, sramFile) {
@@ -219,16 +222,23 @@ fun EmulatorScreen(
             scope.leaveGame({ game?.close(motivo) }, { game?.awaitWrites() }, exitCallback)
         }
     }
-    // Atrás y el botón de menú del mando pausan; se sale desde el menú.
-    BackHandler { if (!exiting) { paused = !paused; notice = null } }
+    // Atrás y el botón MODE del mando abren y cierran la pausa; se sale desde el menú.
+    val togglePause by rememberUpdatedState { if (!exiting && !covered) paused = !paused }
+    BackHandler { togglePause() }
     DisposableEffect(Unit) {
-        GamepadInput.onMenu = { paused = true }
-        onDispose { GamepadInput.onMenu = null }
+        val open = { togglePause() }
+        GamepadInput.onMenu = open
+        onDispose { if (GamepadInput.onMenu === open) GamepadInput.onMenu = null }
     }
+    // Cerrar sesión o cambiar de servidor desde OPCIONES en partida: guardar primero, como «Salir».
+    LaunchedEffect(leaveNow) { if (leaveNow) leave("OPCIONES en partida") }
     val sound = LocalGameOptions.current.sound
     LaunchedEffect(game, sound) { game?.view?.audioEnabled = sound }
     LaunchedEffect(game, paused) {
         val g = game ?: return@LaunchedEffect
+        // En pausa la vista no puede quedarse el foco: la cruceta del mando debe llegar al menú.
+        g.view.isFocusable = !paused
+        g.view.isFocusableInTouchMode = !paused
         if (paused) g.pause() else if (host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) g.resume()
     }
     Box(Modifier.fillMaxSize()) {
@@ -236,14 +246,9 @@ fun EmulatorScreen(
             { if (!exiting) paused = true }) {
             if (game != null) AndroidView(factory = { game.view }, modifier = Modifier.fillMaxSize())
         }
-        error?.let { Text(it, color = Color.White, modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding()
+        error?.let { Text(it, color = Color.White, style = TextStyle(fontFamily = Lexend), modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding()
             .background(Color(0xFF07211F)).padding(8.dp)) }
-        if (paused || exiting) PauseMenu(exiting, notice, { notice = null; paused = false }, {
-            val g = game
-            if (g == null) notice = "No se pudo guardar el estado." else scope.launch {
-                notice = if (saveState(g.view, stateFile(sramFile))) "Estado guardado." else "No se pudo guardar el estado."
-            }
-        }, { notice = null; onSettings() }, { leave("menú Salir del juego") })
+        if (paused || exiting) PauseMenu(exiting, covered, { paused = false }, onSettings, { leave("menú Salir del juego") })
     }
 }
 
@@ -253,27 +258,5 @@ internal fun CoroutineScope.leaveGame(close: () -> Unit, awaitWrites: suspend ()
     return launch {
         awaitWrites()
         exit()
-    }
-}
-
-/** Una sola ranura de estado junto a la partida, en el almacenamiento privado de la app. */
-private fun stateFile(sram: File) = File(sram.parentFile, sram.nameWithoutExtension + ".state")
-
-/** Lee el estado en el hilo GL, entre fotogramas, y lo escribe de forma atómica. */
-private suspend fun saveState(view: GLRetroView, file: File): Boolean {
-    val bytes = CompletableDeferred<ByteArray?>()
-    view.queueEvent { bytes.complete(runCatching { view.serializeState(useEmulationThread = false) }.getOrNull()) }
-    val data = withTimeoutOrNull(2_000) { bytes.await() } ?: return false
-    return withContext(Dispatchers.IO) {
-        val atomic = AtomicFile(file)
-        val stream = try { atomic.startWrite() } catch (e: IOException) { return@withContext false }
-        try {
-            stream.write(data)
-            atomic.finishWrite(stream)
-            true
-        } catch (e: IOException) {
-            atomic.failWrite(stream)
-            false
-        }
     }
 }

@@ -152,6 +152,15 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
         if (credits) credits = false else if (settings) settings = false else roomId = null
     }
     val logout = { act { auth.logout(); session = null; playing = false; settings = false; credits = false } }
+    // Acción que espera a que el emulador guarde y salga (cerrar sesión o cambiar de servidor en partida).
+    var afterGame by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var emulatorShown by remember { mutableStateOf(false) }
+    fun leavingGame(block: () -> Unit) {
+        if (!emulatorShown) return block()
+        afterGame = block
+        settings = false
+        credits = false
+    }
     val current = state
     val gameData = data
     TitleGate(if (initialized) session != null else null, welcome = { exit ->
@@ -180,6 +189,7 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
     }) { AppPage(busy) {
         val me = current?.members?.firstOrNull { it.isMe }
         val inGame = playing && me != null && current != null && gameData != null && roomId != null
+        SideEffect { emulatorShown = inGame }
         // En partida, OPCIONES y créditos se abren encima del emulador, que sigue en pausa debajo.
         Box(Modifier.fillMaxSize()) {
             if (inGame) {
@@ -190,8 +200,11 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
                     }
                     val serverKey = java.util.UUID.nameUUIDFromBytes(pb.endpoint.toByteArray())
                     EmulatorScreen(File(context.filesDir, "roms/${current!!.room.romSha1}.gba"),
-                        File(context.filesDir, "saves/$serverKey/${me.memberId}.sav"), { playing = false }, uploader::enqueue,
-                        onSettings = { settings = true })
+                        File(context.filesDir, "saves/$serverKey/${me.memberId}.sav"), {
+                            playing = false
+                            afterGame?.let { afterGame = null; it() }
+                        }, uploader::enqueue,
+                        onSettings = { settings = true }, covered = settings || credits, leaveNow = afterGame != null)
                     var swirling by rememberSaveable { mutableStateOf(true) }
                     if (swirling) BattleSwirl({ swirling = false })
                 }
@@ -210,14 +223,14 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
                 Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
                     FadeTransition(page) { when (it) {
                         "credits" -> CreditsScreen { credits = false }
-                        "settings" -> OptionsScreen(options, saveOptions, pb.endpoint, { url ->
+                        "settings" -> OptionsScreen(options, saveOptions, pb.endpoint, { url -> leavingGame {
                             act {
                                 auth.logout()
                                 prefs.edit().putString("server", url).apply()
                                 session = null; playing = false; settings = false; credits = false; roomId = null
                                 pb = PocketBaseClient(url, OkHttp.create())
                             }
-                        }, { credits = true }, logout) { settings = false }
+                        } }, { credits = true }, { leavingGame(logout) }) { settings = false }
                         "picker" -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
                             { name, uri -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension) } },
                             { settings = true },
