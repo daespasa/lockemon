@@ -26,7 +26,8 @@ class BaselineProfileGenerator {
         val x = device.displayWidth / 2
         device.swipe(x, device.displayHeight * 3 / 4, x, device.displayHeight / 3, 24)
         device.waitForIdle()
-        device.findObject(By.text("Partida")).click()
+        val partida = device.wait(Until.findObject(By.text("PARTIDA")), 10_000)
+        checkNotNull(partida).click()
         device.waitForIdle()
     }
 }

@@ -12,8 +12,10 @@ import dev.lockemon.data.*
 import dev.lockemon.game.AssetGameData
 import dev.lockemon.gen3.*
 import dev.lockemon.ui.diario.DiarioScreen
+import dev.lockemon.ui.gba.Section
+import dev.lockemon.ui.gba.SectionTabs
 import dev.lockemon.ui.partida.PartidaScreen
-import dev.lockemon.ui.theme.*
+import dev.lockemon.ui.theme.LockemonTheme
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -39,8 +41,7 @@ class BenchmarkDiarioActivity : ComponentActivity() {
                                 else PartidaScreen(room, catalog)
                             }
                         }
-                        Bookmarks(listOf(Bookmark("Diario", Ink.diario, PixelIcons.map),
-                            Bookmark("Partida", Ink.partida, PixelIcons.team)), tab) { tab = it }
+                        SectionTabs(Section.entries, Section.entries[tab], { tab = it.ordinal })
                     }
                 }
             }

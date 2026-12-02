@@ -32,3 +32,14 @@ Mismo CPH2797 con Android 17, estado térmico 0, desde `8c54b90` con los arreglo
 El arranque sube de 254 a 305 ms por la pantalla de título nueva y sigue muy por debajo del objetivo.
 
 Bienvenida en reposo (diálogo completo con la flecha parpadeando), medida con `dumpsys gfxinfo` durante 10 s: 26 fotogramas (el parpadeo cada 400 ms). Con `benchmarkRelease`, 11 ms por fotograma y ninguno tardío. Con la variante debug, 28 ms en el hilo de la interfaz y la GPU en 5 ms: el coste de Compose sin optimizar, no de la pantalla.
+
+## Antes del piloto · 3 de diciembre de 2026
+
+CPH2797 con Android 17 y estado térmico 0. Rama `piloto/coherencia-visual`, sobre `87c821d` con las pestañas de Ventanas Esmeralda en la actividad de medición. Variante `benchmarkRelease` optimizada con R8, `CompilationMode.Partial()` y los perfiles versionados. Las dos pruebas de instrumentación pasaron.
+
+| Prueba | Objetivo | Resultado |
+|---|---|---|
+| Mediana de timeToInitialDisplayMs en cinco arranques en frío | < 1000 ms | **304,3 ms** (mín. 294,3, máx. 333,6) |
+| P90 de frameOverrunMs en el Diario | < 0 ms | **−4,1 ms** (P50 −6,7, P99 −1,7) |
+
+Se ejecutó el runner con `adb shell am instrument`. Tras guardar las trazas, se reinstaló el APK release original en el móvil.
