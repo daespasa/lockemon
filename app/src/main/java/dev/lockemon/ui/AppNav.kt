@@ -245,7 +245,7 @@ private fun AppBody(options: GameOptions, saveOptions: ((GameOptions) -> GameOpt
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 InkButton("Abrir mis salas", { roomId = null })
                                 Text("Código ${current.room.inviteCode}", modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically))
-                                InkIconButton(PixelIcons.gear, "Ajustes", { settings = true })
+                                InkIconButton(PixelIcons.gear, "OPCIONES", { settings = true })
                             }
                             Box(Modifier.weight(1f)) {
                                 if (tab == 0) DiarioScreen(current, gameData) {
