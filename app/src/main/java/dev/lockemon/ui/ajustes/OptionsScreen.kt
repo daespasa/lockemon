@@ -48,10 +48,10 @@ fun ProvideGameOptions(options: GameOptions, content: @Composable () -> Unit) {
 
 private val Ink = Color(0xFF383838)
 
-private class OptionRow(val tag: String, val label: String, val value: String? = null,
+internal class OptionRow(val tag: String, val label: String, val value: String? = null,
                         val toggle: Boolean? = null, val step: (Int) -> Unit = {}, val act: () -> Unit)
 
-private fun <E : Enum<E>> Array<E>.cycle(from: E, by: Int) = this[(from.ordinal + by).mod(size)]
+internal fun <E : Enum<E>> Array<E>.cycle(from: E, by: Int) = this[(from.ordinal + by).mod(size)]
 
 private const val LIST = 0
 private const val SERVER = 1
@@ -120,7 +120,7 @@ fun OptionsScreen(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun OptionLine(row: OptionRow, active: Boolean, onClick: () -> Unit) {
+internal fun OptionLine(row: OptionRow, active: Boolean, onClick: () -> Unit) {
     val bring = remember { BringIntoViewRequester() }
     LaunchedEffect(active) { if (active) bring.bringIntoView() }
     val value = row.value

@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.lockemon.data.RoomDto
+import dev.lockemon.data.RulesChoice
 import dev.lockemon.data.RoomState
 import dev.lockemon.ui.gba.*
 
@@ -37,6 +38,7 @@ const val INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 private const val NONE = 0
 private const val JOIN = 1
 private const val NAME = 2
+private const val RULES = 3
 
 /** Ficha de una sala. Solo lo que ya está en la caché local: la lista no hace una petición por sala. */
 data class RoomCard(val room: RoomDto, val players: Int?, val badges: Int?, val playSeconds: Long?) {
@@ -59,14 +61,21 @@ data class RoomCard(val room: RoomDto, val players: Int?, val badges: Int?, val 
 @Composable
 fun SalaPickerScreen(
     rooms: List<RoomCard>, busy: Boolean, onRoom: (String) -> Unit, onJoin: (String) -> Unit,
-    onCreate: (String, Uri) -> Unit, onOptions: () -> Unit, onRetry: (() -> Unit)? = null,
+    onCreate: (String, Uri, RulesChoice) -> Unit, onOptions: () -> Unit, onRetry: (() -> Unit)? = null,
 ) {
     var mode by rememberSaveable { mutableIntStateOf(NONE) }
     var code by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
     var cursor by rememberSaveable { mutableIntStateOf(0) }
+    var rom by rememberSaveable { mutableStateOf("") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) { onCreate(name.trim(), uri); mode = NONE; name = "" }
+        if (uri != null) { rom = uri.toString(); mode = RULES }
+    }
+    // Último paso de «CREAR SALA»: nombre, ROM y reglamento.
+    if (mode == RULES) {
+        ReglamentoScreen(onChoose = { onCreate(name.trim(), Uri.parse(rom), it); mode = NONE; name = ""; rom = "" },
+            onBack = { mode = NONE })
+        return
     }
     val actions = buildList {
         if (onRetry != null) add("VOLVER A CARGAR" to onRetry)

@@ -23,7 +23,7 @@ class SalaPickerScreenTest {
         var opened = ""
         compose.setContent {
             SalaPickerScreen(listOf(RoomCard.of(RoomDto("r1", "Los Cracks"), null)), false, { opened = it }, { joined += it },
-                { _, _ -> }, {})
+                { _, _, _ -> }, {})
         }
         compose.onNodeWithText("LOS CRACKS").assertExists()
         compose.onNodeWithTag("room-r1").performClick()
@@ -44,7 +44,7 @@ class SalaPickerScreenTest {
         var rooms by mutableStateOf(listOf(RoomCard.of(RoomDto("r1", "Uno"), null), RoomCard.of(RoomDto("r2", "Dos"), null)))
         var retry by mutableStateOf<(() -> Unit)?>({})
         var options = 0
-        compose.setContent { SalaPickerScreen(rooms, false, {}, {}, { _, _ -> }, { options++ }, retry) }
+        compose.setContent { SalaPickerScreen(rooms, false, {}, {}, { _, _, _ -> }, { options++ }, retry) }
         // Cursor en la última acción (OPCIONES), luego la lista se vacía y desaparece «VOLVER A CARGAR».
         repeat(8) { compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) } }
         rooms = emptyList()

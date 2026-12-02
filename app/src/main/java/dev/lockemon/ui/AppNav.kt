@@ -263,7 +263,7 @@ private fun AppBody(
                         "settings" -> OptionsScreen(options, saveOptions, pb.endpoint, ::leave, { credits = true },
                             { leave(pb.endpoint) }) { settings = false }
                         "picker" -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
-                            { name, uri -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension, RulesChoice(RulesPreset.CLASICO)) } },
+                            { name, uri, rules -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension, rules) } },
                             { settings = true },
                             onRetry = if (listFailed) ({ reload++ }) else null)
                         "loading" -> Column(Modifier.fillMaxSize().background(Ink.paper).padding(20.dp)) {
