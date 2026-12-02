@@ -44,13 +44,11 @@ class DiarioScreenTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun showsPinsAndFeed() {
+    fun showsTrainersAndFeed() {
         val state = roomFixture()
         compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
-        state.members.forEach {
-            compose.onNodeWithContentDescription("${it.name}, ${it.badges} medallas").assertExists()
-        }
-        compose.onNodeWithText("Tú").assertExists()
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("trainers")
+        state.members.forEach { compose.onNodeWithTag("trainer-${it.memberId}").assertExists() }
         val message = "Lucía consiguió la medalla 1."
         compose.onNode(hasScrollToIndexAction()).performScrollToKey("today")
         compose.onNodeWithText(message).assertIsDisplayed()
@@ -60,8 +58,8 @@ class DiarioScreenTest {
     fun noSaveShowsNotStarted() {
         val state = roomFixture()
         compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
-        compose.onNode(hasScrollToIndexAction()).performScrollToKey("map")
-        compose.onNodeWithContentDescription("Dani, 0 medallas").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("trainers")
+        compose.onNodeWithTag("trainer-m0").performClick()
         compose.onNodeWithText("EQUIPO").assertIsDisplayed()
         compose.onNode(hasText("Partida sin empezar") and hasAnyAncestor(hasTestTag("playerSheet"))).assertIsDisplayed()
     }
@@ -139,8 +137,8 @@ class DiarioScreenTest {
         val state = roomFixture()
         var admin by androidx.compose.runtime.mutableStateOf(false)
         compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData, onGift = if (admin) ({ _, _ -> }) else null) {} } }
-        compose.onNode(hasScrollToIndexAction()).performScrollToKey("map")
-        compose.onNodeWithContentDescription("Lucía, 1 medallas").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("trainers")
+        compose.onNodeWithTag("trainer-m1").performClick()
         compose.onNodeWithTag("menu-gift").assertDoesNotExist()
         admin = true
         compose.onNodeWithTag("menu-gift").assertExists()

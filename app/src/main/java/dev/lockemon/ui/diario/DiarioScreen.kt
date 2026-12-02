@@ -22,6 +22,8 @@ import dev.lockemon.ui.partida.PokemonLine
 import dev.lockemon.ui.partida.typeLabel
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,7 +74,7 @@ fun DiarioScreen(
             }
         }
         state.room.result?.takeIf { state.room.finished }?.let { result -> item("result") { LockeResult(result, state.members) } }
-        item("map") { SignWindow(Modifier.fillMaxWidth()) { ProgressMap(state.members) { selected = it.memberId } } }
+        item("map") { SignWindow(Modifier.fillMaxWidth()) { HoennMap(state.members, data, { selected = it.memberId }) } }
         item("menu") {
             val leader = caps.getOrNull(mine?.badges ?: 0)?.let { "Próximo líder Nv $it" } ?: "8 medallas"
             val status = when {
@@ -91,7 +93,7 @@ fun DiarioScreen(
                 } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { menu(Modifier); box(Modifier.weight(1f)) }
             }
         }
-        item("trainers") { Trainers(state) }
+        item("trainers") { Trainers(state) { selected = it } }
         // ponytail: cada ficha es un solo elemento; si el historial crece a cientos de eventos, partirlo en elementos perezosos.
         item("today") {
             TabCard("HOY EN EL GRUPO", Section.DIARIO.color, Modifier.fillMaxWidth()) {
@@ -189,14 +191,16 @@ private fun LockeResult(result: RoomResult, members: List<MemberView>) {
 
 /** Una línea por entrenador con sus vidas (♥ quedan, ♡ perdidas) o «Eliminado». */
 @Composable
-private fun Trainers(state: RoomState) {
+private fun Trainers(state: RoomState, onPlayer: (String) -> Unit) {
     val rules = state.room.rules
     TabCard("ENTRENADORES", Section.DIARIO.color, Modifier.fillMaxWidth()) {
         if (rules?.lives?.mode == "group") state.room.groupLives?.let {
             Text("Vidas del grupo: $it", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium)
         }
         state.members.forEach { m ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("trainer-${m.memberId}")
+                .clickable(onClickLabel = "Ver partida de ${m.name}", role = Role.Button) { onPlayer(m.memberId) },
+                verticalAlignment = Alignment.CenterVertically) {
                 Text(m.name.ifBlank { "Entrenador" }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 m.lives?.takeIf { rules?.lives?.mode != "group" }?.let { left ->
                     val total = maxOf(rules?.lives?.count ?: left, left)
