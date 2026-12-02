@@ -8,7 +8,8 @@ services:
       - "${PB_BIND:-127.0.0.1}:8090:8090"
     volumes:
       - pb_data:/pb/pb_data
-      - ../server/pb_migrations:/pb/pb_migrations
+      # Solo lectura: si no, PocketBase escribe aquí migraciones automáticas al tocar el esquema desde el panel o la API.
+      - ../server/pb_migrations:/pb/pb_migrations:ro
       - ../server/pb_hooks:/pb/pb_hooks
   caddy:
     image: caddy:2-alpine
