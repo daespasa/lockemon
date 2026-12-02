@@ -21,9 +21,9 @@ enum class FrameStyle { CLASSIC, EMERALD, PAPER }
 val LocalFrameStyle = compositionLocalOf { FrameStyle.EMERALD }
 
 /** Anillos del marco de fuera adentro, en píxeles GBA; el último color es el relleno. */
-private class Frame(val rings: List<Pair<Color, Int>>, val fill: Color, val cut: Int)
+internal class Frame(val rings: List<Pair<Color, Int>>, val fill: Color, val cut: Int)
 
-private fun frameOf(style: FrameStyle) = when (style) {
+internal fun frameOf(style: FrameStyle) = when (style) {
     FrameStyle.CLASSIC -> Frame(listOf(Color(0xFF181818) to 1, Color(0xFFA0A0A8) to 1), Color.White, 1)
     FrameStyle.EMERALD -> Frame(
         listOf(Color(0xFF484858) to 1, Color(0xFF7890C8) to 2, Color(0xFFD8E0F8) to 1), Color(0xFFFFFFFF), 2)
@@ -44,8 +44,10 @@ fun GbaWindow(
     frame: FrameStyle = LocalFrameStyle.current,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
-) {
-    val f = frameOf(frame)
+) = FramedBox(frameOf(frame), modifier, content)
+
+@Composable
+internal fun FramedBox(f: Frame, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val unit = with(LocalDensity.current) { 3.dp.roundToPx() }.coerceAtLeast(1)
     val border = f.rings.sumOf { it.second }
     Box(

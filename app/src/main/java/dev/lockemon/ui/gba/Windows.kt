@@ -1,0 +1,85 @@
+package dev.lockemon.ui.gba
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+// Ventanas por función (DESIGN.md): solo el menú sigue el MARCO de OPCIONES; las demás son fijas.
+
+/** Caja de texto del juego, para avisos y estados. */
+private val TextFrame = Frame(
+    listOf(Color(0xFF285850) to 1, Color(0xFF58C8B0) to 2, Color(0xFFC8F0E8) to 1), Color.White, 2)
+
+@Composable
+fun TextBox(modifier: Modifier = Modifier, more: Boolean = false, content: @Composable () -> Unit) =
+    FramedBox(TextFrame, modifier) {
+        Box {
+            Box(Modifier.padding(end = if (more) 24.dp else 0.dp)) { content() }
+            if (more) PixelArrow(Color(0xFFE05038), down = true,
+                Modifier.align(Alignment.BottomEnd).size(18.dp, 12.dp))
+        }
+    }
+
+/** Letrero de madera: cartel de la sala y marco del mapa. */
+@Composable
+fun SignWindow(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    FramedBox(frameOf(FrameStyle.PAPER), modifier, content)
+
+private val CardShape = RoundedCornerShape(6.dp)
+
+/** Ficha con pestaña de color para listas (HOY EN EL GRUPO, EQUIPO…). */
+@Composable
+fun TabCard(title: String, color: Color, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.testTag("card-$title")
+            .drawBehind { drawRect(GbaInk.copy(alpha = 0.35f), Offset(3.dp.toPx(), 3.dp.toPx()), size) }
+            .background(Color(0xFFF8F8F8), CardShape).border(2.dp, GbaInk, CardShape),
+    ) {
+        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = gbaText().copy(color = Color.White, shadow = Shadow(Color(0x55000000), Offset(2f, 2f), 0f)),
+            modifier = Modifier.fillMaxWidth().background(color, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                .heightIn(min = 28.dp).padding(horizontal = 10.dp, vertical = 2.dp))
+        Column(Modifier.padding(10.dp), content = content)
+    }
+}
+
+/** Etiqueta amarilla: el código de la sala. */
+@Composable
+fun InfoTag(
+    text: String, modifier: Modifier = Modifier,
+    icon: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null,
+) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier.heightIn(min = 44.dp).background(Color(0xFFF8D030), shape).border(2.dp, GbaInk, shape)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(text, style = gbaText(), maxLines = 1)
+        icon?.invoke()
+    }
+}
+
+data class MenuOption(val label: String, val tag: String, val onClick: () -> Unit)
+
+/** Menú de acciones con cursor ▶ (el marco elegido en OPCIONES). */
+@Composable
+fun MenuWindow(options: List<MenuOption>, modifier: Modifier = Modifier, requestFocusOnStart: Boolean = false) =
+    ChoiceMenu(options.map { it.label }, onChoose = { options[it].onClick() },
+        requestFocusOnStart = requestFocusOnStart, modifier = modifier, tags = options.map { "menu-${it.tag}" })

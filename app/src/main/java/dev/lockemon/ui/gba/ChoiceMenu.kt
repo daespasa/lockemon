@@ -24,11 +24,12 @@ import androidx.compose.ui.unit.dp
 fun ChoiceMenu(
     options: List<String>, onChoose: (Int) -> Unit, initial: Int = 0,
     requestFocusOnStart: Boolean = true, onB: () -> Unit = {},
+    modifier: Modifier = Modifier, tags: List<String>? = null,
 ) {
     var cursor by remember { mutableIntStateOf(initial.coerceIn(0, (options.size - 1).coerceAtLeast(0))) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(requestFocusOnStart) { if (requestFocusOnStart) focus.requestFocus() }
-    GbaWindow(modifier = Modifier.width(IntrinsicSize.Max).focusRequester(focus).focusable().gbaKeys(
+    GbaWindow(modifier = modifier.width(IntrinsicSize.Max).focusRequester(focus).focusable().gbaKeys(
         onUp = { cursor = (cursor - 1).coerceAtLeast(0) },
         onDown = { cursor = (cursor + 1).coerceAtMost((options.size - 1).coerceAtLeast(0)) },
         onA = { if (cursor in options.indices) onChoose(cursor) }, onB = onB,
@@ -36,7 +37,7 @@ fun ChoiceMenu(
         Column {
             options.forEachIndexed { i, label ->
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("choice-$i")
+                    Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag(tags?.getOrNull(i) ?: "choice-$i")
                         .semantics { selected = i == cursor }
                         .clickable(role = Role.Button, indication = null,
                             interactionSource = remember { MutableInteractionSource() }) {

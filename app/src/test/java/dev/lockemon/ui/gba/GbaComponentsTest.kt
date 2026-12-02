@@ -133,4 +133,41 @@ class GbaComponentsTest {
             }
         }
     }
+
+    @Test
+    fun menuWindowRunsOptionOnTap() {
+        var n = 0
+        compose.setContent { MenuWindow(listOf(MenuOption("JUGAR", "play") { n++ }, MenuOption("MIS SALAS", "rooms") {})) }
+        compose.onNodeWithTag("menu-play").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Button))
+        compose.onNodeWithTag("menu-play").performClick()
+        assertEquals(1, n)
+    }
+
+    @Test
+    fun menuWindowRunsOptionWithGamepad() {
+        var second = 0
+        compose.setContent {
+            MenuWindow(listOf(MenuOption("JUGAR", "play") {}, MenuOption("MIS SALAS", "rooms") { second++ }),
+                requestFocusOnStart = true)
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("menu-play").performKeyInput { pressKey(Key.DirectionDown); pressKey(Key.ButtonA) }
+        assertEquals(1, second)
+    }
+
+    @Test
+    fun tabCardShowsTitle() {
+        compose.setContent { TabCard("HOY EN EL GRUPO", androidx.compose.ui.graphics.Color.Green) { androidx.compose.material3.Text("x") } }
+        compose.onNodeWithTag("card-HOY EN EL GRUPO").assertExists()
+        compose.onNodeWithText("HOY EN EL GRUPO").assertExists()
+        compose.onNodeWithText("x").assertExists()
+    }
+
+    @Test
+    fun infoTagClick() {
+        var n = 0
+        compose.setContent { InfoTag("ZX987Q", onClick = { n++ }) }
+        compose.onNodeWithText("ZX987Q").performClick()
+        assertEquals(1, n)
+    }
 }
