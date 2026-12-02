@@ -44,6 +44,10 @@ Siguiente: recorrer Diario, Partida y juego con una sala real y girar el móvil 
 
 [Plan](superpowers/plans/2026-12-02-fase-2-editor.md), rama `fase-2-editor`. El admin da objetos, Pokémon y huevos desde la ficha de un jugador en el Diario («Dar recompensa»); el servidor los guarda en `pending_edits` y la app los aplica a la partida al arrancar el juego (antes de cargar la SRAM) y los confirma. Con el juego abierto, un aviso pide guardar y volver a entrar. Decisiones: los Pokémon van a la primera plaza libre de las cajas 1–13 (el juego recalcula sus estadísticas al sacarlos); «cambiar nivel» queda aplazado (el Caramelo raro lo cubre); sin partida legible las ediciones siguen pendientes. Falta: prueba en el móvil y desplegar la migración 8 en el VPS.
 
+## Servidor público · 2 de diciembre de 2026
+
+`https://api.lockemon.es` (PocketBase en el VPS de Contabo, detrás del Caddy común de `/opt/proxy`, certificados de Let's Encrypt) y `https://lockemon.es` con una página provisional hasta la landing (`www` redirige). DNS en Strato: A y AAAA de `lockemon.es` y `api` al VPS (77.216.176.202, 2a02:c207:2380:9557::1). La variante `release` usa `PUBLIC_SERVER = https://api.lockemon.es`. Pendiente 4 resuelto en lo que toca al HTTPS; falta firmar el APK de release.
+
 ## Contratos para las siguientes tareas
 
 - Reglamento (`rooms.rules`, versión 1): lo resuelve `server/pb_hooks/lib/rules.js` a partir de `{ preset, overrides }`. Reglamentos de serie `tranquila`, `clasico` (por defecto) y `altomando`. Claves: `lives {mode none|player|group, count}`, `levelCap {mode free|leader|fixed, level}`, `ending hall_of_fame|admin`, `afterBadge`, `eggEvery`, `randomMonEvery`, `noLegendaries`, `coins`, `shop`, `roulette`. Un override desconocido o fuera de rango da 400 con `rules.<campo>`.
