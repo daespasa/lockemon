@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.platform.LocalDensity
 import dev.lockemon.R
+import kotlin.math.roundToInt
 
 internal val GbaInk = Color(0xFF383838)
 internal val GbaShadow = Color(0xFFB8B8C0)
@@ -31,6 +32,22 @@ val GbaText = TextStyle(
 internal fun gbaText(): TextStyle {
     val d = LocalDensity.current.density
     return remember(d) { GbaText.copy(shadow = Shadow(GbaShadow, Offset(1.5f * d, 1.5f * d), 0f)) }
+}
+
+/**
+ * Texto del diálogo: un escalón de píxel entero por encima de [gbaText] (cada píxel de la fuente
+ * ocupa px enteros de pantalla), escalado por el tamaño de fuente del sistema. Sombra de un píxel.
+ */
+@Composable
+internal fun dialogText(): TextStyle {
+    val density = LocalDensity.current
+    return remember(density) {
+        val px = (((1.5f * density.density).roundToInt() + 1) * density.fontScale).roundToInt().coerceAtLeast(1)
+        with(density) {
+            GbaText.copy(fontSize = (16f * px).toSp(), lineHeight = (24f * px).toSp(),
+                shadow = Shadow(GbaShadow, Offset(px.toFloat(), px.toFloat()), 0f))
+        }
+    }
 }
 
 /** «Quitar animaciones» del sistema: sin transiciones ni texto letra a letra. */

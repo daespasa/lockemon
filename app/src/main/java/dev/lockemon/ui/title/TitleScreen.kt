@@ -80,14 +80,15 @@ private const val CloudCycleMs = 120_000
 
 /**
  * Tras la pantalla de título. Espera a saber si hay sesión: sin ella abre [welcome] y con ella [rooms].
+ * `exit` de [welcome] vuelve a la pantalla de título.
  */
 @Composable
-fun TitleGate(signedIn: Boolean?, welcome: @Composable () -> Unit, rooms: @Composable () -> Unit) {
+fun TitleGate(signedIn: Boolean?, welcome: @Composable (exit: () -> Unit) -> Unit, rooms: @Composable () -> Unit) {
     var started by rememberSaveable { mutableStateOf(false) }
     when {
         !started || signedIn == null -> TitleScreen { started = true }
         signedIn -> rooms()
-        else -> welcome()
+        else -> welcome { started = false }
     }
 }
 
@@ -169,9 +170,9 @@ fun TitleScreen(onStart: () -> Unit) {
     }
 }
 
-/** Pantalla completa como en la consola: oculta las barras del sistema mientras se ve el título. */
+/** Pantalla completa como en la consola: oculta las barras del sistema mientras se ve (título y bienvenida). */
 @Composable
-private fun ImmersiveWhileShown() {
+internal fun ImmersiveWhileShown() {
     val view = LocalView.current
     DisposableEffect(view) {
         val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }

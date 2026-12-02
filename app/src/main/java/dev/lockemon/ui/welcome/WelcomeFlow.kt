@@ -26,7 +26,7 @@ data class WelcomeFlow(
     val error: String? = null,
     val createdFor: String? = null,
 ) {
-    enum class Step { Intro, AskAccount, Gender, Name, Credentials, Submitting, Error, Done }
+    enum class Step { Intro, AskAccount, Gender, Name, Credentials, Submitting, Error, EmailTaken, Done }
 
     fun greeted() = if (step == Step.Intro) copy(step = Step.AskAccount) else this
     fun hasAccount(has: Boolean) = if (step != Step.AskAccount) this
@@ -43,20 +43,35 @@ data class WelcomeFlow(
     fun failed(message: String) = if (step == Step.Submitting) copy(step = Step.Error, error = message) else this
     /** Tras un error se vuelve a las credenciales, sin repetir la introducción. */
     fun retry() = if (step == Step.Error) copy(step = Step.Credentials, error = null) else this
+    /** El alta dio 400 (el correo ya existe): el profesor propone iniciar sesión. */
+    fun emailTaken() = if (step == Step.Submitting) copy(step = Step.EmailTaken) else this
+    /** Sí: credenciales de inicio de sesión con el mismo correo. No: vuelve a las del alta. */
+    fun loginInstead(yes: Boolean) = if (step != Step.EmailTaken) this
+        else copy(step = Step.Credentials, registering = registering && !yes)
     fun succeeded() = if (step == Step.Submitting) copy(step = Step.Done) else this
 
-    /** Botón B / atrás: un paso hacia atrás dentro del alta; null si no hay a dónde volver. */
+    /**
+     * Botón B / atrás. null = salir a la pantalla de título (desde el saludo o la primera pregunta);
+     * durante el envío y la despedida no hace nada; tras un error vuelve a las credenciales.
+     */
     fun back(): WelcomeFlow? = when (step) {
+        Step.Intro, Step.AskAccount -> null
         Step.Gender -> copy(step = Step.AskAccount)
         Step.Name -> copy(step = Step.Gender)
         Step.Credentials -> copy(step = if (registering) Step.Name else Step.AskAccount)
-        else -> null
+        Step.Error -> retry()
+        Step.EmailTaken -> loginInstead(false)
+        Step.Submitting, Step.Done -> this
     }
 
     private val accountKey get() = "${server.trim().trimEnd('/')}|${email.trim()}"
 
     companion object {
-        /** Al restaurar tras la muerte del proceso, un envío a medias vuelve a las credenciales. */
+        /**
+         * Estado guardado al girar el móvil o al morir el proceso. La contraseña no está aquí a propósito
+         * (decisión de seguridad: el Bundle puede acabar en disco); tras restaurar hay que escribirla otra vez.
+         * Un envío a medias vuelve a las credenciales.
+         */
         val Saver: Saver<WelcomeFlow, Any> = listSaver(
             save = { listOf(it.server, it.step.name, it.registering, it.avatar?.name, it.name, it.email, it.error, it.createdFor) },
             restore = {
@@ -87,14 +102,18 @@ fun professorSays(e: Throwable, registering: Boolean): String = when {
 
 /** Comprueba los datos antes de enviarlos; devuelve la frase del profesor o null si son válidos. */
 fun checkCredentials(server: String, email: String, password: String, registering: Boolean): String? {
-    val address = runCatching { java.net.URI(server.trim()) }.getOrNull()
     return when {
-        address == null || address.scheme !in setOf("http", "https") || address.host == null ||
-            address.userInfo != null || address.query != null || address.fragment != null ->
-            "Hmm… necesito la dirección del servidor. Revísala en Opciones avanzadas."
+        !validServer(server) -> "Hmm… necesito la dirección del servidor. Revísala en Opciones avanzadas."
         !email.trim().contains('@') -> "Hmm… ese correo no parece correcto."
         registering && password.length < 8 -> "Tu contraseña necesita al menos 8 caracteres."
         password.isEmpty() -> "Hmm… te falta la contraseña."
         else -> null
     }
+}
+
+/** Dirección http(s) con servidor y sin usuario, consulta ni fragmento. */
+fun validServer(server: String): Boolean {
+    val address = runCatching { java.net.URI(server.trim()) }.getOrNull() ?: return false
+    return address.scheme in setOf("http", "https") && address.host != null &&
+        address.userInfo == null && address.query == null && address.fragment == null
 }

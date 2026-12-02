@@ -3,9 +3,12 @@ package dev.lockemon.ui.welcome
 import android.provider.Settings
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import dev.lockemon.data.PocketBaseException
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -17,11 +20,13 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class WelcomeScreenTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val calls = mutableListOf<String>()
     private var loginFailures = 0
+    private var registerFailure: Exception? = null
     private var done = 0
+    private var exits = 0
 
     @Before
     fun instantText() {
@@ -33,17 +38,29 @@ class WelcomeScreenTest {
     private val screen = @androidx.compose.runtime.Composable {
         WelcomeScreen(
             server = "http://127.0.0.1:8090",
-            register = { server, email, password, name, avatar -> calls += "register $server $email $password $name ${avatar.id}" },
+            register = { server, email, password, name, avatar ->
+                calls += "register $server $email $password $name ${avatar.id}"
+                registerFailure?.let { throw it }
+            },
             login = { server, email, password ->
                 calls += "login $server $email $password"
                 if (loginFailures-- > 0) throw PocketBaseException(400)
             },
             onDone = { done++ },
+            onExit = { exits++ },
         )
     }
 
     private fun tapDialog() = compose.onNodeWithTag("dialogBox").performClick()
     private fun say(text: String) = compose.onNodeWithText(text).assertExists()
+    private fun pressBack() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+    private fun toLoginCredentials() {
+        tapDialog()
+        tapDialog()
+        compose.onNodeWithText("SÍ").performClick()
+        tapDialog(); tapDialog()
+    }
 
     private fun toName() {
         say("¡Hola! ¡Bienvenido al mundo de los lockes!")
@@ -70,8 +87,8 @@ class WelcomeScreenTest {
         compose.setContent(screen)
         toName()
         compose.onNodeWithTag("cmd-2").performClick() // FIN
-        say("¡MAY! Apunta tu correo y una contraseña para tu ficha de entrenador.")
-        tapDialog()
+        say("¡MAY! Apunta tu correo")
+        tapDialog(); tapDialog()
         credentials("may@test.local", "secreto123")
         say("¡Muy bien, MAY!")
         assertEquals(listOf(
@@ -90,10 +107,9 @@ class WelcomeScreenTest {
     fun wrongPasswordShowsProfessorErrorAndRetriesFromCredentials() {
         loginFailures = 1
         compose.setContent(screen)
-        tapDialog()
-        tapDialog()
-        compose.onNodeWithText("SÍ").performClick()
-        tapDialog()
+        toLoginCredentials()
+        compose.onNodeWithContentDescription("Correo").assertExists()
+        compose.onNodeWithContentDescription("Contraseña").assertExists()
         credentials("ash@test.local", "mala")
         say("Hmm… esa contraseña no parece correcta.")
         tapDialog()
@@ -115,7 +131,7 @@ class WelcomeScreenTest {
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithTag("keyboardValue").assertTextEquals("M A Y _ _ _ _")
         compose.onNodeWithTag("cmd-2").performClick()
-        say("¡MAY! Apunta tu correo y una contraseña para tu ficha de entrenador.")
+        say("¡MAY! Apunta tu correo")
     }
 
     @Test
@@ -127,5 +143,61 @@ class WelcomeScreenTest {
         val created = restored.submitted().created().failed("x").retry()
         assertEquals(false, created.needsRegister)
         assertEquals(true, created.edit(email = "otro@b").needsRegister)
+    }
+
+    @Test
+    fun backInErrorRetriesAndBackAtStartReturnsToTitle() {
+        loginFailures = 1
+        compose.setContent(screen)
+        pressBack()
+        assertEquals(1, exits)
+        toLoginCredentials()
+        credentials("ash@test.local", "mala")
+        say("Hmm… esa contraseña no parece correcta.")
+        pressBack()
+        compose.onNodeWithTag("email").assertTextEquals("ash@test.local")
+        assertEquals(1, exits)
+    }
+
+    @Test
+    fun badServerReopensAdvancedOptions() {
+        compose.setContent(screen)
+        toLoginCredentials()
+        compose.onNodeWithTag("server").assertDoesNotExist()
+        compose.onNodeWithTag("advanced").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Cerradas"))
+            .performClick()
+        compose.onNodeWithTag("server").performTextReplacement("nada")
+        credentials("ash@test.local", "buena123")
+        say("Hmm… necesito la dirección del servidor.")
+        tapDialog(); tapDialog()
+        compose.onNodeWithTag("server").assertTextEquals("nada")
+        compose.onNodeWithTag("advanced").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Abiertas"))
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun takenEmailOffersLoginKeepingEmail() {
+        registerFailure = PocketBaseException(400)
+        compose.setContent(screen)
+        toName()
+        compose.onNodeWithTag("cmd-2").performClick()
+        tapDialog(); tapDialog()
+        credentials("may@test.local", "secreto123")
+        say("Parece que ya tienes una cuenta.")
+        tapDialog(); tapDialog()
+        compose.onNodeWithText("SÍ").performClick()
+        compose.onNodeWithTag("email").assertTextEquals("may@test.local")
+        calls.clear()
+        credentials("may@test.local", "secreto123")
+        say("¡Tu aventura está a punto de comenzar!")
+        assertEquals(listOf("login http://127.0.0.1:8090 may@test.local secreto123"), calls)
+    }
+
+    @Test
+    fun professorExplainsServerErrors() {
+        assertEquals("¡Uf, cuántos intentos! Espera unos segundos y probamos otra vez.", professorSays(PocketBaseException(429), false))
+        assertEquals("No consigo contactar con el servidor. ¿Lo intentamos otra vez?", professorSays(IOException(), true))
+        assertEquals("Hmm… no puedo registrar ese correo. ¿Seguro que no tienes ya una cuenta?", professorSays(PocketBaseException(400), true))
+        assertEquals("Hmm… esa contraseña no parece correcta.", professorSays(PocketBaseException(400), false))
     }
 }

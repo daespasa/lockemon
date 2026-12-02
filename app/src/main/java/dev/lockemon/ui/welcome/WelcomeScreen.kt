@@ -33,7 +33,14 @@ import androidx.compose.ui.platform.LocalAutofill
 import androidx.compose.ui.platform.LocalAutofillTree
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import dev.lockemon.data.PocketBaseException
+import dev.lockemon.ui.title.ImmersiveWhileShown
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,7 +67,8 @@ private const val PROFESSOR = "oak"
 /**
  * Bienvenida del profesor como en la introducción de Gen 3: registro o inicio de sesión.
  * [register] y [login] lanzan la excepción del servidor si fallan; el profesor la cuenta y se
- * reintenta desde las credenciales. [onDone] llega tras la despedida y el fundido.
+ * reintenta desde las credenciales. [onDone] llega tras la despedida y el fundido; [onExit]
+ * vuelve a la pantalla de título (atrás en el saludo o en la primera pregunta).
  */
 @Composable
 fun WelcomeScreen(
@@ -68,7 +76,9 @@ fun WelcomeScreen(
     register: suspend (server: String, email: String, password: String, name: String, avatar: Avatar) -> Unit,
     login: suspend (server: String, email: String, password: String) -> Unit,
     onDone: () -> Unit,
+    onExit: () -> Unit,
 ) {
+    ImmersiveWhileShown()
     var flow by rememberSaveable(stateSaver = WelcomeFlow.Saver) { mutableStateOf(WelcomeFlow(server)) }
     // El diálogo ya terminó y está activa la respuesta (menú, teclado o ventana de credenciales).
     var answering by rememberSaveable { mutableStateOf(false) }
@@ -106,14 +116,18 @@ fun WelcomeScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                go(flow.failed(professorSays(e, registering)))
+                go(if (registering && e is PocketBaseException && e.status == 400) flow.emailTaken()
+                    else flow.failed(professorSays(e, registering)))
             }
         }
     }
 
-    // Atrás (o B): el paso anterior, ya con su respuesta a la vista.
-    fun back() { flow.back()?.let { go(it, answer = true) } }
-    BackHandler(enabled = flow.back() != null && !leaving, onBack = ::back)
+    // Atrás (o B): el paso anterior, ya con su respuesta a la vista; desde el principio, al título.
+    fun back() {
+        val previous = flow.back()
+        if (previous == null) onExit() else go(previous, answer = true)
+    }
+    BackHandler(onBack = ::back)
 
     val shrink = remember { Animatable(1f) }
     val fade = remember { Animatable(0f) }
@@ -135,10 +149,12 @@ fun WelcomeScreen(
         Step.AskAccount -> listOf("¿Ya tienes una cuenta de entrenador?")
         Step.Gender -> listOf("¿Eres chico o chica?")
         Step.Name -> listOf("¿Cómo te llamas?")
-        Step.Credentials -> listOf(if (flow.registering) "¡${flow.name}! Apunta tu correo y una contraseña para tu ficha de entrenador."
-            else "¡Me alegro de verte! Dime tu correo y tu contraseña.")
+        // Como en Gen 3, cada página cabe en las dos líneas del diálogo.
+        Step.Credentials -> if (flow.registering) listOf("¡${flow.name}! Apunta tu correo", "y una contraseña para tu ficha de entrenador.")
+            else listOf("¡Me alegro de verte!", "Dime tu correo y tu contraseña.")
         Step.Submitting -> listOf("Un momento…")
-        Step.Error -> listOf(flow.error.orEmpty())
+        Step.Error -> flow.error.orEmpty().split(Regex("(?<=[.!?])\\s+"))
+        Step.EmailTaken -> listOf("Parece que ya tienes una cuenta.", "¿Iniciamos sesión?")
         Step.Done -> listOfNotNull(if (flow.registering) "¡Muy bien, ${flow.name}!" else null, "¡Tu aventura está a punto de comenzar!")
     }
     val onDialogEnd: () -> Unit = when (flow.step) {
@@ -168,6 +184,9 @@ fun WelcomeScreen(
                 if (answering && flow.step == Step.AskAccount) Box(Modifier.align(Alignment.BottomEnd)) {
                     ChoiceMenu(listOf("SÍ", "NO"), { go(flow.hasAccount(it == 0)) })
                 }
+                if (answering && flow.step == Step.EmailTaken) Box(Modifier.align(Alignment.BottomEnd)) {
+                    ChoiceMenu(listOf("SÍ", "NO"), { go(flow.loginInstead(it == 0), answer = true) })
+                }
                 if (answering && flow.step == Step.Gender) Box(Modifier.align(Alignment.BottomEnd)) {
                     ChoiceMenu(listOf("CHICO", "CHICA"), { go(flow.chose(if (it == 0) Avatar.BOY else Avatar.GIRL)) })
                 }
@@ -184,7 +203,8 @@ fun WelcomeScreen(
 /** Foco circular del laboratorio con el sprite centrado, a escala entera. */
 @Composable
 private fun Spotlight(sprite: String, modifier: Modifier) {
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    // Algo por debajo del centro: menos hueco entre el sprite y el diálogo.
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = BiasAlignment(0f, 0.6f)) {
         val density = LocalDensity.current
         val scale = (with(density) { minOf(maxWidth, maxHeight).toPx() } * 0.7f / 80).toInt().coerceAtLeast(1)
         val sizeDp = with(density) { ceil((80 * scale).toDp().value).toInt() }
@@ -207,24 +227,26 @@ private fun CredentialsWindow(
     flow: WelcomeFlow, password: String, onPassword: (String) -> Unit,
     onEdit: (email: String, server: String) -> Unit, onSubmit: () -> Unit, onBack: () -> Unit,
 ) {
-    var advanced by rememberSaveable { mutableStateOf(flow.server.isBlank()) }
+    // Abierta si la dirección no vale (vacía o tras el error del profesor sobre ella).
+    var advanced by rememberSaveable { mutableStateOf(!validServer(flow.server)) }
     GbaWindow(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("CORREO", style = gbaText())
-            Field(flow.email, { onEdit(it, flow.server) }, "email", KeyboardType.Email, ImeAction.Next,
+            Label("CORREO")
+            Field(flow.email, { onEdit(it, flow.server) }, "email", "Correo", KeyboardType.Email, ImeAction.Next,
                 autofill = AutofillType.EmailAddress)
-            Text("CONTRASEÑA", style = gbaText())
-            Field(password, onPassword, "password", KeyboardType.Password, ImeAction.Done,
+            Label("CONTRASEÑA")
+            Field(password, onPassword, "password", "Contraseña", KeyboardType.Password, ImeAction.Done,
                 autofill = if (flow.registering) AutofillType.NewPassword else AutofillType.Password,
                 hidden = true, onDone = onSubmit)
-            GbaButton((if (advanced) "▼ " else "▶ ") + "Opciones avanzadas", "advanced") { advanced = !advanced }
+            GbaButton((if (advanced) "▼ " else "▶ ") + "Opciones avanzadas", "advanced",
+                Modifier.semantics { stateDescription = if (advanced) "Abiertas" else "Cerradas" }) { advanced = !advanced }
             if (advanced) {
-                Text("SERVIDOR", style = gbaText())
-                Field(flow.server, { onEdit(flow.email, it) }, "server", KeyboardType.Uri, ImeAction.Done, onDone = onSubmit)
+                Label("SERVIDOR")
+                Field(flow.server, { onEdit(flow.email, it) }, "server", "Dirección del servidor", KeyboardType.Uri, ImeAction.Done, onDone = onSubmit)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                GbaButton("ACEPTAR", "accept", onSubmit)
-                GbaButton("VOLVER", "back", onBack)
+                GbaButton("ACEPTAR", "accept", onClick = onSubmit)
+                GbaButton("VOLVER", "back", onClick = onBack)
             }
         }
     }
@@ -233,11 +255,13 @@ private fun CredentialsWindow(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun Field(
-    value: String, onChange: (String) -> Unit, tag: String, type: KeyboardType, ime: ImeAction,
+    value: String, onChange: (String) -> Unit, tag: String, label: String, type: KeyboardType, ime: ImeAction,
     autofill: AutofillType? = null, hidden: Boolean = false, onDone: () -> Unit = {},
 ) {
     val autofillHandle = LocalAutofill.current
-    val node = remember(autofill) { autofill?.let { AutofillNode(listOf(it), onFill = onChange) } }
+    // El nodo vive mientras el campo; el autocompletado llama siempre al último onChange.
+    val fill by rememberUpdatedState(onChange)
+    val node = remember(autofill) { autofill?.let { AutofillNode(listOf(it), onFill = { value -> fill(value) }) } }
     val tree = LocalAutofillTree.current
     if (node != null) DisposableEffect(node) { tree += node; onDispose { tree.children.remove(node.id) } }
     BasicTextField(
@@ -247,7 +271,7 @@ private fun Field(
         visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = ime, autoCorrectEnabled = false),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag(tag)
+        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag(tag).semantics { contentDescription = label }
             .onGloballyPositioned { node?.boundingBox = it.boundsInWindow() }
             .onFocusChanged {
                 if (node == null || autofillHandle == null) return@onFocusChanged
@@ -258,10 +282,14 @@ private fun Field(
     )
 }
 
+/** Rótulo visible de un campo; TalkBack lee el nombre en el propio campo. */
+@Composable
+private fun Label(text: String) = Text(text, style = gbaText(), modifier = Modifier.clearAndSetSemantics {})
+
 /** Opción de la ventana: se toca, o se enfoca con la cruceta y se pulsa A. */
 @Composable
-private fun GbaButton(label: String, tag: String, onClick: () -> Unit) {
-    Box(Modifier.heightIn(min = 44.dp).testTag(tag)
+private fun GbaButton(label: String, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(modifier.heightIn(min = 44.dp).testTag(tag)
         .onKeyEvent { e ->
             (e.type == KeyEventType.KeyDown && e.key == Key.ButtonA && e.nativeKeyEvent.repeatCount == 0).also { if (it) onClick() }
         }

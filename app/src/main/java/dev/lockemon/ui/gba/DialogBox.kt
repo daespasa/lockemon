@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -71,8 +72,11 @@ fun DialogBox(
             interactionSource = remember { MutableInteractionSource() }, indication = null,
             onClickLabel = "Continuar", role = Role.Button, onClick = ::advance,
         )) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 84.dp)) {
-            Text(text.take(shown), style = gbaText(), modifier = Modifier.padding(end = 24.dp))
+        val style = dialogText()
+        // Siempre dos líneas de alto, como el diálogo de Gen 3.
+        val twoLines = with(LocalDensity.current) { (style.lineHeight * 2).toDp() }
+        Box(Modifier.fillMaxWidth().heightIn(min = twoLines)) {
+            Text(text.take(shown), style = style, modifier = Modifier.padding(end = 24.dp))
             if (complete && blink) PixelArrow(Arrow, down = true,
                 Modifier.align(Alignment.BottomEnd).size(18.dp, 12.dp).testTag("dialogArrow"))
         }

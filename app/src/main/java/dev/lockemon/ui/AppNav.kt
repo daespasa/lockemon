@@ -139,7 +139,7 @@ fun AppNav() {
     val logout = { act { auth.logout(); session = null; playing = false; settings = false; credits = false } }
     val current = state
     val gameData = data
-    TitleGate(if (initialized) session != null else null, welcome = {
+    TitleGate(if (initialized) session != null else null, welcome = { exit ->
         // Cliente para la dirección elegida en la bienvenida; uno nuevo si no es la actual.
         suspend fun <T> withServer(url: String, block: suspend (PocketBaseClient, AuthRepository) -> T): T {
             val client = if (url == pb.endpoint) pb else PocketBaseClient(url, OkHttp.create())
@@ -160,6 +160,7 @@ fun AppNav() {
                 }
             },
             onDone = { session = welcomed; roomId = null },
+            onExit = exit,
         )
     }) { AppPage(busy) {
         when {
