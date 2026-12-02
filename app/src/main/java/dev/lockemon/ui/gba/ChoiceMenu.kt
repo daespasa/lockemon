@@ -17,13 +17,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 /**
- * Menú vertical con cursor ▶: cruceta mueve, A elige; tocar una opción la elige.
+ * Menú vertical con cursor ▶: cruceta mueve, A elige, B llama a [onB]; tocar una opción la elige.
  * Con un `DialogBox` en pantalla, solo el componente activo pasa `requestFocusOnStart = true`.
  */
 @Composable
 fun ChoiceMenu(
     options: List<String>, onChoose: (Int) -> Unit, initial: Int = 0,
-    requestFocusOnStart: Boolean = true,
+    requestFocusOnStart: Boolean = true, onB: () -> Unit = {},
 ) {
     var cursor by remember { mutableIntStateOf(initial.coerceIn(0, (options.size - 1).coerceAtLeast(0))) }
     val focus = remember { FocusRequester() }
@@ -31,7 +31,7 @@ fun ChoiceMenu(
     GbaWindow(modifier = Modifier.width(IntrinsicSize.Max).focusRequester(focus).focusable().gbaKeys(
         onUp = { cursor = (cursor - 1).coerceAtLeast(0) },
         onDown = { cursor = (cursor + 1).coerceAtMost((options.size - 1).coerceAtLeast(0)) },
-        onA = { if (cursor in options.indices) onChoose(cursor) },
+        onA = { if (cursor in options.indices) onChoose(cursor) }, onB = onB,
     )) {
         Column {
             options.forEachIndexed { i, label ->

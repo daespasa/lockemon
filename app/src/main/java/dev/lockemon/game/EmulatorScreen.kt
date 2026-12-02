@@ -5,23 +5,14 @@ import android.util.Log
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -32,8 +23,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ShaderConfig
-import dev.lockemon.ui.theme.Ink
-import dev.lockemon.ui.theme.InkButton
+import dev.lockemon.data.LocalGameOptions
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -168,6 +158,7 @@ fun EmulatorScreen(
     sramFile: File,
     onExit: () -> Unit,
     onSave: suspend (ByteArray) -> Unit = {},
+    onSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val host = LocalLifecycleOwner.current
@@ -177,6 +168,9 @@ fun EmulatorScreen(
     var session by remember(romFile, sramFile) { mutableStateOf<GameSession?>(null) }
     var error by remember(romFile, sramFile) { mutableStateOf<String?>(null) }
     var exiting by remember(romFile, sramFile) { mutableStateOf(false) }
+    var paused by rememberSaveable(romFile, sramFile) { mutableStateOf(false) }
+    var notice by remember(romFile, sramFile) { mutableStateOf<String?>(null) }
+    val pausedNow by rememberUpdatedState(paused)
 
     LaunchedEffect(romFile, sramFile) {
         val file = AtomicFile(sramFile)
@@ -204,7 +198,7 @@ fun EmulatorScreen(
         DisposableEffect(host, game) {
             val observer = LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_RESUME -> game.resume()
+                    Lifecycle.Event.ON_RESUME -> if (!pausedNow) game.resume()
                     Lifecycle.Event.ON_PAUSE -> { Log.i("EmulatorScreen", "ON_PAUSE del anfitrión"); game.pause() }
                     Lifecycle.Event.ON_DESTROY -> game.close("ON_DESTROY del anfitrión")
                     else -> Unit
@@ -222,80 +216,64 @@ fun EmulatorScreen(
         if (!exiting) {
             Log.i("EmulatorScreen", "salir: $motivo")
             exiting = true
-            game?.close(motivo)
-            scope.launch {
-                game?.awaitWrites()
-                exitCallback()
-            }
+            scope.leaveGame({ game?.close(motivo) }, { game?.awaitWrites() }, exitCallback)
         }
     }
-    BackHandler { leave("BackHandler") }
-    Column(
-        Modifier.fillMaxSize().background(Ink.paper).safeDrawingPadding(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black), contentAlignment = Alignment.Center) {
-            if (game != null) {
-                AndroidView(factory = { game.view }, modifier = Modifier.aspectRatio(1.5f))
-            }
-        }
-        error?.let { Text(it, color = Ink.ink, modifier = Modifier.padding(8.dp)) }
-        if (game != null && !exiting) GameControls(game.view)
-        InkButton("Salir del juego", { leave("botón Salir del juego") }, enabled = !exiting)
+    // Atrás y el botón de menú del mando pausan; se sale desde el menú.
+    BackHandler { if (!exiting) { paused = !paused; notice = null } }
+    DisposableEffect(Unit) {
+        GamepadInput.onMenu = { paused = true }
+        onDispose { GamepadInput.onMenu = null }
     }
-}
-
-@Composable
-private fun GameControls(view: GLRetroView) {
-    Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            GameKey("L", "Gatillo izquierdo", KeyEvent.KEYCODE_BUTTON_L1, view)
-            GameKey("R", "Gatillo derecho", KeyEvent.KEYCODE_BUTTON_R1, view)
+    val sound = LocalGameOptions.current.sound
+    LaunchedEffect(game, sound) { game?.view?.audioEnabled = sound }
+    LaunchedEffect(game, paused) {
+        val g = game ?: return@LaunchedEffect
+        if (paused) g.pause() else if (host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) g.resume()
+    }
+    Box(Modifier.fillMaxSize()) {
+        ConsoleShell({ key, down -> game?.view?.sendKeyEvent(if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, key) },
+            { if (!exiting) paused = true }) {
+            if (game != null) AndroidView(factory = { game.view }, modifier = Modifier.fillMaxSize())
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                GameKey("↑", "Arriba", KeyEvent.KEYCODE_DPAD_UP, view)
-                Row {
-                    GameKey("←", "Izquierda", KeyEvent.KEYCODE_DPAD_LEFT, view)
-                    Spacer(Modifier.width(20.dp))
-                    GameKey("→", "Derecha", KeyEvent.KEYCODE_DPAD_RIGHT, view)
-                }
-                GameKey("↓", "Abajo", KeyEvent.KEYCODE_DPAD_DOWN, view)
+        error?.let { Text(it, color = Color.White, modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding()
+            .background(Color(0xFF07211F)).padding(8.dp)) }
+        if (paused || exiting) PauseMenu(exiting, notice, { notice = null; paused = false }, {
+            val g = game
+            if (g == null) notice = "No se pudo guardar el estado." else scope.launch {
+                notice = if (saveState(g.view, stateFile(sramFile))) "Estado guardado." else "No se pudo guardar el estado."
             }
-            GameKey("B", "Botón B", KeyEvent.KEYCODE_BUTTON_B, view)
-            GameKey("A", "Botón A", KeyEvent.KEYCODE_BUTTON_A, view)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GameKey("Select", "Select", KeyEvent.KEYCODE_BUTTON_SELECT, view)
-            GameKey("Start", "Start", KeyEvent.KEYCODE_BUTTON_START, view)
-        }
+        }, { notice = null; onSettings() }, { leave("menú Salir del juego") })
     }
 }
 
-@Composable
-private fun GameKey(label: String, description: String, key: Int, view: GLRetroView) {
-    val shape = RoundedCornerShape(12.dp)
-    Box(
-        Modifier.padding(2.dp).heightIn(min = 44.dp).widthIn(min = 44.dp)
-            .background(Ink.surface, shape).border(2.dp, Ink.ink, shape)
-            .semantics {
-                role = Role.Button
-                contentDescription = description
-                onClick {
-                    view.sendKeyEvent(KeyEvent.ACTION_DOWN, key)
-                    view.postDelayed({ view.sendKeyEvent(KeyEvent.ACTION_UP, key) }, 100)
-                    true
-                }
-            }.pointerInput(view, key) {
-                detectTapGestures(onPress = {
-                    view.sendKeyEvent(KeyEvent.ACTION_DOWN, key)
-                    try { tryAwaitRelease() } finally { view.sendKeyEvent(KeyEvent.ACTION_UP, key) }
-                })
-            }.padding(horizontal = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = Ink.ink)
+/** «Salir del juego»: cierra la sesión (último volcado de SRAM) y sale solo cuando está escrita. */
+internal fun CoroutineScope.leaveGame(close: () -> Unit, awaitWrites: suspend () -> Unit, exit: () -> Unit): Job {
+    close()
+    return launch {
+        awaitWrites()
+        exit()
+    }
+}
+
+/** Una sola ranura de estado junto a la partida, en el almacenamiento privado de la app. */
+private fun stateFile(sram: File) = File(sram.parentFile, sram.nameWithoutExtension + ".state")
+
+/** Lee el estado en el hilo GL, entre fotogramas, y lo escribe de forma atómica. */
+private suspend fun saveState(view: GLRetroView, file: File): Boolean {
+    val bytes = CompletableDeferred<ByteArray?>()
+    view.queueEvent { bytes.complete(runCatching { view.serializeState(useEmulationThread = false) }.getOrNull()) }
+    val data = withTimeoutOrNull(2_000) { bytes.await() } ?: return false
+    return withContext(Dispatchers.IO) {
+        val atomic = AtomicFile(file)
+        val stream = try { atomic.startWrite() } catch (e: IOException) { return@withContext false }
+        try {
+            stream.write(data)
+            atomic.finishWrite(stream)
+            true
+        } catch (e: IOException) {
+            atomic.failWrite(stream)
+            false
+        }
     }
 }
