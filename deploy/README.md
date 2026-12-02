@@ -31,6 +31,23 @@ python3 -m unittest discover -s ../server/tests -v
 
 Las migraciones (`server/pb_migrations`) se aplican solas al arrancar. Los hooks van en `server/pb_hooks` (Task 9).
 
+## Servidor compartido con otros proyectos
+
+Si el VPS ya tiene un Caddy común en la red Docker externa `proxy`, usa `docker-compose.servidor.yml`: solo levanta PocketBase, sin Caddy propio ni puertos publicados, con el alias `lockemon-pocketbase` en esa red.
+
+1. Copia `server/` (sin `tests/`) y `deploy/docker-compose.servidor.yml` a `/opt/apps/lockemon/` con la misma estructura.
+2. Crea `deploy/.env` con `PB_ADMIN_EMAIL` y `PB_ADMIN_PASSWORD`, con permisos 600.
+3. `docker compose -f docker-compose.servidor.yml up -d --build`.
+4. Añade al Caddy común `sites/lockemon.caddy` con tu dominio y recárgalo:
+
+   ```
+   lockemon.tu.dominio {
+   	reverse_proxy lockemon-pocketbase:8090
+   }
+   ```
+
+PocketBase hace una copia de `pb_data` cada día a las 04:00 y guarda las 7 últimas en `pb_data/backups` (migración `5_backups.js`). Esas copias están en el mismo disco: guarda también alguna fuera del servidor.
+
 ## Reiniciar la partida de un jugador
 
 Si alguien reinstala la app o pierde su partida local, el servidor rechaza sus guardados (son más antiguos que el último) y la app le avisa. Para aceptarlo, entra en el panel (`/_/`), abre `members`, busca su fila y marca `reset_baseline`. Su siguiente guardado se acepta como nueva base, sin bajas ni capturas, y la marca se quita sola.

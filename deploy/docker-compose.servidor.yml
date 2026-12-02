@@ -1,0 +1,32 @@
+# Lockemon en el servidor compartido: sin Caddy propio ni puertos publicados.
+# El Caddy común (/opt/proxy) llega a PocketBase por la red externa "proxy".
+#   docker compose -f deploy/docker-compose.servidor.yml up -d --build
+name: lockemon
+
+services:
+  pocketbase:
+    build:
+      context: ../server
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - pb_data:/pb/pb_data
+      - ../server/pb_migrations:/pb/pb_migrations:ro
+      - ../server/pb_hooks:/pb/pb_hooks:ro
+    networks:
+      proxy:
+        aliases:
+          - lockemon-pocketbase
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  pb_data:
+
+networks:
+  proxy:
+    external: true
