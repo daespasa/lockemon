@@ -179,4 +179,34 @@ class GbaComponentsTest {
         compose.onNodeWithTag("tab-PARTIDA").assertIsNotSelected().performClick()
         assertEquals(Section.PARTIDA, picked)
     }
+
+    @Test
+    fun keyboardOtrosTypesDigits() {
+        var v = ""
+        compose.setContent { var value by remember { mutableStateOf("") }; GbaKeyboard(value, 12, { value = it; v = it }, {}) }
+        compose.onNodeWithTag("cmd-0").performClick()
+        compose.onNodeWithTag("cmd-0").performClick()
+        compose.onNodeWithTag("key-7").performClick()
+        assertEquals("7", v)
+    }
+
+    @Test
+    fun keyboardSelectCycles() {
+        compose.setContent { GbaKeyboard("", 12, {}, {}) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("keyboardValue").performKeyInput { pressKey(Key.ButtonSelect); pressKey(Key.ButtonSelect) }
+        compose.onNodeWithTag("key-0").assertExists()
+    }
+
+    @Test
+    fun keyboardRespectsMaxLengthOnOtros() {
+        var v = "AB"
+        compose.setContent { var value by remember { mutableStateOf("AB") }; GbaKeyboard(value, 2, { value = it; v = it }, {}) }
+        compose.onNodeWithTag("cmd-0").performClick()
+        compose.onNodeWithTag("cmd-0").performClick()
+        compose.onNodeWithTag("key-7").performClick()
+        assertEquals("AB", v)
+        compose.onNodeWithTag("cmd-1").performClick()
+        assertEquals("A", v)
+    }
 }

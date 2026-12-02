@@ -21,11 +21,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 private const val UPPER = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZÁÉÍÓÚÜ.-"
+// Todos tienen glifo en la letra de Esmeralda (comprobado con fc-query).
+private const val OTHERS = "0123456789!?¿¡.,-:'/&()+"
+private val PAGES = listOf(UPPER, UPPER.lowercase(), OTHERS)
+private val PAGE_NAMES = listOf("MAYÚS", "minús", "OTROS")
 private const val COLS = 7
 private val Highlight = Color(0xFFFFD8A0)
 
 /**
- * Teclado de nombre: cuadrícula de letras (MAYÚS/minús, acentos y ñ), BORRA y FIN. Con [alphabet]
+ * Teclado de nombre: páginas MAYÚS, minús y OTROS (cifras y signos; SELECT pasa de página), BORRA y FIN. Con [alphabet]
  * solo ofrece esos caracteres (sin MAYÚS/minús), p. ej. para un código; [label] es lo que lee TalkBack.
  */
 @Composable
@@ -33,7 +37,7 @@ fun GbaKeyboard(
     value: String, maxLength: Int, onChange: (String) -> Unit, onDone: () -> Unit,
     requestFocusOnStart: Boolean = true, alphabet: String? = null, label: String = "Nombre",
 ) {
-    var upper by remember { mutableStateOf(true) }
+    var page by remember { mutableIntStateOf(0) }
     var row by remember { mutableIntStateOf(0) }
     var col by remember { mutableIntStateOf(0) }
     val focus = remember { FocusRequester() }
@@ -41,10 +45,10 @@ fun GbaKeyboard(
         // Tantas columnas de 44 dp como quepan (7 como máximo): en móviles estrechos la rejilla gana filas.
         BoxWithConstraints {
             val cols = (maxWidth / 44.dp).toInt().coerceIn(1, COLS)
-            val letters = alphabet ?: if (upper) UPPER else UPPER.lowercase()
+            val letters = alphabet ?: PAGES[page]
             val letterRows = letters.chunked(cols)
-            val lastRow = letterRows.size // fila de comandos: MAYÚS/minús, BORRA, FIN
-            val commands = if (alphabet != null) listOf("BORRA", "FIN") else listOf(if (upper) "minús" else "MAYÚS", "BORRA", "FIN")
+            val lastRow = letterRows.size // fila de comandos: siguiente página, BORRA, FIN
+            val commands = if (alphabet != null) listOf("BORRA", "FIN") else listOf(PAGE_NAMES[(page + 1) % PAGES.size], "BORRA", "FIN")
             val rowSize = { r: Int -> if (r == lastRow) commands.size else letterRows[r].length }
             // Al cambiar el número de columnas (girar el móvil) el cursor puede quedar fuera.
             val curRow = row.coerceIn(0, lastRow)
@@ -53,7 +57,8 @@ fun GbaKeyboard(
             fun move(r: Int, c: Int) { row = r.coerceIn(0, lastRow); col = c.coerceIn(0, rowSize(row) - 1) }
             fun type(ch: Char) { if (value.length < maxLength) onChange(value + ch) }
             fun delete() { if (value.isNotEmpty()) onChange(value.dropLast(1)) }
-            fun command(c: Int) = when (commands[c]) { "BORRA" -> delete(); "FIN" -> onDone(); else -> upper = !upper }
+            fun nextPage() { if (alphabet == null) page = (page + 1) % PAGES.size }
+            fun command(c: Int) = when (commands[c]) { "BORRA" -> delete(); "FIN" -> onDone(); else -> nextPage() }
             fun activate(r: Int, c: Int) { if (r == lastRow) command(c) else type(letterRows[r][c]) }
 
             LaunchedEffect(requestFocusOnStart) { if (requestFocusOnStart) focus.requestFocus() }
@@ -61,7 +66,7 @@ fun GbaKeyboard(
                 Modifier.focusRequester(focus).focusable().gbaKeys(
                     onUp = { move(curRow - 1, curCol) }, onDown = { move(curRow + 1, curCol) },
                     onLeft = { move(curRow, curCol - 1) }, onRight = { move(curRow, curCol + 1) },
-                    onA = { activate(curRow, curCol) }, onB = ::delete,
+                    onA = { activate(curRow, curCol) }, onB = ::delete, onSelect = ::nextPage,
                 ).verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

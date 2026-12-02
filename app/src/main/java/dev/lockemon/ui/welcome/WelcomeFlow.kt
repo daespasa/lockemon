@@ -8,7 +8,7 @@ import java.io.IOException
 enum class Avatar(val id: String) { BOY("boy"), GIRL("girl") }
 
 /** Nombre de entrenador de Gen 3: 7 letras como máximo. */
-const val TRAINER_NAME_LENGTH = 7
+const val TRAINER_NAME_LENGTH = 12
 
 /**
  * Guion de la bienvenida del profesor como máquina de estados pura. Cada transición devuelve el

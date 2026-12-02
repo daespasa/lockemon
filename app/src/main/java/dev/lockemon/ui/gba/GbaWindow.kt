@@ -81,7 +81,7 @@ internal fun PixelArrow(color: Color, down: Boolean, modifier: Modifier = Modifi
 /** Cruceta/teclado: arriba, abajo, izquierda, derecha, A (aceptar) y B (borrar/atrás). */
 internal fun Modifier.gbaKeys(
     onUp: () -> Unit = {}, onDown: () -> Unit = {}, onLeft: () -> Unit = {}, onRight: () -> Unit = {},
-    onA: () -> Unit = {}, onB: () -> Unit = {},
+    onA: () -> Unit = {}, onB: () -> Unit = {}, onSelect: (() -> Unit)? = null,
 ): Modifier = onKeyEvent { e ->
     if (e.type != KeyEventType.KeyDown || e.nativeKeyEvent.repeatCount > 0) return@onKeyEvent false
     when (e.key) {
@@ -91,6 +91,7 @@ internal fun Modifier.gbaKeys(
         Key.DirectionRight -> onRight()
         Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.ButtonA, Key.Z -> onA()
         Key.Backspace, Key.ButtonB, Key.X, Key.Escape -> onB()
+        Key.ButtonSelect -> onSelect?.invoke() ?: return@onKeyEvent false
         else -> return@onKeyEvent false
     }
     true

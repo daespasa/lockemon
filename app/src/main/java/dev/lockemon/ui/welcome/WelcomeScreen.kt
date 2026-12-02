@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.LocalAutofill
 import androidx.compose.ui.platform.LocalAutofillTree
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -185,12 +184,11 @@ fun WelcomeScreen(
 /** Foco circular del laboratorio con el sprite centrado, a escala entera. */
 @Composable
 private fun Spotlight(sprite: String, modifier: Modifier) {
-    // Algo por debajo del centro: menos hueco entre el sprite y el diálogo.
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = BiasAlignment(0f, 0.6f)) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val density = LocalDensity.current
         val scale = (with(density) { minOf(maxWidth, maxHeight).toPx() } * 0.7f / 80).toInt().coerceAtLeast(1)
         val sizeDp = with(density) { ceil((80 * scale).toDp().value).toInt() }
-        Box(Modifier.size(sizeDp.dp).drawBehind {
+        Box(Modifier.size(sizeDp.dp).testTag("spotlight").drawBehind {
             val r = size.minDimension / 2
             drawCircle(SpotRing, r * 1.12f, center)
             drawCircle(Spot, r, center)

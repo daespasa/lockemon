@@ -127,9 +127,9 @@ class WelcomeScreenTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent(screen)
         toName()
-        compose.onNodeWithTag("keyboardValue").assertTextEquals("M A Y _ _ _ _")
+        compose.onNodeWithTag("keyboardValue").assertTextEquals("M A Y _ _ _ _ _ _ _ _ _")
         restoration.emulateSavedInstanceStateRestore()
-        compose.onNodeWithTag("keyboardValue").assertTextEquals("M A Y _ _ _ _")
+        compose.onNodeWithTag("keyboardValue").assertTextEquals("M A Y _ _ _ _ _ _ _ _ _")
         compose.onNodeWithTag("cmd-2").performClick()
         say("¡MAY! Apunta tu correo")
     }
@@ -199,5 +199,21 @@ class WelcomeScreenTest {
         assertEquals("No consigo contactar con el servidor. ¿Lo intentamos otra vez?", professorSays(IOException(), true))
         assertEquals("Hmm… no puedo registrar ese correo. ¿Seguro que no tienes ya una cuenta?", professorSays(PocketBaseException(400), true))
         assertEquals("Hmm… esa contraseña no parece correcta.", professorSays(PocketBaseException(400), false))
+    }
+
+    @Test
+    fun trainerNameTwelve() {
+        val f = WelcomeFlow("http://s", WelcomeFlow.Step.Name)
+        assertEquals("ABCDEFGHIJKL", f.typing("ABCDEFGHIJKLMN").name)
+    }
+
+    @Test
+    fun spotlightCentered() {
+        compose.setContent(screen)
+        val spot = compose.onNodeWithTag("spotlight").fetchSemanticsNode().boundsInRoot
+        val dialog = compose.onNodeWithTag("dialogBox").fetchSemanticsNode().boundsInRoot
+        val gapCenter = dialog.top / 2
+        val dp = compose.density.density
+        assert(kotlin.math.abs(spot.center.y - gapCenter) < 40 * dp) { "foco en ${spot.center.y}, hueco centrado en $gapCenter" }
     }
 }
