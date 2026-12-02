@@ -1,6 +1,9 @@
 package dev.lockemon.ui
 
 import android.widget.Toast
+import android.content.Intent
+import dev.lockemon.share.inviteText
+import dev.lockemon.ui.sala.InviteWindow
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 
@@ -302,11 +305,18 @@ private fun AppBody(
                             Box(Modifier.weight(1f)) {
                                 val isAdmin = session?.userId in current.room.admins
                                 val clipboard = LocalClipboardManager.current
+                                var inviting by rememberSaveable(current.room.id) { mutableStateOf(false) }
+                                if (inviting) Dialog(onDismissRequest = { inviting = false }) {
+                                    InviteWindow(current.room.name, current.room.inviteCode, onShare = { text ->
+                                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND)
+                                            .setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Invitar a ${current.room.name}"))
+                                    }, onCopy = {
+                                        clipboard.setText(AnnotatedString(inviteText(current.room.name, current.room.inviteCode)))
+                                        Toast.makeText(context, "Invitación copiada.", Toast.LENGTH_SHORT).show()
+                                    }, onClose = { inviting = false })
+                                }
                                 if (tab == 0) DiarioScreen(current, gameData, onRooms = { roomId = null }, onOptions = { settings = true },
-                                    onShareCode = {
-                                        clipboard.setText(AnnotatedString(current.room.inviteCode))
-                                        Toast.makeText(context, "Código copiado.", Toast.LENGTH_SHORT).show()
-                                    }, onGift = if (!isAdmin) null else { memberId, edit ->
+                                    onShareCode = { inviting = true }, onGift = if (!isAdmin) null else { memberId, edit ->
                                     act { PendingEditsRepository(pb).send(current.room.id, memberId, edit) }
                                 }) {
                                     if (me == null) {

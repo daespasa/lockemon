@@ -64,6 +64,8 @@ dependencies {
     implementation(libs.core.splashscreen)
     baselineProfile(project(":baselineprofile"))
     implementation(libs.libretrodroid)
+    implementation(libs.zxing.core)
+    implementation(libs.code.scanner)
     implementation(libs.work.runtime)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)
