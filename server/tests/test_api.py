@@ -381,10 +381,10 @@ class ApiTest(unittest.TestCase):
     def test_second_hall_of_fame_does_not_change_result(self):
         _, tok, r = self.room_with_rules()
         _, tok2, mb = self.join_room(r["room"])
-        self.upload(tok, r["member"], self.summary(party=self.mons(1)))
-        self.upload(tok2, mb, self.summary(party=self.mons(5, tid=7), tid=7))
-        self.upload(tok, r["member"], self.summary(party=self.mons(1), hall_of_fame=True))
-        self.upload(tok2, mb, self.summary(party=self.mons(5, tid=7), tid=7, hall_of_fame=True))
+        self.upload(tok, r["member"], self.summary(party=self.mons(1), badges=8))
+        self.upload(tok2, mb, self.summary(party=self.mons(5, tid=7), tid=7, badges=8))
+        self.upload(tok, r["member"], self.summary(party=self.mons(1), badges=8, hall_of_fame=True))
+        self.upload(tok2, mb, self.summary(party=self.mons(5, tid=7), tid=7, badges=8, hall_of_fame=True))
         self.assertEqual(self.get("rooms", r["room"])["result"]["winner"], r["member"])
         self.assertEqual(len(self.events(r["room"], "locke_end")), 1)
         self.assertFalse(self.get("members", mb)["hall_of_fame"])
@@ -406,6 +406,18 @@ class ApiTest(unittest.TestCase):
         self.upload(tok, r["member"], self.summary(party=torchic))
         self.upload(tok, r["member"], self.summary(party=torchic))
         self.assertEqual(self.get("members", r["member"])["usage"], {"255": 2})
+
+    def test_hall_of_fame_needs_eight_badges_before(self):
+        _, tok, r = self.room_with_rules()
+        self.upload(tok, r["member"], self.summary(party=self.mons(1), badges=7))
+        self.upload(tok, r["member"], self.summary(party=self.mons(1), badges=8, hall_of_fame=True))
+        self.assertEqual(self.get("rooms", r["room"])["status"], "playing")
+
+    def test_party_over_six_rejected(self):
+        _, tok, r = self.room_with_rules()
+        s, out = call("POST", "/api/collections/snapshots/records",
+                      {"member": r["member"], "summary": {"saveIndex": 1, **self.summary(party=self.mons(*range(1, 8)))}}, tok)
+        self.assertEqual(s, 400, out)
 
     def test_create_room_validates_and_creates_member(self):
         u, tok = self.user()

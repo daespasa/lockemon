@@ -20,6 +20,8 @@ onRecordCreateExecute((e) => {
       const p = app.findRecordsByFilter("snapshots", "member = {:m}", "-@rowid", 1, 0, { m: member.id });
       const prev = p.length ? json(p[0].get("summary")) : null;
 
+      // Un equipo tiene como mucho 6 Pokémon: así ninguna subida puede contar más de 6 muertes de golpe.
+      if (Array.isArray(cur.party) && cur.party.length > 6) throw new BadRequestError("El equipo tiene más de 6 Pokémon");
       if ((!Number.isInteger(cur.saveIndex) || cur.saveIndex < 0 || cur.saveIndex > 0xffffffff)) {
         throw new BadRequestError("El resumen necesita un saveIndex de la partida");
       }
@@ -120,7 +122,8 @@ onRecordCreateExecute((e) => {
           groupOut = left === 0;
         }
         const ending = rules.ending || "hall_of_fame";
-        if (prev && !baseline && cur.hallOfFame === true && !member.getBool("hall_of_fame") &&
+        // El resumen lo manda el móvil: solo cuenta si la partida anterior aceptada ya tenía las 8 medallas.
+        if (prev && !baseline && (prev.badges || 0) >= 8 && cur.hallOfFame === true && !member.getBool("hall_of_fame") &&
             !member.getBool("eliminated") && !groupOut && ending === "hall_of_fame") {
           member.set("hall_of_fame", true);
           events.push(["hall_of_fame", {}]);
