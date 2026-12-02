@@ -110,22 +110,28 @@ fun DiarioScreen(
             GbaWindow(modifier = Modifier.fillMaxWidth().padding(8.dp)) { LazyColumn(Modifier.testTag("playerSheet"), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                 item("profile") {
                     Text(member.name, style = gbaText())
-                    Text("${member.badges} de 8 medallas", style = MaterialTheme.typography.labelLarge)
+                    Text("${member.badges} de 8 medallas", style = gbaText())
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         repeat(8) { i -> MedalBadge(i, got = i < member.badges, Modifier.size(30.dp)) }
                     }
-                    Text("Equipo", style = gbaText())
                 }
                 if (onGift != null) item("gift") {
                     var giving by rememberSaveable(member.memberId) { mutableStateOf(false) }
                     if (giving) GiftSheet(data, member.name.ifBlank { "Entrenador" }, { onGift(member.memberId, it) }, { giving = false })
-                    else InkButton("Dar recompensa", { giving = true })
+                    else MenuWindow(listOf(MenuOption("DAR RECOMPENSA", "gift") { giving = true }), Modifier.padding(bottom = 8.dp))
                 }
-                val party = member.summary?.party.orEmpty()
-                if (party.isEmpty()) item("empty") { Text("Partida sin empezar") }
-                itemsIndexed(party, key = { i, m -> "party-$i-${m.pid}" }) { _, m -> PokemonLine(m, data) }
-                item("losses") { Text("Bajas · ${member.deadPids.size}", Modifier.padding(top = 12.dp), style = gbaText()) }
-                itemsIndexed(member.deadPids, key = { i, pid -> "death-$i-$pid" }) { _, pid -> DeathLine(pid, state.events, member, data) }
+                item("party") {
+                    val party = member.summary?.party.orEmpty()
+                    TabCard("EQUIPO", Section.DIARIO.color, Modifier.fillMaxWidth()) {
+                        if (party.isEmpty()) Text("Partida sin empezar", style = gbaText())
+                        party.forEach { PokemonLine(it, data) }
+                    }
+                }
+                item("losses") {
+                    TabCard("BAJAS · ${member.deadPids.size}", Section.PARTIDA.color, Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                        member.deadPids.forEach { DeathLine(it, state.events, member, data) }
+                    }
+                }
             } }
         }
     }

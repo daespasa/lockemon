@@ -48,7 +48,7 @@ class GiftSheetTest {
         open()
         tap("gift-68")
         tap("option-qty")
-        compose.onNodeWithText("Enviar a Lucía").performClick()
+        tap("menu-send")
         assertEquals(SaveEdit.GiveItem(68, 2), sent)
         compose.onNodeWithText("Enviado. Le llegará al reiniciar su juego.").assertExists()
     }
@@ -60,7 +60,7 @@ class GiftSheetTest {
         compose.onNodeWithTag("giftSearch").performTextInput("torchic")
         tap("gift-280")
         repeat(7) { tap("option-level") }
-        compose.onNodeWithText("Enviar a Lucía").performClick()
+        tap("menu-send")
         assertEquals(SaveEdit.GivePokemon(280, 12), sent)
     }
 
@@ -69,7 +69,21 @@ class GiftSheetTest {
         open()
         tap("tab-egg")
         tap("gift-283")
-        compose.onNodeWithText("Enviar a Lucía").performClick()
+        tap("menu-send")
         assertEquals(SaveEdit.GiveEgg(283), sent)
+    }
+
+    @Test
+    fun searchWithoutAccents() {
+        open()
+        compose.onNodeWithTag("giftSearch").performTextInput("pocion")
+        compose.onNodeWithText("Poción").assertExists()
+    }
+
+    @Test
+    fun sendIsMenuOption() {
+        open()
+        compose.onNodeWithTag("menu-send").assertExists()
+        compose.onNodeWithTag("menu-close-gift").assertExists()
     }
 }

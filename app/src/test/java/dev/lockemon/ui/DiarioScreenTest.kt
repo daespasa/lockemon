@@ -62,7 +62,7 @@ class DiarioScreenTest {
         compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
         compose.onNode(hasScrollToIndexAction()).performScrollToKey("map")
         compose.onNodeWithContentDescription("Dani, 0 medallas").performClick()
-        compose.onNodeWithText("Equipo").assertIsDisplayed()
+        compose.onNodeWithText("EQUIPO").assertIsDisplayed()
         compose.onNode(hasText("Partida sin empezar") and hasAnyAncestor(hasTestTag("playerSheet"))).assertIsDisplayed()
     }
 
@@ -141,9 +141,9 @@ class DiarioScreenTest {
         compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData, onGift = if (admin) ({ _, _ -> }) else null) {} } }
         compose.onNode(hasScrollToIndexAction()).performScrollToKey("map")
         compose.onNodeWithContentDescription("Lucía, 1 medallas").performClick()
-        compose.onNodeWithText("Dar recompensa").assertDoesNotExist()
+        compose.onNodeWithTag("menu-gift").assertDoesNotExist()
         admin = true
-        compose.onNodeWithText("Dar recompensa").assertExists()
+        compose.onNodeWithTag("menu-gift").assertExists()
     }
 
     @Test

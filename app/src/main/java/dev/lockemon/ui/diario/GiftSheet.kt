@@ -32,11 +32,12 @@ import dev.lockemon.gen3.GameData
 import dev.lockemon.gen3.SaveEdit
 import dev.lockemon.ui.ajustes.OptionLine
 import dev.lockemon.ui.ajustes.OptionRow
-import dev.lockemon.ui.gba.GbaWindow
-import dev.lockemon.ui.gba.gbaText
-import dev.lockemon.ui.theme.Ink
-import dev.lockemon.ui.theme.InkButton
-import dev.lockemon.ui.gba.EmeraldFont
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import dev.lockemon.ui.gba.*
+import dev.lockemon.ui.text.matchesSearch
 
 private enum class GiftKind(val tag: String, val label: String) { ITEM("item", "OBJETO"), POKEMON("pokemon", "POKÉMON"), EGG("egg", "HUEVO") }
 
@@ -55,34 +56,50 @@ fun GiftSheet(data: GameData, recipient: String, onSend: (SaveEdit) -> Unit, onC
     val items = remember(data) { data.allItems().sortedBy { it.nameEs } }
     val species = remember(data) { data.allSpecies().sortedBy { it.nationalId } }
     val matches: List<Pair<Int, String>> = remember(kind, query, items, species) {
-        val q = query.trim().lowercase()
         (if (kind == GiftKind.ITEM) items.map { it.gen3Id to it.nameEs } else species.map { it.internalId to it.nameEs })
-            .filter { q.isEmpty() || it.second.lowercase().contains(q) }.take(30)
+            .filter { matchesSearch(it.second, query) }.take(30)
+    }
+
+    fun send() {
+        if (chosen == 0) return
+        onSend(when (kind) {
+            GiftKind.ITEM -> SaveEdit.GiveItem(chosen, qty)
+            GiftKind.POKEMON -> SaveEdit.GivePokemon(chosen, level)
+            GiftKind.EGG -> SaveEdit.GiveEgg(chosen)
+        })
+        sent = true
     }
 
     GbaWindow(modifier = Modifier.fillMaxWidth().testTag("giftSheet")) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("DAR A ${recipient.uppercase()}", style = gbaText())
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GiftKind.entries.forEach { k ->
-                    Text(k.label, style = gbaText().copy(color = if (k == kind) Ink.route else Ink.inkSoft),
+                    val active = k == kind
+                    Text(k.label, style = gbaText().copy(color = if (active) Color.White else GbaInk),
                         modifier = Modifier.heightIn(min = 44.dp).testTag("tab-${k.tag}")
-                            .semantics { selected = k == kind }
-                            .clickable { kind = k; chosen = 0; sent = false })
+                            .background(if (active) Gold else Gold.copy(alpha = 0.35f), SmallTab)
+                            .border(2.dp, GbaInk, SmallTab)
+                            .semantics { selected = active }
+                            .clickable { kind = k; chosen = 0; sent = false }
+                            .padding(horizontal = 10.dp, vertical = 6.dp))
                 }
             }
-            BasicTextField(query, { query = it; sent = false }, singleLine = true,
-                textStyle = TextStyle(fontFamily = EmeraldFont, fontSize = 18.sp, color = Ink.ink), cursorBrush = SolidColor(Ink.ink),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("giftSearch")
-                    .semantics { contentDescription = "Buscar por nombre" },
-                decorationBox = { field -> if (query.isEmpty()) Text("Buscar…", color = Ink.inkSoft); field() })
-            Column {
+            TextBox(Modifier.fillMaxWidth()) {
+                BasicTextField(query, { query = it; sent = false }, singleLine = true,
+                    textStyle = gbaText(), cursorBrush = SolidColor(GbaInk),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("giftSearch")
+                        .semantics { contentDescription = "Buscar por nombre" },
+                    decorationBox = { field -> if (query.isEmpty()) Text("Buscar…", style = gbaText().copy(color = GbaInk.copy(alpha = 0.5f))); field() })
+            }
+            TabCard(if (kind == GiftKind.ITEM) "OBJETOS" else "POKÉMON", Gold, Modifier.fillMaxWidth()) {
+                if (matches.isEmpty()) Text("Nada con ese nombre.", style = gbaText())
                 matches.forEach { (id, name) ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("gift-$id")
                         .semantics(mergeDescendants = true) { selected = id == chosen }
                         .clickable { chosen = id; sent = false }, verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (id == chosen) "▶" else "", Modifier.width(20.dp), style = MaterialTheme.typography.bodyLarge)
-                        Text(name, style = MaterialTheme.typography.bodyLarge)
+                        Text(if (id == chosen) "▶" else "", Modifier.width(24.dp), style = gbaText())
+                        Text(name, style = gbaText())
                     }
                 }
             }
@@ -91,19 +108,12 @@ fun GiftSheet(data: GameData, recipient: String, onSend: (SaveEdit) -> Unit, onC
                 GiftKind.POKEMON -> OptionLine(OptionRow("level", "NIVEL", "$level", step = { level = (level + it).coerceIn(1, 100) }) {}, false) { level = (level % 100) + 1 }
                 GiftKind.EGG -> Unit
             }
-            if (sent) Text("Enviado. Le llegará al reiniciar su juego.", style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InkButton("Enviar a $recipient", {
-                    if (chosen == 0) return@InkButton
-                    onSend(when (kind) {
-                        GiftKind.ITEM -> SaveEdit.GiveItem(chosen, qty)
-                        GiftKind.POKEMON -> SaveEdit.GivePokemon(chosen, level)
-                        GiftKind.EGG -> SaveEdit.GiveEgg(chosen)
-                    })
-                    sent = true
-                }, primary = true)
-                InkButton("Cerrar", onClose)
-            }
+            if (sent) TextBox(Modifier.fillMaxWidth()) { Text("Enviado. Le llegará al reiniciar su juego.", style = gbaText()) }
+            MenuWindow(listOf(MenuOption("ENVIAR A ${recipient.uppercase()}", "send", ::send),
+                MenuOption("CERRAR", "close-gift", onClose)))
         }
     }
 }
+
+private val Gold = Color(0xFFD8A820)
+private val SmallTab = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
