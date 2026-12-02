@@ -1,41 +1,167 @@
 package dev.lockemon.ui.sala
 
+import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import android.net.Uri
 import dev.lockemon.data.RoomDto
-import dev.lockemon.ui.theme.InkButton
+import dev.lockemon.data.RoomState
+import dev.lockemon.ui.gba.*
+
+private val Sky = Color(0xFF58A8B8)
+
+/** Alfabeto de los códigos de invitación del servidor. */
+const val INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+private const val NONE = 0
+private const val JOIN = 1
+private const val NAME = 2
+
+/** Ficha de una sala. Solo lo que ya está en la caché local: la lista no hace una petición por sala. */
+data class RoomCard(val room: RoomDto, val players: Int?, val badges: Int?, val playSeconds: Long?) {
+    val time: String get() = playSeconds?.let { "%d:%02d".format(it / 3600, it / 60 % 60) } ?: "-:--"
+    val description: String get() =
+        "Sala ${room.name}, Esmeralda, jugadores ${players ?: "sin datos"}, medallas ${badges ?: "sin datos"}, tiempo $time"
+
+    companion object {
+        fun of(room: RoomDto, cached: RoomState?): RoomCard {
+            val me = cached?.members?.firstOrNull { it.isMe }
+            return RoomCard(room, cached?.members?.size, me?.badges, me?.summary?.playSeconds)
+        }
+    }
+}
+
+/**
+ * Mis salas como CONTINUAR / NUEVA PARTIDA: una ventana por sala y, debajo, las acciones.
+ * Cruceta y A, o tocar. «Unirse» y «Crear» piden el código o el nombre con el teclado del juego.
+ */
+@Composable
+fun SalaPickerScreen(
+    rooms: List<RoomCard>, busy: Boolean, onRoom: (String) -> Unit, onJoin: (String) -> Unit,
+    onCreate: (String, Uri) -> Unit, onOptions: () -> Unit, onRetry: (() -> Unit)? = null,
+) {
+    var mode by rememberSaveable { mutableIntStateOf(NONE) }
+    var code by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var cursor by rememberSaveable { mutableIntStateOf(0) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) { onCreate(name.trim(), uri); mode = NONE; name = "" }
+    }
+    val actions = buildList {
+        if (onRetry != null) add("VOLVER A CARGAR" to onRetry)
+        add("UNIRSE CON UN CÓDIGO" to { mode = JOIN })
+        add("CREAR SALA" to { mode = NAME })
+        add("OPCIONES" to onOptions)
+    }
+    val total = rooms.size + actions.size
+    fun activate(i: Int) {
+        if (busy) return
+        if (i < rooms.size) onRoom(rooms[i].room.id) else actions[i - rooms.size].second()
+    }
+    BackHandler(enabled = mode != NONE) { mode = NONE }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(mode) { if (mode == NONE) focus.requestFocus() }
+
+    Column(Modifier.fillMaxSize().background(Sky).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (mode == NONE) Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).focusRequester(focus).focusable()
+                .gbaKeys(
+                    onUp = { if (mode == NONE) cursor = (cursor - 1).coerceAtLeast(0) },
+                    onDown = { if (mode == NONE) cursor = (cursor + 1).coerceAtMost(total - 1) },
+                    onA = { if (mode == NONE) activate(cursor) },
+                ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            GbaWindow(modifier = Modifier.fillMaxWidth()) { Text("MIS SALAS", style = gbaText()) }
+            rooms.forEachIndexed { i, card ->
+                Entry(i == cursor, "room-${card.room.id}", card.description, Modifier.fillMaxWidth(), { cursor = i; activate(i) }) {
+                    GbaWindow(modifier = Modifier.weight(1f)) {
+                        Column {
+                            Text(card.room.name.uppercase(), style = gbaText())
+                            Text("JUEGO  ESMERALDA", style = gbaText())
+                            Text("JUGADORES  ${card.players ?: "-"}", style = gbaText())
+                            Text("MEDALLAS  ${card.badges ?: "-"}", style = gbaText())
+                            Text("TIEMPO  ${card.time}", style = gbaText())
+                        }
+                    }
+                }
+            }
+            GbaWindow(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    actions.forEachIndexed { j, (label, _) ->
+                        val i = rooms.size + j
+                        Entry(i == cursor, "action-$j", label, Modifier.fillMaxWidth().heightIn(min = 44.dp), { cursor = i; activate(i) }) {
+                            Text(label, style = gbaText())
+                        }
+                    }
+                }
+            }
+        }
+        when (mode) {
+            JOIN -> Entering(
+                { GbaKeyboard(code, 6, { code = it }, { if (code.length == 6 && !busy) { onJoin(code); mode = NONE; code = "" } },
+                    alphabet = INVITE_ALPHABET, label = "Código") },
+                "Introduce el código de invitación") { mode = NONE }
+            NAME -> Entering(
+                { GbaKeyboard(name, 20, { name = it }, { if (name.isNotBlank()) picker.launch(arrayOf("*/*")) },
+                    label = "Nombre de la sala") },
+                "Pon nombre a la sala; después elegirás la ROM") { mode = NONE }
+        }
+    }
+}
+
+/** Fila con cursor ▶ a la izquierda; tocarla (o A con el cursor encima) la activa. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Entry(
+    active: Boolean, tag: String, description: String, modifier: Modifier, onClick: () -> Unit,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val bring = remember { BringIntoViewRequester() }
+    LaunchedEffect(active) { if (active) bring.bringIntoView() }
+    Row(
+        modifier.bringIntoViewRequester(bring).testTag(tag).semantics { contentDescription = description }
+            .clickable(role = Role.Button, indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(14.dp, 16.dp).testTag(if (active) "cursor-$tag" else "nocursor-$tag")) {
+            if (active) PixelArrow(GbaInk, down = false, Modifier.fillMaxSize())
+        }
+        Spacer(Modifier.width(8.dp))
+        content()
+    }
+}
 
 @Composable
-fun SalaPickerScreen(rooms: List<RoomDto>, busy: Boolean, onRoom: (String) -> Unit, onJoin: (String) -> Unit,
-                     onCreate: (String, Uri) -> Unit, onLogout: () -> Unit, onRetry: (() -> Unit)? = null) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var code by rememberSaveable { mutableStateOf("") }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) onCreate(name.trim(), uri)
-    }
-    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item("title") { Text("Mis salas", style = MaterialTheme.typography.headlineLarge) }
-        if (onRetry != null) item("retry") { InkButton("Volver a cargar salas", onRetry, enabled = !busy) }
-        items(rooms, key = { it.id }) { room ->
-            InkButton(room.name, { onRoom(room.id) }, enabled = !busy,
-                modifier = Modifier.semantics { contentDescription = "Abrir sala ${room.name}" })
-        }
-        item("code") { OutlinedTextField(code, { code = it.take(6).uppercase() }, label = { Text("Código de invitación") }, singleLine = true) }
-        item("join") { InkButton("Unirse a sala", { onJoin(code) }, primary = true, enabled = !busy && code.length == 6) }
-        item("name") { OutlinedTextField(name, { name = it.take(40) }, label = { Text("Nombre de la nueva sala") }, singleLine = true) }
-        item("create") { InkButton("Elegir ROM y crear sala", { picker.launch(arrayOf("*/*")) }, enabled = !busy && name.isNotBlank()) }
-        item("logout") { InkButton("Cerrar sesión", onLogout, enabled = !busy) }
+private fun ColumnScope.Entering(keyboard: @Composable () -> Unit, hint: String, onCancel: () -> Unit) {
+    Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(hint, style = gbaText().copy(color = Color.White))
+        Box(Modifier.weight(1f, fill = false)) { keyboard() }
+        Text("CANCELAR", style = gbaText().copy(color = Color.White),
+            modifier = Modifier.heightIn(min = 44.dp).wrapContentHeight(Alignment.CenterVertically)
+                .clickable(role = Role.Button, onClick = onCancel).padding(horizontal = 8.dp))
     }
 }

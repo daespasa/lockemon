@@ -14,10 +14,12 @@ import androidx.compose.ui.unit.dp
 import dev.lockemon.data.*
 import dev.lockemon.game.*
 import dev.lockemon.gen3.GrowthRate
-import dev.lockemon.ui.ajustes.AjustesScreen
+import dev.lockemon.ui.ajustes.OptionsScreen
+import dev.lockemon.ui.ajustes.ProvideGameOptions
 import dev.lockemon.ui.ajustes.CreditsScreen
 import dev.lockemon.ui.diario.DiarioScreen
 import dev.lockemon.ui.partida.PartidaScreen
+import dev.lockemon.ui.sala.RoomCard
 import dev.lockemon.ui.sala.SalaPickerScreen
 import dev.lockemon.ui.theme.*
 import dev.lockemon.ui.title.TitleGate
@@ -28,6 +30,15 @@ import kotlinx.coroutines.*
 
 @Composable
 fun AppNav() {
+    val context = LocalContext.current.applicationContext
+    val store = remember { OptionsStore(context.optionsDataStore) }
+    val options by store.options.collectAsState(GameOptions())
+    val scope = rememberCoroutineScope()
+    ProvideGameOptions(options) { AppBody(options) { change -> scope.launch { store.update { change } } } }
+}
+
+@Composable
+private fun AppBody(options: GameOptions, saveOptions: (GameOptions) -> Unit) {
     val context = LocalContext.current.applicationContext
     val prefs = remember { context.getSharedPreferences("connection", 0) }
     val debug = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -52,7 +63,7 @@ fun AppNav() {
     var playing by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var listFailed by remember(pb, session, roomId) { mutableStateOf(false) }
-    var rooms by remember(pb, session) { mutableStateOf(emptyList<RoomDto>()) }
+    var rooms by remember(pb, session) { mutableStateOf(emptyList<RoomCard>()) }
     var state by remember(roomId, pb, session) { mutableStateOf<RoomState?>(null) }
     val data by produceState<AssetGameData?>(null, roomId != null) {
         if (roomId != null && value == null) value = withContext(Dispatchers.IO) { AssetGameData(context) }
@@ -116,7 +127,7 @@ fun AppNav() {
         prefs.edit().putString("last/${pb.endpoint}/${user.userId}", id).apply()
         if (!playing) try {
             if (id == null) {
-                rooms = pb.list("rooms", "", RoomDto.serializer(), sort = "name")
+                rooms = pb.list("rooms", "", RoomDto.serializer(), sort = "name").map { RoomCard.of(it, repo.cached(it.id)) }
                 listFailed = false
             } else repo.room(id).collect { state = it }
         } catch (e: Exception) {
@@ -164,17 +175,24 @@ fun AppNav() {
         )
     }) { AppPage(busy) {
         when {
+            credits -> CreditsScreen { credits = false }
+            settings -> OptionsScreen(options, saveOptions, pb.endpoint, { url ->
+                act {
+                    runCatching { auth.logout() }
+                    prefs.edit().putString("server", url).apply()
+                    session = null; playing = false; settings = false; credits = false; roomId = null
+                    pb = PocketBaseClient(url, OkHttp.create())
+                }
+            }, { credits = true }, logout) { settings = false }
             roomId == null -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
                 { name, uri -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension) } },
-                logout,
+                { settings = true },
                 onRetry = if (listFailed) ({ reload++ }) else null)
             current == null || gameData == null -> Column(Modifier.padding(20.dp)) {
                 if (error == null) CircularProgressIndicator()
                 InkButton("Actualizar la sala", { reload++ })
                 InkButton("Volver a mis salas", { roomId = null })
             }
-            credits -> CreditsScreen { credits = false }
-            settings -> AjustesScreen({ credits = true }, logout) { settings = false }
             else -> {
                 val rom = File(context.filesDir, "roms/${current.room.romSha1}.gba")
                 val me = current.members.firstOrNull { it.isMe }

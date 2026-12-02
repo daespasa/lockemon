@@ -24,24 +24,28 @@ private const val UPPER = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZÁÉÍÓÚÜ.-"
 private const val COLS = 7
 private val Highlight = Color(0xFFFFD8A0)
 
-/** Teclado de nombre: cuadrícula de letras (MAYÚS/minús, acentos y ñ), BORRA y FIN. */
+/**
+ * Teclado de nombre: cuadrícula de letras (MAYÚS/minús, acentos y ñ), BORRA y FIN. Con [alphabet]
+ * solo ofrece esos caracteres (sin MAYÚS/minús), p. ej. para un código; [label] es lo que lee TalkBack.
+ */
 @Composable
 fun GbaKeyboard(
     value: String, maxLength: Int, onChange: (String) -> Unit, onDone: () -> Unit,
-    requestFocusOnStart: Boolean = true,
+    requestFocusOnStart: Boolean = true, alphabet: String? = null, label: String = "Nombre",
 ) {
     var upper by remember { mutableStateOf(true) }
     var row by remember { mutableIntStateOf(0) }
     var col by remember { mutableIntStateOf(0) }
-    val letters = if (upper) UPPER else UPPER.lowercase()
+    val letters = alphabet ?: if (upper) UPPER else UPPER.lowercase()
     val letterRows = letters.chunked(COLS)
     val lastRow = letterRows.size // fila de comandos: MAYÚS/minús, BORRA, FIN
-    val rowSize = { r: Int -> if (r == lastRow) 3 else letterRows[r].length }
+    val commands = if (alphabet != null) listOf("BORRA", "FIN") else listOf(if (upper) "minús" else "MAYÚS", "BORRA", "FIN")
+    val rowSize = { r: Int -> if (r == lastRow) commands.size else letterRows[r].length }
 
     fun move(r: Int, c: Int) { row = r.coerceIn(0, lastRow); col = c.coerceIn(0, rowSize(row) - 1) }
     fun type(ch: Char) { if (value.length < maxLength) onChange(value + ch) }
     fun delete() { if (value.isNotEmpty()) onChange(value.dropLast(1)) }
-    fun command(c: Int) = when (c) { 0 -> upper = !upper; 1 -> delete(); else -> onDone() }
+    fun command(c: Int) = when (commands[c]) { "BORRA" -> delete(); "FIN" -> onDone(); else -> upper = !upper }
     fun activate(r: Int, c: Int) { if (r == lastRow) command(c) else type(letterRows[r][c]) }
 
     val focus = remember { FocusRequester() }
@@ -54,7 +58,7 @@ fun GbaKeyboard(
         Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Text((value + "_".repeat((maxLength - value.length).coerceAtLeast(0))).toList().joinToString(" "),
                 style = gbaText(), modifier = Modifier.testTag("keyboardValue").padding(bottom = 8.dp)
-                    .semantics { contentDescription = "Nombre: $value" })
+                    .semantics { contentDescription = "$label: $value" })
             letterRows.forEachIndexed { r, chars ->
                 Row {
                     chars.forEachIndexed { c, ch ->
@@ -63,8 +67,8 @@ fun GbaKeyboard(
                 }
             }
             Row(Modifier.padding(top = 4.dp)) {
-                listOf(if (upper) "minús" else "MAYÚS", "BORRA", "FIN").forEachIndexed { c, label ->
-                    Key(label, "cmd-$c", row == lastRow && c == col, Modifier.widthIn(min = 44.dp).height(44.dp), 6.dp) {
+                commands.forEachIndexed { c, cmd ->
+                    Key(cmd, "cmd-$c", row == lastRow && c == col, Modifier.widthIn(min = 44.dp).height(44.dp), 6.dp) {
                         move(lastRow, c); command(c)
                     }
                 }

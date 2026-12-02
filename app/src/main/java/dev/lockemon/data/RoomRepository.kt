@@ -3,6 +3,7 @@ package dev.lockemon.data
 import dev.lockemon.gen3.SaveSummary
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
@@ -88,6 +89,14 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
     suspend fun join(code: String): String {
         val result = pb.post("/api/lockemon/join", buildJsonObject { put("invite_code", code.trim().uppercase()) })
         return result.getValue("room").jsonPrimitive.content
+    }
+
+    /** Última copia local de la sala (sin red); null si nunca se abrió o no se puede leer. */
+    suspend fun cached(roomId: String): RoomState? = withContext(Dispatchers.IO) {
+        val userId = pb.session?.userId ?: return@withContext null
+        db.roomCache().get(pb.endpoint, userId, roomId)?.let {
+            runCatching { json.decodeFromString(RoomState.serializer(), it.stateJson) }.getOrNull()
+        }
     }
 
     fun room(roomId: String): Flow<RoomState> = flow {

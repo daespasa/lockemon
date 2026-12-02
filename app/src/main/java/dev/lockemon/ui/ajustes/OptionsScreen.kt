@@ -1,0 +1,182 @@
+package dev.lockemon.ui.ajustes
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.lockemon.data.ButtonSize
+import dev.lockemon.data.GameOptions
+import dev.lockemon.data.LocalGameOptions
+import dev.lockemon.ui.gba.*
+import dev.lockemon.ui.theme.Lexend
+import dev.lockemon.ui.welcome.validServer
+
+/** Aplica las opciones al instante a todo lo que lee los CompositionLocal de juego. */
+@Composable
+fun ProvideGameOptions(options: GameOptions, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalGameOptions provides options, LocalFrameStyle provides options.frame,
+        LocalTextSpeed provides options.textSpeed, content = content,
+    )
+}
+
+private val Sky = Color(0xFF58A8B8)
+private val Ink = Color(0xFF383838)
+
+private class OptionRow(val tag: String, val label: String, val value: String? = null,
+                        val step: (Int) -> Unit = {}, val act: () -> Unit)
+
+private fun <E : Enum<E>> Array<E>.cycle(from: E, by: Int) = this[(from.ordinal + by).mod(size)]
+
+private const val LIST = 0
+private const val SERVER = 1
+private const val CONFIRM = 2
+
+/**
+ * OPCIONES como en Esmeralda: etiqueta a la izquierda, valor a la derecha y cursor ▶. Cruceta
+ * izquierda/derecha o ◀ ▶ cambian el valor; A o tocar la fila lo avanza o ejecuta la acción; B vuelve.
+ */
+@Composable
+fun OptionsScreen(
+    options: GameOptions, onChange: (GameOptions) -> Unit, server: String, onServer: (String) -> Unit,
+    onCredits: () -> Unit, onLogout: () -> Unit, onBack: () -> Unit,
+) {
+    var mode by rememberSaveable { mutableIntStateOf(LIST) }
+    var cursor by rememberSaveable { mutableIntStateOf(0) }
+    fun yesNo(v: Boolean) = if (v) "SÍ" else "NO"
+    val rows = listOf(
+        OptionRow("speed", "VELOCIDAD TEXTO", listOf("LENTA", "MEDIA", "RÁPIDA")[options.textSpeed.ordinal],
+            { onChange(options.copy(textSpeed = enumValues<TextSpeed>().cycle(options.textSpeed, it))) }, {}),
+        OptionRow("frame", "MARCO", "TIPO ${options.frame.ordinal + 1}",
+            { onChange(options.copy(frame = enumValues<FrameStyle>().cycle(options.frame, it))) }, {}),
+        OptionRow("sound", "SONIDO", yesNo(options.sound), { onChange(options.copy(sound = !options.sound)) }, {}),
+        OptionRow("buttons", "BOTONES", options.buttons.name,
+            { onChange(options.copy(buttons = enumValues<ButtonSize>().cycle(options.buttons, it))) }, {}),
+        OptionRow("vibration", "VIBRACIÓN", yesNo(options.vibration),
+            { onChange(options.copy(vibration = !options.vibration)) }, {}),
+        OptionRow("server", "SERVIDOR") { mode = SERVER },
+        OptionRow("credits", "CRÉDITOS", act = onCredits),
+        OptionRow("logout", "CERRAR SESIÓN") { mode = CONFIRM },
+        OptionRow("back", "SALIR", act = onBack),
+    )
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(mode) { if (mode == LIST) focus.requestFocus() }
+    BackHandler(enabled = mode != LIST) { mode = LIST }
+    fun activate(row: OptionRow) { if (row.value != null) row.step(1) else row.act() }
+
+    Column(Modifier.fillMaxSize().background(Sky).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GbaWindow(modifier = Modifier.fillMaxWidth()) { Text("OPCIONES", style = gbaText()) }
+        GbaWindow(
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).focusRequester(focus).focusable().gbaKeys(
+                onUp = { if (mode == LIST) cursor = (cursor - 1).coerceAtLeast(0) },
+                onDown = { if (mode == LIST) cursor = (cursor + 1).coerceAtMost(rows.lastIndex) },
+                onLeft = { if (mode == LIST) rows[cursor].step(-1) },
+                onRight = { if (mode == LIST) rows[cursor].step(1) },
+                onA = { if (mode == LIST) activate(rows[cursor]) },
+                onB = { if (mode == LIST) onBack() },
+            ),
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                rows.forEachIndexed { i, row ->
+                    OptionLine(row, i == cursor) { cursor = i; if (mode == LIST) activate(row) }
+                }
+            }
+        }
+        when (mode) {
+            SERVER -> ServerEditor(server, onSave = onServer, onCancel = { mode = LIST })
+            CONFIRM -> {
+                DialogBox(listOf("¿Seguro que quieres cerrar sesión?"), LocalTextSpeed.current, {},
+                    requestFocusOnStart = false)
+                ChoiceMenu(listOf("SÍ", "NO"), { if (it == 0) onLogout() else mode = LIST }, initial = 1)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun OptionLine(row: OptionRow, active: Boolean, onClick: () -> Unit) {
+    val bring = remember { BringIntoViewRequester() }
+    LaunchedEffect(active) { if (active) bring.bringIntoView() }
+    val value = row.value
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).bringIntoViewRequester(bring).testTag("option-${row.tag}")
+            .semantics(mergeDescendants = true) {
+                contentDescription = if (value == null) row.label else "${row.label}, $value"
+                if (value != null) customActions = listOf(
+                    CustomAccessibilityAction("Anterior") { row.step(-1); true },
+                    CustomAccessibilityAction("Siguiente") { row.step(1); true })
+            }
+            .clickable(role = if (value == null) Role.Button else Role.Button, indication = null,
+                interactionSource = remember { MutableInteractionSource() }, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(14.dp, 16.dp)) { if (active) PixelArrow(GbaInk, down = false, Modifier.fillMaxSize()) }
+        Spacer(Modifier.width(8.dp))
+        Text(row.label, style = gbaText(), modifier = Modifier.weight(1f))
+        if (value != null) {
+            Step(left = true) { row.step(-1) }
+            Text(value, style = gbaText(), modifier = Modifier.widthIn(min = 56.dp))
+            Step(left = false) { row.step(1) }
+        }
+    }
+}
+
+/** ◀ o ▶ con zona táctil de 44 dp que se anuncia con el valor, no por separado. */
+@Composable
+private fun Step(left: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(32.dp, 44.dp).clearAndSetSemantics {}
+            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { PixelArrow(GbaInk, down = false, Modifier.size(10.dp, 14.dp).rotate(if (left) 180f else 0f)) }
+}
+
+@Composable
+private fun ServerEditor(server: String, onSave: (String) -> Unit, onCancel: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf(server) }
+    var bad by remember { mutableStateOf(false) }
+    GbaWindow(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("SERVIDOR", style = gbaText())
+            BasicTextField(
+                text, { text = it; bad = false }, singleLine = true,
+                textStyle = TextStyle(fontFamily = Lexend, fontSize = 18.sp, color = Ink),
+                cursorBrush = SolidColor(Ink),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("serverField")
+                    .semantics { contentDescription = "Dirección del servidor" },
+            )
+            Text(if (bad) "La dirección debe ser http o https." else "Cambiar el servidor cierra la sesión.",
+                style = TextStyle(fontFamily = Lexend, fontSize = 14.sp, color = Ink))
+        }
+    }
+    ChoiceMenu(listOf("GUARDAR", "CANCELAR"), {
+        if (it == 1) onCancel() else if (validServer(text)) onSave(text.trim().trimEnd('/')) else bad = true
+    })
+}

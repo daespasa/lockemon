@@ -20,6 +20,7 @@ libretrodroid = { module = "com.github.Swordfish90:LibretroDroid", version = "0.
 work-runtime = { module = "androidx.work:work-runtime-ktx", version = "2.10.0" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 security-crypto = { module = "androidx.security:security-crypto", version = "1.1.0" }
+datastore-preferences = { module = "androidx.datastore:datastore-preferences", version = "1.1.1" }
 androidx-test-core = { module = "androidx.test:core", version = "1.6.1" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
