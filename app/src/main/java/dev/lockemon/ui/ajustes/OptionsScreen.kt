@@ -56,6 +56,7 @@ internal fun <E : Enum<E>> Array<E>.cycle(from: E, by: Int) = this[(from.ordinal
 private const val LIST = 0
 private const val SERVER = 1
 private const val CONFIRM = 2
+private const val CLOSE_LOCKE = 3
 
 /**
  * OPCIONES como en Esmeralda: etiqueta a la izquierda, valor a la derecha y cursor ▶. Cruceta
@@ -65,6 +66,8 @@ private const val CONFIRM = 2
 fun OptionsScreen(
     options: GameOptions, onChange: ((GameOptions) -> GameOptions) -> Unit, server: String, onServer: (String) -> Unit,
     onCredits: () -> Unit, onLogout: () -> Unit, onBack: () -> Unit,
+    /** Solo para el admin de una sala en curso: cierra el locke tras confirmar. */
+    onClose: (() -> Unit)? = null,
 ) {
     var mode by rememberSaveable { mutableIntStateOf(LIST) }
     var cursor by rememberSaveable { mutableIntStateOf(0) }
@@ -82,6 +85,8 @@ fun OptionsScreen(
         OptionRow("server", "SERVIDOR") { mode = SERVER },
         OptionRow("credits", "CRÉDITOS", act = onCredits),
         OptionRow("logout", "CERRAR SESIÓN") { mode = CONFIRM },
+    ) + listOfNotNull(
+        onClose?.let { OptionRow("close", "CERRAR EL LOCKE") { mode = CLOSE_LOCKE } },
         OptionRow("back", "SALIR", act = onBack),
     )
     val focus = remember { FocusRequester() }
@@ -113,6 +118,11 @@ fun OptionsScreen(
                 DialogBox(listOf("¿Seguro que quieres cerrar sesión?"), LocalTextSpeed.current, {},
                     requestFocusOnStart = false)
                 ChoiceMenu(listOf("SÍ", "NO"), { if (it == 0) onLogout() else mode = LIST }, initial = 1)
+            }
+            CLOSE_LOCKE -> {
+                DialogBox(listOf("¿Cerrar el locke? Se queda la clasificación de ahora."), LocalTextSpeed.current, {},
+                    requestFocusOnStart = false)
+                ChoiceMenu(listOf("SÍ", "NO"), { mode = LIST; if (it == 0) onClose?.invoke() }, initial = 1)
             }
         }
     }

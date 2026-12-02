@@ -261,7 +261,9 @@ private fun AppBody(
                     FadeTransition(page) { when (it) {
                         "credits" -> CreditsScreen { credits = false }
                         "settings" -> OptionsScreen(options, saveOptions, pb.endpoint, ::leave, { credits = true },
-                            { leave(pb.endpoint) }) { settings = false }
+                            { leave(pb.endpoint) }, onBack = { settings = false },
+                            onClose = current?.takeIf { st -> !st.room.finished && session?.userId in st.room.admins }
+                                ?.let { st -> { act { repo.close(st.room.id); reload++ } } })
                         "picker" -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
                             { name, uri, rules -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension, rules) } },
                             { settings = true },

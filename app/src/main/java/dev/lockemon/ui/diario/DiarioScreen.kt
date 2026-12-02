@@ -11,6 +11,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.lockemon.data.*
 import dev.lockemon.gen3.GameData
@@ -55,6 +57,7 @@ fun DiarioScreen(state: RoomState, data: GameData, onPlay: () -> Unit) {
                 InkButton("Jugar", onPlay, primary = true)
             }
         }
+        state.room.result?.takeIf { state.room.finished }?.let { result -> item("result") { LockeResult(result, state.members) } }
         item("map") {
             ProgressMap(state.members) { selected = it.memberId }
             GbaWindow(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
@@ -67,6 +70,7 @@ fun DiarioScreen(state: RoomState, data: GameData, onPlay: () -> Unit) {
                 }
             }
         }
+        item("trainers") { Trainers(state) }
         item("today") { Text("Hoy en el grupo", Modifier.padding(top = 18.dp), style = gbaText()) }
         if (feed.first.isEmpty()) item("quiet") { Text("Sin actividad hoy", Modifier.padding(vertical = 10.dp), color = Ink.inkSoft) }
         items(feed.first, key = { "event-${it.id}" }) { EventLine(it, state.members, data) }
@@ -105,17 +109,64 @@ private fun EventLine(event: EventDto, members: List<MemberView>, data: GameData
         "death" -> PixelIcons.grave to "$name perdió a $nickname ($speciesName)."
         "capture" -> PixelIcons.team to "$name capturó a $speciesName."
         "joined" -> PixelIcons.sala to "$name se unió a la sala."
+        "life_lost" -> PixelIcons.minus to "$name pierde una vida. Le quedan ${event.payload["lives"]?.jsonPrimitive?.intOrNull ?: 0}."
+        "eliminated" -> PixelIcons.close to "$name está fuera del locke."
+        "hall_of_fame" -> PixelIcons.cup to "$name entra en el Salón de la Fama."
+        "locke_end" -> PixelIcons.cup to (event.payload["winner"]?.jsonPrimitive?.contentOrNull?.ifBlank { null }
+            ?.let { w -> members.firstOrNull { it.memberId == w }?.name?.ifBlank { null } }
+            ?.let { "Se acabó el locke. Gana $it." } ?: "Se acabó el locke.")
         else -> return
     }
     Line {
         val time = localTime(event.created)
         Text(time?.format(DateTimeFormatter.ofPattern(if (showDate) "dd/MM" else "HH:mm")).orEmpty(),
             Modifier.width(45.dp), style = MaterialTheme.typography.bodySmall, color = Ink.inkSoft)
-        Icon(icon, null, Modifier.size(21.dp), tint = if (event.kind == "death") Ink.alert else Ink.route)
+        Icon(icon, null, Modifier.size(21.dp), tint = if (event.kind in ALERT_KINDS) Ink.alert else Ink.route)
         Column(Modifier.padding(start = 8.dp, top = 6.dp, bottom = 6.dp)) {
             Text(message, style = gbaText())
             if (event.kind == "death") species?.types?.firstOrNull()?.let {
                 Text(typeLabel(it), Modifier.background(Ink.note).padding(horizontal = 4.dp), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+private val ALERT_KINDS = setOf("death", "life_lost", "eliminated")
+
+/** Locke terminado: ganador y clasificación, arriba del Diario. */
+@Composable
+private fun LockeResult(result: RoomResult, members: List<MemberView>) {
+    fun name(id: String) = members.firstOrNull { it.memberId == id }?.name?.ifBlank { null } ?: "Un entrenador"
+    GbaWindow(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("lockeResult")) {
+        Column {
+            Text(if (result.winner.isBlank()) "LOCKE TERMINADO" else "LOCKE TERMINADO · Gana ${name(result.winner)}", style = gbaText())
+            result.ranking.sortedBy { it.place }.forEach { r ->
+                Text("${r.place}. ${name(r.member)} · ${r.badges} medallas · ${r.deaths} muertos",
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+/** Una línea por entrenador con sus vidas (♥ quedan, ♡ perdidas) o «Eliminado». */
+@Composable
+private fun Trainers(state: RoomState) {
+    val rules = state.room.rules
+    Column(Modifier.padding(top = 18.dp)) {
+        Text("Entrenadores", style = gbaText())
+        if (rules?.lives?.mode == "group") state.room.groupLives?.let {
+            Text("Vidas del grupo: $it", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium)
+        }
+        state.members.forEach { m ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(m.name.ifBlank { "Entrenador" }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                m.lives?.takeIf { rules?.lives?.mode != "group" }?.let { left ->
+                    val total = maxOf(rules?.lives?.count ?: left, left)
+                    Text("♥".repeat(left) + "♡".repeat(total - left), color = Ink.alert,
+                        modifier = Modifier.semantics { contentDescription = "$left vidas" })
+                }
+                if (m.eliminated) Text("Eliminado", Modifier.padding(start = 8.dp), color = Ink.alert,
+                    style = MaterialTheme.typography.labelLarge)
             }
         }
     }

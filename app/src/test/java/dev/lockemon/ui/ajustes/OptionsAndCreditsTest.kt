@@ -80,4 +80,19 @@ class OptionsAndCreditsTest {
         }
         assertEquals(listOf(TextSpeed.MID, TextSpeed.FAST, TextSpeed.SLOW, TextSpeed.MID), seen)
     }
+
+    @Test
+    fun closeOnlyForAdmins() {
+        var closed = 0
+        var admin by mutableStateOf(false)
+        compose.setContent {
+            OptionsScreen(GameOptions(), {}, "http://x", {}, {}, {}, {}, onClose = if (admin) ({ closed++ }) else null)
+        }
+        compose.onNodeWithTag("option-close").assertDoesNotExist()
+        admin = true
+        compose.onNodeWithTag("option-close").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithContentDescription("¿Cerrar el locke? Se queda la clasificación de ahora.").assertExists()
+        compose.onNodeWithTag("choice-0").performClick()
+        assertEquals(1, closed)
+    }
 }

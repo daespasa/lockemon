@@ -36,7 +36,16 @@ Publicada en el repositorio privado: `main` incluye toda la fase 1 y la identida
 
 Siguiente: recorrer Diario, Partida y juego con una sala real y girar el móvil en plena partida (pendiente 2), y dar a la variante `release` un servidor con HTTPS (pendiente 4) antes de adjuntar un APK.
 
+## Fase 2 · subproyecto 1: reglamento y final del locke · 2 de diciembre de 2026
+
+[Diseño de la fase 2](superpowers/specs/2026-12-02-fase-2-reglamento-y-entrenador-design.md) y [plan del subproyecto 1](superpowers/plans/2026-12-02-fase-2-reglamento.md), implementado en la rama `fase-2-reglamento` (tareas 1–7). Reglamentos de serie (Ruta tranquila, Nuzlocke clásico, Alto Mando) y opciones avanzadas (vidas, nivel máximo, final) al crear la sala; vidas por jugador o de grupo, eliminación, Salón de la Fama como victoria, clasificación, historial por jugador y cierre del admin. Falta: revisión final de la rama, prueba en el móvil y los subproyectos 2–4 (editor y pendientes, premios y tienda, tarjeta de entrenador).
+
 ## Contratos para las siguientes tareas
+
+- Reglamento (`rooms.rules`, versión 1): lo resuelve `server/pb_hooks/lib/rules.js` a partir de `{ preset, overrides }`. Reglamentos de serie `tranquila`, `clasico` (por defecto) y `altomando`. Claves: `lives {mode none|player|group, count}`, `levelCap {mode free|leader|fixed, level}`, `ending hall_of_fame|admin`, `afterBadge`, `eggEvery`, `randomMonEvery`, `noLegendaries`, `coins`, `shop`, `roulette`. Un override desconocido o fuera de rango da 400 con `rules.<campo>`.
+- `POST /api/lockemon/rooms/{id}/rules` (admin, antes del primer evento de medalla, captura o muerte; si no, 409) y `POST /api/lockemon/rooms/{id}/close` (admin; 409 si ya terminó).
+- Final del locke: gana el primero cuyo resumen trae `hallOfFame` (indicador `FLAG_SYS_GAME_CLEAR`, 0x864) con 8 medallas ya en la partida anterior. `lib/ending.js#finishRoom` guarda `rooms.result {reason, winner, ranking}`, `status = finished`, el evento `locke_end` y una fila de `locke_history` por jugador (visible para uno mismo y quien comparte sala). Eventos nuevos: `life_lost`, `eliminated`, `hall_of_fame`, `locke_end`. `members.usage` cuenta snapshots por especie en el equipo.
+- El servidor rechaza un resumen con más de 6 Pokémon en el equipo.
 
 - Los clientes crean salas mediante `POST /api/lockemon/rooms` y se unen mediante `POST /api/lockemon/join`. El servidor crea el miembro y su evento de entrada.
 - Cada resumen lleva `saveIndex` de la SRAM. PocketBase responde HTTP 409 cuando recibe un índice anterior o duplicado. La cola retira esa subida sin perder un guardado más reciente y guarda un aviso (`upload_conflicts`, Room v3) que la app muestra una vez: «Tu partida es más antigua que la del servidor; pide al admin que la reinicie si has reinstalado la app».

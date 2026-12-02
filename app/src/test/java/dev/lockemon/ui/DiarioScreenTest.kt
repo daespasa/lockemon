@@ -80,4 +80,50 @@ class DiarioScreenTest {
         compose.onNodeWithText("Partida sin empezar").assertExists()
         compose.onNodeWithText("Próximo líder Nv 15").assertExists()
     }
+
+    private fun event(id: String, member: String, kind: String, payload: kotlinx.serialization.json.JsonObject = buildJsonObject {}) =
+        EventDto(id, "r1", member, kind, payload, Instant.now().toString())
+
+    @Test
+    fun showsLivesAndEliminated() {
+        val base = roomFixture()
+        val state = base.copy(members = base.members.mapIndexed { i, m ->
+            when (i) { 1 -> m.copy(lives = 2); 2 -> m.copy(lives = 0, eliminated = true); else -> m }
+        })
+        compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("trainers")
+        compose.onNodeWithText("♥♥", substring = true).assertExists()
+        compose.onNodeWithText("Eliminado").assertExists()
+    }
+
+    @Test
+    fun finishedRoomShowsWinnerAndRanking() {
+        val base = roomFixture()
+        val state = base.copy(room = base.room.copy(status = "finished", result = RoomResult("hall_of_fame", "m1",
+            listOf(RankEntry("m1", 1, 8, 2), RankEntry("m0", 2, 5, 4)))))
+        compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
+        compose.onNodeWithText("Gana Lucía", substring = true).assertExists()
+        compose.onNodeWithText("1. Lucía", substring = true).assertExists()
+        compose.onNodeWithText("2. Dani", substring = true).assertExists()
+    }
+
+    @Test
+    fun lockeEventsHaveCopy() {
+        val base = roomFixture()
+        val events = listOf(
+            event("e1", "m2", "life_lost", buildJsonObject { put("lives", 2) }),
+            event("e2", "m2", "eliminated"),
+            event("e3", "m1", "hall_of_fame"),
+            event("e4", "m1", "locke_end", buildJsonObject { put("reason", "hall_of_fame"); put("winner", "m1") }),
+            event("e5", "m0", "locke_end", buildJsonObject { put("reason", "admin"); put("winner", "") }),
+        )
+        val state = base.copy(events = events + base.events)
+        compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
+        mapOf("e1" to "Marcos pierde una vida. Le quedan 2.", "e2" to "Marcos está fuera del locke.",
+            "e3" to "Lucía entra en el Salón de la Fama.", "e4" to "Se acabó el locke. Gana Lucía.",
+            "e5" to "Se acabó el locke.").forEach { (id, text) ->
+            compose.onNode(hasScrollToIndexAction()).performScrollToKey("event-$id")
+            compose.onNodeWithText(text).assertExists()
+        }
+    }
 }
