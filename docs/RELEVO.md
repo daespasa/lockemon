@@ -30,6 +30,12 @@ Pendiente antes de dar el APK a amigos:
 
 Marca: [`BRAND.md`](../BRAND.md) v2 aprobado. Icono de candado con Pokéball (`2719911`, decisión del usuario asumiendo el riesgo en Google Play) y rótulo LOCKEMON en papel con sombra de tinta (`fae2082`). Propuestas en `diseno/marca/`. No se publica nada hasta terminar la app entera. `MainActivity` no se recrea al girar ni con el modo oscuro (`974197b`).
 
+## Versión 0.1.0 · 2 de diciembre de 2026
+
+Publicada en el repositorio privado: `main` incluye toda la fase 1 y la identidad GBA, con la etiqueta `v0.1.0` y su release sin APK. Licencia GPL-3.0 (obligada además por LibretroDroid) y guías en `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` y `SECURITY.md`. Los commits van solo a nombre de daespasa, sin líneas de coautoría.
+
+Siguiente: recorrer Diario, Partida y juego con una sala real y girar el móvil en plena partida (pendiente 2), y dar a la variante `release` un servidor con HTTPS (pendiente 4) antes de adjuntar un APK.
+
 ## Contratos para las siguientes tareas
 
 - Los clientes crean salas mediante `POST /api/lockemon/rooms` y se unen mediante `POST /api/lockemon/join`. El servidor crea el miembro y su evento de entrada.
