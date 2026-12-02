@@ -83,7 +83,7 @@ bash tools/fetch-core.sh        # descarga el núcleo mGBA con su SHA-256 fijado
 ./gradlew :app:installDebug     # con un móvil o emulador conectado
 ```
 
-La versión de pruebas se conecta a `http://10.0.2.2:8090` en el emulador de Android y a `http://127.0.0.1:8090` en un móvil por USB, tras ejecutar `adb reverse tcp:8090 tcp:8090`. En **Opciones avanzadas** del registro puedes indicar otra dirección.
+La app se conecta por defecto al servidor público, `https://api.lockemon.es`. Para desarrollar con tu servidor local, indica su dirección en **Opciones avanzadas** del registro o en OPCIONES → SERVIDOR: `http://10.0.2.2:8090` desde el emulador de Android, o `http://127.0.0.1:8090` desde un móvil por USB tras ejecutar `adb reverse tcp:8090 tcp:8090`.
 
 ### 3. Jugar
 
