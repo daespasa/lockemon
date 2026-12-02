@@ -6,6 +6,11 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -104,5 +109,28 @@ class GbaComponentsTest {
         compose.onNodeWithTag("keyboardValue").assert(hasContentDescription("Nombre: ÁÑñ"))
         compose.onNodeWithTag("cmd-2").assertHeightIsAtLeast(44.dp).performClick()
         assertEquals(1, done)
+    }
+
+    @Test
+    fun keyboardKeysStayAtLeast44dpOnNarrowPhones() {
+        var width by mutableStateOf(320.dp)
+        compose.setContent { Box(Modifier.width(width)) { GbaKeyboard("", 8, {}, {}) } }
+        val keys = SemanticsMatcher("tecla") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.let { t -> t.startsWith("key-") || t.startsWith("cmd-") } == true
+        }
+        for (w in listOf(320.dp, 360.dp)) {
+            width = w
+            compose.waitForIdle()
+            val nodes = compose.onAllNodes(keys).fetchSemanticsNodes()
+            assertEquals(38, nodes.size) // 35 letras y 3 órdenes
+            val density = compose.density.density
+            for (n in nodes) {
+                val tag = n.config[SemanticsProperties.TestTag]
+                assert(n.boundsInRoot.width >= 44 * density - 0.5f && n.boundsInRoot.height >= 44 * density - 0.5f) {
+                    "$tag mide ${n.boundsInRoot} a $w"
+                }
+                assert(n.boundsInRoot.right <= w.value * density + 0.5f) { "$tag se sale a $w" }
+            }
+        }
     }
 }

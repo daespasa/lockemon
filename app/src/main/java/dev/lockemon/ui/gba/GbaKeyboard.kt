@@ -36,40 +36,50 @@ fun GbaKeyboard(
     var upper by remember { mutableStateOf(true) }
     var row by remember { mutableIntStateOf(0) }
     var col by remember { mutableIntStateOf(0) }
-    val letters = alphabet ?: if (upper) UPPER else UPPER.lowercase()
-    val letterRows = letters.chunked(COLS)
-    val lastRow = letterRows.size // fila de comandos: MAYÚS/minús, BORRA, FIN
-    val commands = if (alphabet != null) listOf("BORRA", "FIN") else listOf(if (upper) "minús" else "MAYÚS", "BORRA", "FIN")
-    val rowSize = { r: Int -> if (r == lastRow) commands.size else letterRows[r].length }
-
-    fun move(r: Int, c: Int) { row = r.coerceIn(0, lastRow); col = c.coerceIn(0, rowSize(row) - 1) }
-    fun type(ch: Char) { if (value.length < maxLength) onChange(value + ch) }
-    fun delete() { if (value.isNotEmpty()) onChange(value.dropLast(1)) }
-    fun command(c: Int) = when (commands[c]) { "BORRA" -> delete(); "FIN" -> onDone(); else -> upper = !upper }
-    fun activate(r: Int, c: Int) { if (r == lastRow) command(c) else type(letterRows[r][c]) }
-
     val focus = remember { FocusRequester() }
-    LaunchedEffect(requestFocusOnStart) { if (requestFocusOnStart) focus.requestFocus() }
-    GbaWindow(modifier = Modifier.focusRequester(focus).focusable().gbaKeys(
-        onUp = { move(row - 1, col) }, onDown = { move(row + 1, col) },
-        onLeft = { move(row, col - 1) }, onRight = { move(row, col + 1) },
-        onA = { activate(row, col) }, onB = ::delete,
-    )) {
-        Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text((value + "_".repeat((maxLength - value.length).coerceAtLeast(0))).toList().joinToString(" "),
-                style = gbaText(), modifier = Modifier.testTag("keyboardValue").padding(bottom = 8.dp)
-                    .semantics { contentDescription = "$label: $value" })
-            letterRows.forEachIndexed { r, chars ->
-                Row {
-                    chars.forEachIndexed { c, ch ->
-                        Key(ch.toString(), "key-$ch", r == row && c == col, Modifier.size(44.dp)) { move(r, c); type(ch) }
+    GbaWindow {
+        // Tantas columnas de 44 dp como quepan (7 como máximo): en móviles estrechos la rejilla gana filas.
+        BoxWithConstraints {
+            val cols = (maxWidth / 44.dp).toInt().coerceIn(1, COLS)
+            val letters = alphabet ?: if (upper) UPPER else UPPER.lowercase()
+            val letterRows = letters.chunked(cols)
+            val lastRow = letterRows.size // fila de comandos: MAYÚS/minús, BORRA, FIN
+            val commands = if (alphabet != null) listOf("BORRA", "FIN") else listOf(if (upper) "minús" else "MAYÚS", "BORRA", "FIN")
+            val rowSize = { r: Int -> if (r == lastRow) commands.size else letterRows[r].length }
+            // Al cambiar el número de columnas (girar el móvil) el cursor puede quedar fuera.
+            val curRow = row.coerceIn(0, lastRow)
+            val curCol = col.coerceIn(0, rowSize(curRow) - 1)
+
+            fun move(r: Int, c: Int) { row = r.coerceIn(0, lastRow); col = c.coerceIn(0, rowSize(row) - 1) }
+            fun type(ch: Char) { if (value.length < maxLength) onChange(value + ch) }
+            fun delete() { if (value.isNotEmpty()) onChange(value.dropLast(1)) }
+            fun command(c: Int) = when (commands[c]) { "BORRA" -> delete(); "FIN" -> onDone(); else -> upper = !upper }
+            fun activate(r: Int, c: Int) { if (r == lastRow) command(c) else type(letterRows[r][c]) }
+
+            LaunchedEffect(requestFocusOnStart) { if (requestFocusOnStart) focus.requestFocus() }
+            Column(
+                Modifier.focusRequester(focus).focusable().gbaKeys(
+                    onUp = { move(curRow - 1, curCol) }, onDown = { move(curRow + 1, curCol) },
+                    onLeft = { move(curRow, curCol - 1) }, onRight = { move(curRow, curCol + 1) },
+                    onA = { activate(curRow, curCol) }, onB = ::delete,
+                ).verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text((value + "_".repeat((maxLength - value.length).coerceAtLeast(0))).toList().joinToString(" "),
+                    style = gbaText(), modifier = Modifier.testTag("keyboardValue").padding(bottom = 8.dp)
+                        .semantics { contentDescription = "$label: $value" })
+                letterRows.forEachIndexed { r, chars ->
+                    Row {
+                        chars.forEachIndexed { c, ch ->
+                            Key(ch.toString(), "key-$ch", r == curRow && c == curCol, Modifier.size(44.dp)) { move(r, c); type(ch) }
+                        }
                     }
                 }
-            }
-            Row(Modifier.padding(top = 4.dp)) {
-                commands.forEachIndexed { c, cmd ->
-                    Key(cmd, "cmd-$c", row == lastRow && c == col, Modifier.widthIn(min = 44.dp).height(44.dp), 6.dp) {
-                        move(lastRow, c); command(c)
+                Row(Modifier.padding(top = 4.dp)) {
+                    commands.forEachIndexed { c, cmd ->
+                        Key(cmd, "cmd-$c", curRow == lastRow && c == curCol, Modifier.widthIn(min = 44.dp).height(44.dp), 6.dp) {
+                            move(lastRow, c); command(c)
+                        }
                     }
                 }
             }
