@@ -1,0 +1,11 @@
+---
+/** Ficha con pestaña del color de su sección (diario, partida, premios o admin). */
+interface Props { color: "diario" | "partida" | "premios" | "admin"; title: string; class?: string }
+const { color, title, class: cls } = Astro.props;
+// En amarillo, el blanco no se lee: tinta, como la pestaña PREMIOS de la app.
+const style = `--c: var(--${color})` + (color === "premios" ? "; --on-c: var(--ink)" : "");
+---
+<section class:list={["tabcard", cls]} style={style}>
+  <h3>{title}</h3>
+  <div><slot /></div>
+</section>

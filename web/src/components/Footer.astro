@@ -1,0 +1,40 @@
+---
+const legal = [
+  { href: "/aviso-legal", label: "Aviso legal" },
+  { href: "/privacidad", label: "Privacidad" },
+  { href: "/condiciones", label: "Condiciones" },
+  { href: "/cookies", label: "Cookies" },
+];
+---
+<footer class="site-footer">
+  <div class="wrap cols">
+    <p class="fan">
+      Lockemon es un proyecto de fans, gratuito, sin relación con Nintendo, Game Freak, Creatures ni
+      The Pokémon Company. No incluye ni descarga juegos: cada uno usa su propia copia.
+    </p>
+    <ul class="links">
+      {legal.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+    </ul>
+    <ul class="links">
+      <li><a href="mailto:daespasa@gmail.com">daespasa@gmail.com</a></li>
+      <li><a href="https://github.com/daespasa/lockemon">Código en GitHub</a></li>
+      <li><a href="https://github.com/daespasa">Daniel Espasa</a></li>
+    </ul>
+    <p class="credits">
+      Letra: Emerald Pixel Vector, de pizzacatz (Unlicense). En la app: sprites de PokeAPI,
+      iconos Pixelarticons, mGBA y LibretroDroid.
+    </p>
+  </div>
+</footer>
+
+<style>
+  .site-footer { background: var(--ink); color: var(--paper); text-shadow: 2px 2px 0 #000; padding-block: calc(var(--px) * 12); margin-top: calc(var(--px) * 16); }
+  .cols { display: grid; gap: calc(var(--px) * 8); }
+  .links { list-style: none; padding: 0; display: grid; }
+  .links a { display: inline-flex; align-items: center; min-height: 44px; }
+  .credits { font-size: 16px; text-shadow: 1px 1px 0 #000; }
+  @media (min-width: 900px) {
+    .cols { grid-template-columns: 2fr 1fr 1fr; }
+    .credits { grid-column: 1 / -1; }
+  }
+</style>

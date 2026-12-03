@@ -1,0 +1,132 @@
+/* Ventanas Esmeralda (DESIGN.md) para la web. Un píxel GBA = --px; la letra tiene 16 píxeles por em
+   y se usa a múltiplos de 16 px para que cada píxel de la letra caiga en píxeles enteros. */
+
+@font-face {
+  font-family: "Emerald";
+  src: url("/fonts/emerald_pixel_vector.woff2") format("woff2"),
+    url("/fonts/emerald_pixel_vector.ttf") format("truetype");
+  font-display: swap;
+}
+
+:root {
+  --sky: #58a8b8;
+  --ink: #383838;
+  --shadow: #b8b8c0;
+  --paper: #f2f4ee;
+  --tag: #f8d030;
+  --diario: #48a040;
+  --partida: #d85838;
+  --premios: #d8a820;
+  --admin: #7880a0;
+
+  --px: 3px;
+  --t: 32px; /* texto: 2 px por píxel de la letra */
+  --t-big: 48px; /* titulares */
+  --wrap: 1120px;
+  --gutter: calc(var(--px) * 6);
+
+  /* Marcos generados a partir de los anillos de GbaWindow.kt y Windows.kt. */
+  --frame-menu: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='13' height='13' shape-rendering='crispEdges'><path fill='%23484858' d='M2 0h9v13h-9zM0 2h13v9h-13z'/><path fill='%237890C8' d='M2 1h9v11h-9zM1 2h11v9h-11z'/><path fill='%23D8E0F8' d='M4 3h5v7h-5zM3 4h7v5h-7z'/><path fill='%23FFFFFF' d='M5 4h3v5h-3zM4 5h5v3h-5z'/></svg>");
+  --frame-text: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='13' height='13' shape-rendering='crispEdges'><path fill='%23285850' d='M2 0h9v13h-9zM0 2h13v9h-13z'/><path fill='%2358C8B0' d='M2 1h9v11h-9zM1 2h11v9h-11z'/><path fill='%23C8F0E8' d='M4 3h5v7h-5zM3 4h7v5h-7z'/><path fill='%23FFFFFF' d='M5 4h3v5h-3zM4 5h5v3h-5z'/></svg>");
+  --frame-sign: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='11' height='11' shape-rendering='crispEdges'><path fill='%236A4A28' d='M1 0h9v11h-9zM0 1h11v9h-11z'/><path fill='%23E8D8A8' d='M2 1h7v9h-7zM1 2h9v7h-9z'/><path fill='%239A7848' d='M3 2h5v7h-5zM2 3h7v5h-7z'/><path fill='%23F8F0D8' d='M4 3h3v5h-3zM3 4h5v3h-5z'/></svg>");
+  --cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='4' height='7' shape-rendering='crispEdges'><path fill='%23383838' d='M0 0h1v7h-1zM1 1h1v5h-1zM2 2h1v3h-1zM3 3h1v1h-1z'/></svg>");
+  --more: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='7' height='4' shape-rendering='crispEdges'><path fill='%23E05038' d='M0 0h7v1h-7zM1 1h5v1h-5zM2 2h3v1h-3zM3 3h1v1h-1z'/></svg>");
+}
+
+@media (min-width: 900px) {
+  :root { --px: 4px; --t-big: 64px; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { background: var(--paper); color: var(--ink); }
+
+body {
+  margin: 0;
+  font: var(--t) / 1.25 "Emerald", ui-monospace, monospace;
+  text-shadow: 2px 2px 0 var(--shadow);
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+}
+
+h1, h2, h3, p, ul, ol { margin: 0; }
+h1, h2 { font-size: var(--t-big); font-weight: normal; line-height: 1.1; text-shadow: calc(var(--t-big) / 16) calc(var(--t-big) / 16) 0 var(--shadow); }
+h3 { font-size: var(--t); font-weight: normal; }
+
+img, svg, video { display: block; max-width: 100%; image-rendering: pixelated; }
+
+a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+a:hover { text-decoration-color: var(--partida); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+.wrap { width: min(100% - 2 * var(--gutter), var(--wrap)); margin-inline: auto; }
+
+.skip { position: absolute; left: var(--gutter); top: -200px; z-index: 10; background: #fff; padding: 8px 12px; }
+.skip:focus { top: 8px; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---- Ventanas ---------------------------------------------------------- */
+
+.window, .textbox, .sign {
+  border: solid transparent;
+  border-width: calc(var(--px) * 4);
+  /* El corte abarca el anillo y la muesca del relleno, así el centro es liso. */
+  border-image: var(--frame-menu) 5 fill / calc(var(--px) * 5) stretch;
+  padding: calc(var(--px) * 3);
+  image-rendering: pixelated;
+}
+.textbox { border-image-source: var(--frame-text); position: relative; }
+.sign {
+  border-width: calc(var(--px) * 3);
+  border-image: var(--frame-sign) 4 fill / calc(var(--px) * 4) stretch;
+}
+
+/* Menú: opciones de 44 px con el cursor ▶ en la elegida. */
+.window :is(ul, ol) { list-style: none; padding: 0; }
+.window li > :is(a, button) {
+  display: flex; align-items: center; gap: calc(var(--px) * 2);
+  min-height: 44px; width: 100%;
+  color: inherit; font: inherit; text-shadow: inherit; text-decoration: none;
+  background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
+}
+.window li > :is(a, button)::before {
+  content: ""; flex: none;
+  width: calc(var(--px) * 4); height: calc(var(--px) * 7);
+  background: var(--cursor) center / 100% 100%;
+  visibility: hidden;
+}
+.window li > :is(a, button):is(:hover, :focus-visible)::before,
+.window[data-cursor]:not(:hover, :focus-within) li:first-child > :is(a, button)::before { visibility: visible; }
+.window li > :is(a, button):focus-visible { outline-offset: 0; }
+
+.textbox[data-more] { padding-right: calc(var(--px) * 12); }
+.textbox[data-more]::after {
+  content: ""; position: absolute; right: calc(var(--px) * 2); bottom: calc(var(--px) * 2);
+  width: calc(var(--px) * 7); height: calc(var(--px) * 4);
+  background: var(--more) center / 100% 100%;
+  animation: blink 0.8s steps(1) infinite;
+}
+@keyframes blink { 50% { visibility: hidden; } }
+
+/* Ficha con pestaña: cabecera de color, borde de tinta y sombra dura. */
+.tabcard {
+  background: #f8f8f8;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: var(--px) var(--px) 0 rgb(56 56 56 / 0.35);
+}
+.tabcard > h3 {
+  background: var(--c);
+  color: var(--on-c, #fff);
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.2);
+  border-radius: 4px 4px 0 0;
+  padding: 2px 12px;
+  text-transform: uppercase;
+}
+.tabcard > div { padding: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  html { scroll-behavior: auto; }
+}

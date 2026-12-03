@@ -57,6 +57,7 @@ Hacéis el mismo locke a la vez, con vuestras reglas, y cada uno ve al momento c
 ### Guardrails
 
 - La única marca de Pokémon que entra en la identidad es la Pokéball del símbolo (decisión del 2 de diciembre de 2026, asumiendo el riesgo de retirada en Google Play). Fuera de eso, ninguna pieza (banners, landing, capturas promocionales) usa personajes, logos ni tipografías de Pokémon. Prueba: si quitas el nombre «Lockemon» y alguien cree que es material oficial de Pokémon, la pieza no vale.
+- Excepción en la landing (3 de diciembre de 2026): la letra de Esmeralda (Emerald Pixel Vector) se usa en la web igual que en la app, con el mismo riesgo asumido que la Pokéball. No se añade ninguna otra tipografía ni logo de Pokémon.
 - Siempre visible el aviso: proyecto de fans, gratuito, sin relación con Nintendo, Game Freak, Creatures ni The Pokémon Company.
 - Nunca se insinúa que la app incluye o descarga juegos. Cada jugador usa su propia copia.
 - Nada de anuncios, pagos ni lenguaje de venta («oferta», «premium», «desbloquea»).
@@ -141,6 +142,7 @@ Habla un compañero de partida que lleva el diario del grupo: directo, breve y c
 
 - **Pixelify Sans** (700): logotipo, títulos y números. Alternativa: monoespaciada del sistema. Licencia OFL según Google Fonts, pendiente de comprobar el fichero incluido.
 - **Lexend** (400 y 600): texto corrido, menús y botones. Alternativa: sans-serif del sistema. Licencia OFL según Google Fonts, pendiente de comprobar el fichero incluido.
+- **Emerald Pixel Vector** (de pizzacatz, Unlicense): la letra de Esmeralda que usa la app. Por decisión del usuario del 3 de diciembre de 2026, también se usa en la landing de lockemon.es como excepción, asumiendo el mismo riesgo que la Pokéball del símbolo. Se sirve desde el propio dominio y se acredita en el pie.
 
 ### Art Direction
 

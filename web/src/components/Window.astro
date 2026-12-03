@@ -1,0 +1,6 @@
+---
+/** Menú de acciones con cursor ▶ (MenuWindow). `cursor` deja el ▶ en la primera opción. */
+interface Props { cursor?: boolean; class?: string }
+const { cursor = false, class: cls } = Astro.props;
+---
+<div class:list={["window", cls]} data-cursor={cursor ? "" : undefined}><slot /></div>

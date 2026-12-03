@@ -1,0 +1,47 @@
+---
+import Window from "./Window.astro";
+import { logoSvg, lockSvg } from "../lib/pixels";
+const links = [
+  { href: "/#beta", label: "BETA" },
+  { href: "https://github.com/daespasa/lockemon", label: "GITHUB" },
+];
+---
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href="/" aria-label="Lockemon, inicio">
+      <svg class="lock" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges" set:html={lockSvg} />
+      <svg class="logo" viewBox="0 0 52 10" aria-hidden="true" shape-rendering="crispEdges" set:html={logoSvg} />
+    </a>
+    <nav class="nav-wide" aria-label="Principal">
+      <Window><ul>{links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}</ul></Window>
+    </nav>
+    <details class="nav-menu">
+      <summary>MENÚ</summary>
+      <nav aria-label="Principal">
+        <Window cursor><ul>{links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}</ul></Window>
+      </nav>
+    </details>
+  </div>
+</header>
+
+<style>
+  .site-header { background: var(--sky); border-bottom: var(--px) solid var(--ink); }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: var(--gutter); min-height: calc(var(--px) * 24); position: relative; }
+  .brand { display: flex; align-items: center; gap: calc(var(--px) * 3); min-height: 44px; }
+  .lock { width: calc(var(--px) * 16); height: calc(var(--px) * 16); }
+  .logo { width: calc(var(--px) * 52); height: calc(var(--px) * 10); }
+  .nav-wide { display: none; }
+  .nav-wide ul { display: flex; gap: calc(var(--px) * 6); }
+  .nav-wide :global(.window) { padding-block: 0; }
+  summary {
+    list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center;
+    padding: 0 calc(var(--px) * 4); background: #fff; border: var(--px) solid var(--ink);
+  }
+  summary::-webkit-details-marker { display: none; }
+  details[open] summary { background: var(--tag); }
+  .nav-menu nav { position: absolute; right: 0; top: 100%; z-index: 5; min-width: 60%; }
+  @media (min-width: 640px) {
+    .nav-wide { display: block; }
+    .nav-menu { display: none; }
+  }
+</style>

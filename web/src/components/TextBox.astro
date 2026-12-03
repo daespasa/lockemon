@@ -1,0 +1,6 @@
+---
+/** Caja de texto para avisos y estados. `more` muestra el ▼ que parpadea. */
+interface Props { more?: boolean; class?: string }
+const { more = false, class: cls } = Astro.props;
+---
+<div class:list={["textbox", cls]} data-more={more ? "" : undefined}><slot /></div>

@@ -1,0 +1,53 @@
+---
+import Base from "../layouts/Base.astro";
+import Window from "../components/Window.astro";
+import TextBox from "../components/TextBox.astro";
+import Sign from "../components/Sign.astro";
+import TabCard from "../components/TabCard.astro";
+// Base de la tarea 9: las secciones completas llegan en la tarea 10.
+---
+<Base
+  title="Lockemon: juega tus lockes con tus amigos"
+  description="Crea una sala con tus amigos y jugad el mismo locke a la vez en Esmeralda. Cada captura, cada muerto y cada medalla llega al móvil del resto."
+  path="/"
+>
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <h1>Juega tus lockes con tus amigos.</h1>
+      <TextBox more>
+        <p>Cada uno juega su partida en el móvil. La sala se cuenta sola: capturas, muertos y medallas, al momento.</p>
+      </TextBox>
+      <Window cursor class="hero-menu">
+        <ul>
+          <li><a href="#beta">Ir a la beta</a></li>
+          <li><a href="https://github.com/daespasa/lockemon">Ver el código</a></li>
+        </ul>
+      </Window>
+    </div>
+  </section>
+
+  <section class="wrap demo" id="beta" aria-labelledby="como-va">
+    <Sign><h2 id="como-va">Cómo va</h2></Sign>
+    <div class="cards">
+      <TabCard color="diario" title="Diario"><p>Lucía ha capturado un Zigzagoon en la Ruta 102.</p></TabCard>
+      <TabCard color="partida" title="Partida"><p>Marcos ha perdido a Torchic. A la caja de muertos.</p></TabCard>
+      <TabCard color="premios" title="Premios"><p>Dani gana la medalla Piedra.</p></TabCard>
+      <TabCard color="admin" title="Admin"><p>Crea la sala, pon las reglas y pasa el código.</p></TabCard>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hero { background: var(--sky); padding-block: calc(var(--px) * 16); }
+  .hero-grid { display: grid; gap: calc(var(--px) * 8); }
+  .hero h1 { color: #fff; text-shadow: calc(var(--t-big) / 16) calc(var(--t-big) / 16) 0 var(--ink); }
+  .hero :global(.hero-menu) { justify-self: start; }
+  .demo { display: grid; gap: calc(var(--px) * 8); padding-block: calc(var(--px) * 16); }
+  .demo :global(.sign) { justify-self: start; }
+  .cards { display: grid; gap: calc(var(--px) * 6); }
+  @media (min-width: 900px) {
+    .hero-grid { grid-template-columns: 3fr 2fr; align-items: end; }
+    .hero h1 { grid-column: 1 / -1; }
+    .cards { grid-template-columns: 1fr 1fr; }
+  }
+</style>
