@@ -74,6 +74,7 @@ fun OptionsScreen(
     emulatorPackage: String? = null,
     onEmulatorChange: ((String?, () -> Unit) -> Unit)? = null,
     onLegal: () -> Unit = {},
+    onVersion: () -> Unit = {},
 ) {
     var mode by rememberSaveable { mutableIntStateOf(LIST) }
     var cursor by rememberSaveable { mutableIntStateOf(0) }
@@ -97,6 +98,7 @@ fun OptionsScreen(
         OptionRow("server", "SERVIDOR") { mode = SERVER },
         OptionRow("credits", "CRÉDITOS", act = onCredits),
         OptionRow("legal", "LEGAL", act = onLegal),
+        OptionRow("version", "VERSIÓN", act = onVersion),
         OptionRow("logout", "CERRAR SESIÓN") { mode = CONFIRM },
     ) + listOfNotNull(
         onEmulatorChange?.let { OptionRow("emulator", "EMULADOR") { mode = EMULATOR } },

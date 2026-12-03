@@ -46,6 +46,10 @@ import dev.lockemon.game.*
 import dev.lockemon.gen3.GrowthRate
 import dev.lockemon.ui.ajustes.CreditsScreen
 import dev.lockemon.ui.ajustes.LegalScreen
+import dev.lockemon.ui.ajustes.VersionScreen
+import dev.lockemon.ui.gba.ChoiceMenu
+import dev.lockemon.ui.gba.DialogBox
+import dev.lockemon.ui.gba.LocalTextSpeed
 import dev.lockemon.ui.ajustes.TermsGate
 import dev.lockemon.ui.ajustes.OptionsScreen
 import dev.lockemon.ui.ajustes.ProvideGameOptions
@@ -123,6 +127,17 @@ private fun AppBody(
     var tab by rememberSaveable(roomId) { mutableIntStateOf(0) }
     var credits by rememberSaveable { mutableStateOf(false) }
     var legal by rememberSaveable { mutableStateOf(false) }
+    var versionOpen by rememberSaveable { mutableStateOf(false) }
+    val installed = remember { installedVersion(context) }
+    val updates = remember(pb) { UpdateChecker(pb, prefs, System::currentTimeMillis, installed.first) }
+    // Versión nueva ya descargada y verificada, pendiente de que el jugador acepte instalarla.
+    var update by remember { mutableStateOf<Pair<Release, File>?>(null) }
+    suspend fun findUpdate(force: Boolean): Release? {
+        val release = updates.check(force) ?: return null
+        val file = UpdateWorker.download(context, pb.endpoint, release) ?: throw java.io.IOException("Descarga fallida")
+        update = release to file
+        return release
+    }
     // Condiciones aceptadas por la cuenta; null mientras no se sabe (sin red no se pide nada).
     var terms by remember(pb) { mutableStateOf<String?>(null) }
     // Partida en curso (SHA-1 de la ROM, miembro). Se guarda para seguir en el juego al girar el móvil.
@@ -211,6 +226,11 @@ private fun AppBody(
             if (session != null && roomId == null) roomId = prefs.getString("last/${pb.endpoint}/${session!!.userId}", null)
         } catch (e: Exception) { fail(e) } finally { initialized = true }
         if (session != null) try { auth.refresh(); terms = auth.termsVersion.value } catch (e: Exception) { fail(e) }
+    }
+    // Tras aceptar las condiciones; sin red o sin servidor de versiones se calla y se reintenta en 12 h.
+    LaunchedEffect(pb, session, terms) {
+        if (session == null || terms != Legal.TERMS_VERSION) return@LaunchedEffect
+        try { findUpdate(force = false) } catch (e: CancellationException) { throw e } catch (e: Exception) { }
     }
     LaunchedEffect(pb, session) {
         if (session != null) try { SnapshotUploader.resume(context, pb, db) } catch (e: Exception) { fail(e) }
@@ -339,7 +359,7 @@ private fun AppBody(
         }
     } else AppPage(busy, bars = when {
         credits -> Color.Black
-        legal || settings -> GbaMenuSky
+        legal || versionOpen || settings -> GbaMenuSky
         playing != null && gameData != null -> ConsoleBody
         else -> GbaMenuSky
     }) {
@@ -380,6 +400,7 @@ private fun AppBody(
                 val page = when {
                     credits -> "credits"
                     legal -> "legal"
+                    versionOpen -> "version"
                     profileId != null -> "profile"
                     rulesOpen -> "rules"
                     identityOpen && current != null -> "identity"
@@ -395,6 +416,8 @@ private fun AppBody(
                         "credits" -> CreditsScreen { credits = false }
                         "legal" -> LegalScreen(onDelete = { pb.deleteAccount(it) }, onDeleted = { leave(pb.endpoint) },
                             onBack = { legal = false })
+                        "version" -> VersionScreen(installed.second, { updates.lastCheck }, { findUpdate(force = true) },
+                            onBack = { versionOpen = false })
                         "profile" -> key(profileId) {
                             TrainerScreen(trainer, gameData, editable = session?.userId == profileId,
                                 busy = busy, failed = profileFailed, onRetry = { retryTrainer++ },
@@ -457,7 +480,7 @@ private fun AppBody(
                                 accountId?.let { store.emulator(endpoint, it) }
                             }
                             OptionsScreen(options, ::saveOptions, endpoint, ::leave, { credits = true },
-                                { leave(endpoint) }, onBack = { settings = false }, onLegal = { legal = true },
+                                { leave(endpoint) }, onBack = { settings = false }, onLegal = { legal = true }, onVersion = { versionOpen = true },
                                 onClose = current?.takeIf { st -> game != null && !st.room.finished && session?.userId in st.room.admins }
                                     ?.let { st -> { act { repo.close(st.room.id); reload++ } } },
                                 onRules = current?.let { { rulesEdit = game != null; rulesOpen = true } },
@@ -573,6 +596,19 @@ private fun AppBody(
                 MenuOption("UNIRME", "join-invite") { PendingInvite.code.value = null; act { roomId = repo.join(asking) } },
                 MenuOption("AHORA NO", "skip-invite") { PendingInvite.code.value = null },
             ), requestFocusOnStart = true)
+        }
+    }
+    update?.takeIf { asking == null && error == null && (playing == null || settings) }?.let { (release, file) ->
+        Dialog(onDismissRequest = { update = null }) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DialogBox(listOf("Hay versión nueva (${release.versionName}). ¿Actualizar?"), LocalTextSpeed.current, {},
+                    requestFocusOnStart = false)
+                ChoiceMenu(listOf("SÍ", "LUEGO"), {
+                    // Sin permiso para instalar, el aviso sigue al volver del ajuste del sistema.
+                    if (it != 0 || context.packageManager.canRequestPackageInstalls()) update = null
+                    if (it == 0) installApk(context, file)
+                }, onB = { update = null })
+            }
         }
     }
     error?.let { message ->

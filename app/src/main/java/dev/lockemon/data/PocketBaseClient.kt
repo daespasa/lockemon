@@ -9,7 +9,9 @@ import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.client.statement.*
 import io.ktor.http.*
+import io.ktor.utils.io.jvm.javaio.copyTo
 import io.ktor.utils.io.readUTF8Line
+import java.io.File
 import java.io.Closeable
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -175,6 +177,29 @@ class PocketBaseClient internal constructor(
     /** Borra la cuenta; 400 si la contraseña no es la suya, 429 tras demasiados intentos. */
     suspend fun deleteAccount(password: String) {
         post("/api/lockemon/account/delete", buildJsonObject { put("password", password) })
+    }
+
+    /** Última versión publicada; `null` si el servidor aún no tiene ninguna (404). */
+    suspend fun latestRelease(): Release? = withContext(Dispatchers.IO) {
+        val response = http.get("$endpoint/api/lockemon/app/latest")
+        if (response.status == HttpStatusCode.NotFound) return@withContext null
+        json.decodeFromJsonElement(Release.serializer(), response.objectBody())
+    }
+
+    /** Descarga el APK publicado (requiere sesión) a [target] sin cargarlo en memoria; si falla, lo borra. */
+    suspend fun downloadApk(target: File): Unit = withContext(Dispatchers.IO) {
+        try {
+            http.prepareGet("$endpoint/api/lockemon/app/apk") {
+                authenticate()
+                timeout { requestTimeoutMillis = 10 * 60_000L }
+            }.execute { response ->
+                response.checkStatus()
+                target.outputStream().use { response.bodyAsChannel().copyTo(it) }
+            }
+        } catch (e: Throwable) {
+            target.delete()
+            throw e
+        }
     }
 
     suspend fun post(path: String, body: JsonObject): JsonObject = withContext(Dispatchers.IO) {
