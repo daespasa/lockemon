@@ -1,5 +1,6 @@
 import json
 import os
+import struct
 import time
 import unittest
 import urllib.error
@@ -34,6 +35,54 @@ def call(method, path, body=None, token=None):
             return r.status, json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         return e.code, json.loads(e.read() or b"{}")
+
+
+
+def emerald_sav(summary, previous=None):
+    """Genera sectores sintéticos en memoria para el contrato de subida."""
+    sizes = [3884, 3968, 3968, 3968, 3848] + [3968] * 8 + [2000]
+    sram = bytearray(0x20010)
+    for slot, data in enumerate((summary, previous)):
+        if data is None:
+            continue
+        sections = [bytearray(size) for size in sizes]
+        seconds = data.get("playSeconds", 0)
+        struct.pack_into("<HHHBB", sections[0], 0x0A, data.get("trainerId", 1),
+                         data.get("secretId", 2), seconds // 3600, seconds // 60 % 60, seconds % 60)
+        flags = list(range(0x867, 0x867 + data.get("badges", 0)))
+        if data.get("hallOfFame", False):
+            flags.append(0x864)
+        for flag in flags:
+            offset = 0x1270 + flag // 8
+            sections[1 + offset // 3968][offset % 3968] |= 1 << (flag % 8)
+        for i, section in enumerate(sections):
+            start = slot * 0xE000 + ((i + 3 + slot) % 14) * 0x1000
+            sram[start:start + len(section)] = section
+            total = sum(v[0] for v in struct.iter_unpack("<I", section)) & 0xFFFFFFFF
+            checksum = ((total >> 16) + (total & 0xFFFF)) & 0xFFFF
+            struct.pack_into("<HHII", sram, start + 0xFF4, i, checksum, 0x08012025, data["saveIndex"])
+    return bytes(sram)
+
+
+def send_snapshot(token, member, summary, sav=None):
+    if sav is None:
+        sav = emerald_sav(summary)
+    boundary = uuid.uuid4().hex
+    fields = "".join(
+        f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'
+        for name, value in (("member", member), ("summary", json.dumps(summary)))
+    )
+    header = (f'--{boundary}\r\nContent-Disposition: form-data; name="sav"; filename="game.sav.bin"\r\n'
+              f'Content-Type: application/octet-stream\r\n\r\n')
+    body = fields.encode() + header.encode() + sav + f"\r\n--{boundary}--\r\n".encode()
+    req = urllib.request.Request(BASE + "/api/collections/snapshots/records", body, method="POST",
+                                 headers={"Authorization": token,
+                                          "Content-Type": "multipart/form-data; boundary=" + boundary})
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
 
 
 class ApiTest(unittest.TestCase):
@@ -125,11 +174,9 @@ class ApiTest(unittest.TestCase):
         v, _ = self.user()
         _, mine = self.room_with_member(u)
         _, theirs = self.room_with_member(v)
-        s, _ = call("POST", "/api/collections/snapshots/records",
-                    {"member": theirs["id"], "summary": {"saveIndex": 1}}, tok)
+        s, _ = send_snapshot(tok, theirs["id"], {"saveIndex": 1})
         self.assertEqual(s, 400)
-        s, r = call("POST", "/api/collections/snapshots/records",
-                    {"member": mine["id"], "summary": {"saveIndex": 1}}, tok)
+        s, r = send_snapshot(tok, mine["id"], {"saveIndex": 1})
         self.assertEqual(s, 200, r)
         self.created.append(("snapshots", r["id"]))
 
@@ -150,16 +197,8 @@ class ApiTest(unittest.TestCase):
         room, member = self.room_with_member(u)
         peer_user, peer = self.user()
         self.make("members", {"room": room["id"], "user": peer_user["id"], "emulator_mode": "integrated"})
-        boundary = "xBOUNDARYx"
-        body = (f'--{boundary}\r\nContent-Disposition: form-data; name="member"\r\n\r\n{member["id"]}\r\n'
-                f'--{boundary}\r\nContent-Disposition: form-data; name="summary"\r\n\r\n{{"saveIndex": 1}}\r\n'
-                f'--{boundary}\r\nContent-Disposition: form-data; name="sav"; filename="a.sav.bin"\r\n'
-                f'Content-Type: application/octet-stream\r\n\r\nDATA\r\n--{boundary}--\r\n').encode()
-        req = urllib.request.Request(BASE + "/api/collections/snapshots/records", body, method="POST",
-                                     headers={"Authorization": tok,
-                                              "Content-Type": "multipart/form-data; boundary=" + boundary})
-        with urllib.request.urlopen(req) as r:
-            snap = json.loads(r.read())
+        status, snap = send_snapshot(tok, member["id"], {"saveIndex": 1})
+        self.assertEqual(status, 200, snap)
         self.created.append(("snapshots", snap["id"]))
         url = f"/api/files/snapshots/{snap['id']}/{snap['sav']}"
 
@@ -212,7 +251,7 @@ class ApiTest(unittest.TestCase):
     def upload(self, tok, member, summary):
         self.save_index = getattr(self, "save_index", 0) + 1
         summary = {"saveIndex": self.save_index, **summary}
-        s, r = call("POST", "/api/collections/snapshots/records", {"member": member, "summary": summary}, tok)
+        s, r = send_snapshot(tok, member, summary)
         self.assertEqual(s, 200, r)
         self.created.append(("snapshots", r["id"]))
         return r
@@ -649,14 +688,53 @@ class ApiTest(unittest.TestCase):
         self.upload(tok, r["member"], current)
         for index in (14, 15):
             old = dict(self.summary(), saveIndex=index)
-            status, _ = call("POST", "/api/collections/snapshots/records",
-                             {"member": r["member"], "summary": old}, tok)
+            status, _ = send_snapshot(tok, r["member"], old)
             self.assertEqual(status, 409)
         self.upload(tok, r["member"], dict(current, saveIndex=16))
         self.assertEqual(self.events(r["room"], "death"), [])
         self.assertEqual(self.events(r["room"], "capture"), [])
         _, snaps = call("GET", f"/api/collections/snapshots/records?filter=member='{r['member']}'", token=tok)
         self.assertEqual(snaps["totalItems"], 2)
+
+    def test_requires_an_emerald_save(self):
+        _, tok, r = self.room_via_api()
+        summary = dict(self.summary(), saveIndex=1)
+        path = "/api/collections/snapshots/records"
+        self.assertEqual(call("POST", path, {"member": r["member"], "summary": summary}, tok)[0], 400)
+        self.assertEqual(send_snapshot(tok, r["member"], summary, bytes(0x20000))[0], 400)
+
+    def test_rejects_badges_and_victory_that_do_not_match_the_save(self):
+        _, tok, r = self.room_with_rules()
+        self.upload(tok, r["member"], self.summary(badges=7))
+        real = dict(self.summary(badges=8), saveIndex=2)
+        for field, value in (("badges", 7), ("hallOfFame", True), ("trainerId", 3), ("saveIndex", 3)):
+            status, result = send_snapshot(tok, r["member"], {**real, field: value}, emerald_sav(real))
+            self.assertEqual(status, 400, result)
+            self.assertIn(field, result["message"])
+        self.assertEqual(self.events(r["room"], "badge"), [])
+        self.assertEqual(self.get("rooms", r["room"])["status"], "playing")
+        self.assertEqual(self.get("members", r["member"])["badges"], 7)
+        status, accepted = send_snapshot(tok, r["member"], real, emerald_sav(real))
+        self.assertEqual(status, 200, accepted)
+        self.assertTrue(accepted["progress_verified"])
+        self.assertEqual(self.get("members", r["member"])["badges"], 8)
+
+    def test_uses_the_newest_valid_rotated_save_slot(self):
+        _, tok, r = self.room_via_api()
+        current = dict(self.summary(badges=3), saveIndex=5)
+        older = dict(self.summary(badges=2), saveIndex=4)
+        sav = emerald_sav(older, current)
+        self.assertEqual(send_snapshot(tok, r["member"], older, sav)[0], 400)
+        self.assertEqual(send_snapshot(tok, r["member"], current, sav)[0], 200)
+
+    def test_verifies_the_previous_save_even_if_it_predates_the_migration(self):
+        _, tok, r = self.room_with_rules()
+        first = self.upload(tok, r["member"], self.summary(badges=7))
+        status, result = call("PATCH", f"/api/collections/snapshots/records/{first['id']}",
+                              {"progress_verified": False}, self.admin)
+        self.assertEqual(status, 200, result)
+        self.upload(tok, r["member"], self.summary(badges=8))
+        self.assertEqual(len(self.events(r["room"], "badge")), 1)
 
     def test_snapshot_without_summary_is_400(self):
         _, tok, r = self.room_via_api()
@@ -670,8 +748,7 @@ class ApiTest(unittest.TestCase):
         self.upload(tok, r["member"], dict(self.summary(party=[self.mon(1), self.mon(2)], badges=1), saveIndex=5))
         self.upload(tok, r["member"], dict(self.summary(party=[self.mon(2)], badges=2), saveIndex=6))
         _, before = call("GET", f"/api/collections/members/records/{r['member']}", token=self.admin)
-        s, _ = call("POST", "/api/collections/snapshots/records",
-                    {"member": r["member"], "summary": dict(self.summary(party=[], badges=0), saveIndex=3)}, tok)
+        s, _ = send_snapshot(tok, r["member"], dict(self.summary(party=[], badges=0), saveIndex=3))
         self.assertEqual(s, 409)
         _, after = call("GET", f"/api/collections/members/records/{r['member']}", token=self.admin)
         self.assertEqual((after["badges"], after["dead_pids"]), (before["badges"], before["dead_pids"]))
@@ -730,7 +807,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.events(r["room"], "capture"), [])
 
     def post_snapshot(self, tok, member, summary):
-        s, r = call("POST", "/api/collections/snapshots/records", {"member": member, "summary": summary}, tok)
+        s, r = send_snapshot(tok, member, summary)
         if s == 200:
             self.created.append(("snapshots", r["id"]))
         return s

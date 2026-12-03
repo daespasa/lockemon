@@ -17,12 +17,24 @@ onRecordCreateExecute((e) => {
       // Validar antes de guardar para que un rechazo tampoco deje un fichero SAV.
       const { validateSummary } = require(`${__hooks}/lib/snapshot_validation.js`);
       validateSummary(cur);
+      const { verifyUploadedProgress, readPreviousProgress } = require(`${__hooks}/lib/snapshot_progress.js`);
+      verifyUploadedProgress(snap, cur);
+      snap.set("summary", cur);
+      snap.set("progress_verified", true);
       const p = app.findRecordsByFilter("snapshots", "member = {:m}", "-@rowid", 1, 0, { m: member.id });
       const prev = p.length ? json(p[0].get("summary")) : null;
+      let previousVerified = !!prev && p[0].getBool("progress_verified");
+      if (prev && !previousVerified) {
+        const previousProgress = readPreviousProgress(app, p[0]);
+        if (previousProgress) {
+          Object.assign(prev, previousProgress);
+          previousVerified = true;
+        }
+      }
 
-      // Nueva base (sin eventos): otra partida (cambia el ID de entrenador) o reinicio pedido por el admin.
-      const otherGame = (k) => prev && Number.isInteger(prev[k]) && Number.isInteger(cur[k]) && prev[k] !== cur[k];
-      const baseline = !!prev && (otherGame("trainerId") || otherGame("secretId") || member.getBool("reset_baseline"));
+      // Una snapshot antigua sin un SAV legible no concede premios retroactivos.
+      const otherGame = (k) => prev && Number.isInteger(prev[k]) && prev[k] !== cur[k];
+      const baseline = !!prev && (!previousVerified || otherGame("trainerId") || otherGame("secretId") || member.getBool("reset_baseline"));
       if (prev && Number.isInteger(prev.saveIndex) && !baseline) {
         const delta = (cur.saveIndex - prev.saveIndex) >>> 0;
         if (delta === 0 || delta >= 0x80000000) {
@@ -175,8 +187,8 @@ onRecordCreateExecute((e) => {
           groupOut = left === 0;
         }
         const ending = rules.ending || "hall_of_fame";
-        // El resumen lo manda el móvil: solo cuenta si la partida anterior aceptada ya tenía las 8 medallas.
-        if (prev && !baseline && (prev.badges || 0) >= 8 && cur.hallOfFame === true && !member.getBool("hall_of_fame") &&
+        // Ambos guardados deben acreditar las ocho medallas.
+        if (prev && !baseline && prev.badges === 8 && cur.badges === 8 && cur.hallOfFame === true && !member.getBool("hall_of_fame") &&
             !member.getBool("eliminated") && !groupOut && ending === "hall_of_fame") {
           member.set("hall_of_fame", true);
           events.push(["hall_of_fame", {}]);

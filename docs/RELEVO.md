@@ -167,6 +167,13 @@ Estos proyectos se prepararon en `piloto/coherencia-visual` antes de integrarlos
 - La API pública responde por HTTPS. El panel y la autenticación administrativa se gestionan desde el VPS o por túnel SSH. Se comprobó el acceso desde el host y la lista de IP permitidas en PocketBase. El MFA por correo queda pendiente de un SMTP operativo.
 - El progreso competitivo sigue necesitando una política de verificación o aprobación. La validación de estructura protege el servicio pero el cliente sigue siendo el origen de los datos de juego. Las decisiones de acceso están en `docs/adr/2026-12-03-acceso-a-partidas.md`.
 
+## Progreso contrastado con el SAV · 3 de diciembre de 2026
+
+- El servidor lee la ranura más reciente válida del guardado de Esmeralda. Comprueba medallas, Salón de la Fama, identificadores del entrenador, tiempo e índice de guardado antes de publicar eventos o asignar premios. El APK actual ya adjunta el SAV.
+- La migración 12 marca los registros verificados. El servidor intenta leer el SAV anterior al comparar un registro antiguo. Si faltaba o era ilegible, el siguiente guardado establece la base de comparación sin premios retroactivos.
+- Pasaron 65 pruebas locales. En la copia aislada de producción los dos SAV existentes coincidieron con los resúmenes guardados. La API principal volvió a responder por HTTPS tras aplicar la migración con una copia de restauración verificada.
+- Un SAV editado que siga siendo coherente puede superar el control. Las capturas, el equipo y las bajas todavía se procesan desde el resumen del cliente.
+
 ## Contratos para las siguientes tareas
 
 - Reglamento (`rooms.rules`, versión 1): lo resuelve `server/pb_hooks/lib/rules.js` a partir de `{ preset, overrides }`. Reglamentos de serie `tranquila`, `clasico` (por defecto) y `altomando`. Claves: `lives {mode none|player|group, count}`, `levelCap {mode free|leader|fixed, level}`, `ending hall_of_fame|admin`, `afterBadge`, `eggEvery`, `randomMonEvery`, `noLegendaries`, `coins`, `shop`, `roulette`. Un override desconocido o fuera de rango da 400 con `rules.<campo>`.
