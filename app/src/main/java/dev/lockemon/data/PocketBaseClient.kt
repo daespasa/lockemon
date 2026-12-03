@@ -25,6 +25,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.*
 
+/** Servidor por defecto. Un servidor local se elige en OPCIONES → SERVIDOR. */
+const val PUBLIC_SERVER = "https://api.lockemon.es"
+
 data class Session(val token: String, val userId: String) {
     override fun toString() = "Session(userId=$userId)"
 }

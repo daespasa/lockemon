@@ -90,8 +90,6 @@ fun AppNav(
     ProvideGameOptions(options) { AppBody(options, store, engine, accounts) }
 }
 
-/** Servidor de Lockemon por defecto (Caddy en el VPS, HTTPS de Let's Encrypt). Uno local se pone en OPCIONES → SERVIDOR. */
-const val PUBLIC_SERVER = "https://api.lockemon.es"
 
 @Composable
 private fun AppBody(
@@ -131,7 +129,7 @@ private fun AppBody(
     val installed = remember { installedVersion(context) }
     val updates = remember(pb) { UpdateChecker(pb, prefs, System::currentTimeMillis, installed.first) }
     // Versión nueva ya descargada y verificada, pendiente de que el jugador acepte instalarla.
-    var update by remember { mutableStateOf<Pair<Release, File>?>(null) }
+    var update by rememberSaveable(pb.endpoint) { mutableStateOf<Pair<Release, File>?>(null) }
     suspend fun findUpdate(force: Boolean): Release? {
         val release = updates.check(force) ?: return null
         val file = UpdateWorker.download(context, pb.endpoint, release) ?: throw java.io.IOException("Descarga fallida")
@@ -139,7 +137,7 @@ private fun AppBody(
         return release
     }
     // Condiciones aceptadas por la cuenta; null mientras no se sabe (sin red no se pide nada).
-    var terms by remember(pb) { mutableStateOf<String?>(null) }
+    var terms by remember { mutableStateOf<String?>(null) }
     // Partida en curso (SHA-1 de la ROM, miembro). Se guarda para seguir en el juego al girar el móvil.
     var playing by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     var reload by remember { mutableIntStateOf(0) }
@@ -160,6 +158,8 @@ private fun AppBody(
 
     fun expire() {
         session = null
+        terms = null
+        update = null
         playing = null
         profileId = null
         rulesOpen = false
@@ -306,7 +306,7 @@ private fun AppBody(
     fun signOut(url: String) = act {
         auth.logout()
         session = null; terms = null; playing = null; settings = false; credits = false; legal = false; roomId = null
-        profileId = null; rulesOpen = false
+        profileId = null; rulesOpen = false; update = null
         if (url != pb.endpoint) {
             prefs.edit().putString("server", url).apply()
             pb = PocketBaseClient(url, engine())
@@ -598,7 +598,8 @@ private fun AppBody(
             ), requestFocusOnStart = true)
         }
     }
-    update?.takeIf { asking == null && error == null && (playing == null || settings) }?.let { (release, file) ->
+    update?.takeIf { session != null && terms == Legal.TERMS_VERSION && it.first.isNewerThan(installed.first) &&
+        asking == null && error == null && (playing == null || settings) }?.let { (release, file) ->
         Dialog(onDismissRequest = { update = null }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DialogBox(listOf("Hay versión nueva (${release.versionName}). ¿Actualizar?"), LocalTextSpeed.current, {},

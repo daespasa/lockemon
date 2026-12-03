@@ -54,7 +54,20 @@ class UpdatesTest {
         checker.check(force = false)
         assertNotNull(checker.check(force = true))
         assertEquals(2, requests)
-        assertEquals(now, prefs.getLong("updates/last_check", 0))
+        assertEquals(now, checker.lastCheck)
+    }
+
+    @Test
+    fun changingServerChecksEvenAfterRecentCheck() = runBlocking {
+        UpdateChecker(pb, prefs, { now }, installedCode = 2).check(force = false)
+        PocketBaseClient("https://other.lockemon.test", MockEngine {
+            respond("{}", HttpStatusCode.NotFound)
+        }).use { other ->
+            val checker = UpdateChecker(other, prefs, { now }, installedCode = 2)
+            assertEquals(0L, checker.lastCheck)
+            checker.check(force = false)
+            assertEquals(now, checker.lastCheck)
+        }
     }
 
     @Test

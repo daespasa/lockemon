@@ -30,7 +30,7 @@ import kotlinx.serialization.Serializable
 
 /** Manifiesto de `GET /api/lockemon/app/latest`. */
 @Serializable
-data class Release(val versionCode: Int, val versionName: String, val sha256: String, val size: Long, val notes: String)
+data class Release(val versionCode: Int, val versionName: String, val sha256: String, val size: Long, val notes: String) : java.io.Serializable
 
 fun Release.isNewerThan(installed: Int): Boolean = versionCode > installed
 
@@ -42,15 +42,17 @@ class UpdateChecker(
     private val pb: PocketBaseClient, private val prefs: SharedPreferences,
     private val clock: () -> Long, private val installedCode: Int,
 ) {
+    private val lastCheckKey = if (pb.endpoint == PUBLIC_SERVER) LAST_CHECK else "$LAST_CHECK/${pb.endpoint}"
+
     /** Momento de la última comprobación con respuesta del servidor; 0 si nunca. */
-    val lastCheck: Long get() = prefs.getLong(LAST_CHECK, 0)
+    val lastCheck: Long get() = prefs.getLong(lastCheckKey, 0)
 
     /** La versión publicada si es más nueva que la instalada; `null` si no lo es o no toca comprobar. */
     suspend fun check(force: Boolean): Release? {
         val now = clock()
         if (!force && now - lastCheck in 0 until CHECK_EVERY_MS) return null
         val release = pb.latestRelease()
-        prefs.edit().putLong(LAST_CHECK, now).apply()
+        prefs.edit().putLong(lastCheckKey, now).apply()
         return release?.takeIf { it.isNewerThan(installedCode) }
     }
 }
