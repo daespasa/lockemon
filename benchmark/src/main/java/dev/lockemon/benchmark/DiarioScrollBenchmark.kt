@@ -24,8 +24,7 @@ class DiarioScrollBenchmark {
         setupBlock = {
             killProcess()
             startActivityAndWait(Intent().setClassName(packageName, "dev.lockemon.benchmark.BenchmarkDiarioActivity"))
-            check(device.wait(Until.hasObject(By.text("Liga Hoenn")), 10_000))
-            checkNotNull(device.wait(Until.findObject(By.text("MAPA DE HOENN")), 10_000)).click()
+            check(device.wait(Until.hasObject(By.desc("Mapa de Hoenn")), 10_000))
         },
     ) {
         val x = device.displayWidth / 2

@@ -75,7 +75,7 @@ fun DiarioScreen(
             pinTile(trainer.summary, data, positions[trainer.memberId])?.let { positions[trainer.memberId] = it }
         }
     }
-    var mapOpen by rememberSaveable(state.room.id) { mutableStateOf(false) }
+    var mapOpen by rememberSaveable(state.room.id) { mutableStateOf(true) }
     var trainersOpen by rememberSaveable(state.room.id) { mutableStateOf(false) }
     var todayOpen by rememberSaveable(state.room.id) { mutableStateOf(true) }
     var historyOpen by rememberSaveable(state.room.id) { mutableStateOf(false) }

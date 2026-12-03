@@ -61,6 +61,19 @@ class DiarioScreenTest {
     }
 
     @Test
+    fun mapStartsOpenAndCanBeCollapsed() {
+        compose.setContent { LockemonTheme { DiarioScreen(roomFixture(), TestGameData) {} } }
+        compose.onNodeWithTag("diario-content").performScrollToKey("map")
+        compose.onNodeWithTag("hoenn-map").assertExists()
+
+        val toggle = compose.onNodeWithTag("toggle-map")
+        toggle.performClick()
+        compose.onNodeWithTag("hoenn-map").assertDoesNotExist()
+        toggle.performClick()
+        compose.onNodeWithTag("hoenn-map").assertExists()
+    }
+
+    @Test
     fun routeRegisterShowsAndFiltersTheSelectedTrainersCaptures() {
         val data = object : GameData by TestGameData {
             override fun routes() = (101..103).map { HoennRoute(it, it - 85, "Ruta $it") }

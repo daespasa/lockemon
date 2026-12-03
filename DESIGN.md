@@ -5,7 +5,7 @@ App Android para jugar lockes de Pokémon con amigos. Se usa con una mano, en ve
 ## Principios
 
 - Un sistema: todo se construye con las ventanas de `ui/gba/`. No hay botones Material ni componentes sueltos.
-- La ubicación, el próximo rival y la actividad de hoy quedan a la vista. El mapa, los entrenadores y el historial se abren al tocar.
+- La ubicación, el próximo rival y la actividad de hoy quedan a la vista. El mapa se abre por defecto y se puede plegar. Los entrenadores y el historial se abren al tocar.
 - Poco texto: etiquetas cortas y estados en caja de texto.
 - Los Pokémon y los objetos aparecen con sus sprites originales, a escala entera y sin suavizado.
 - Los marcos se dibujan en píxeles enteros: un píxel GBA mide 3 dp redondeados a px, sin difuminado.

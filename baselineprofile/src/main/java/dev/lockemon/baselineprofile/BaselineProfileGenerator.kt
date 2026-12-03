@@ -22,8 +22,7 @@ class BaselineProfileGenerator {
     @Test
     fun diario() = profile.collect(packageName = "dev.lockemon") {
         startActivityAndWait(Intent().setClassName(packageName, "dev.lockemon.benchmark.BenchmarkDiarioActivity"))
-        check(device.wait(Until.hasObject(By.text("Liga Hoenn")), 10_000))
-        checkNotNull(device.wait(Until.findObject(By.text("MAPA DE HOENN")), 10_000)).click()
+        check(device.wait(Until.hasObject(By.desc("Mapa de Hoenn")), 10_000))
         val x = device.displayWidth / 2
         device.swipe(x, device.displayHeight * 3 / 4, x, device.displayHeight / 3, 24)
         device.waitForIdle()

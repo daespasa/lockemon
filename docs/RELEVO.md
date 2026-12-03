@@ -135,6 +135,11 @@ Misma rama `piloto/coherencia-visual`, sin fusionar ni subir. Cada plan se ejecu
 - La descarga de mGBA para x86_64 devolvió un SHA-256 distinto del fijado. El APK se compiló con los binarios locales de ambas arquitecturas, cuyos SHA-256 coinciden con los del repositorio.
 - Para continuar en el piloto quedan la aplicación de las migraciones 9 y 10 con sus hooks, un guardado con medalla en dos clientes y la comprobación de la tirada y la edición de avatar en ese entorno.
 
+### Mapa abierto al entrar en el Diario · 3 de diciembre de 2026
+
+- El mapa de Hoenn aparece desplegado por defecto y se puede plegar desde su cabecera. Los recorridos de rendimiento esperan a que aparezca el mapa antes de desplazar el Diario.
+- Pasaron 171 pruebas de Android, incluida la de la apertura inicial y el plegado del mapa. Una prueba que requiere una partida real quedó omitida. La revisión en dispositivo queda para el próximo APK del piloto.
+
 ## Contratos para las siguientes tareas
 
 - Reglamento (`rooms.rules`, versión 1): lo resuelve `server/pb_hooks/lib/rules.js` a partir de `{ preset, overrides }`. Reglamentos de serie `tranquila`, `clasico` (por defecto) y `altomando`. Claves: `lives {mode none|player|group, count}`, `levelCap {mode free|leader|fixed, level}`, `ending hall_of_fame|admin`, `afterBadge`, `eggEvery`, `randomMonEvery`, `noLegendaries`, `coins`, `shop`, `roulette`. Un override desconocido o fuera de rango da 400 con `rules.<campo>`.
