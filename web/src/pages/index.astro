@@ -3,27 +3,28 @@ import Base from "../layouts/Base.astro";
 import "../styles/home.css";
 import Phone from "../components/Phone.astro";
 import BetaPanel from "../components/BetaPanel.astro";
+import { chapterIcons } from "../lib/pixels";
 
 const steps = [
   { title: "Crea la sala", text: "Poned las reglas y pasa el código a tus amigos." },
-  { title: "Jugad en paralelo", text: "Cada uno juega en su móvil con su copia de Esmeralda en español." },
-  { title: "Guarda en el juego", text: "El Diario avisa al grupo de tus capturas, muertos y medallas." },
+  { title: "Jugad en paralelo", text: "Jugad en móvil con vuestra copia de Esmeralda." },
+  { title: "Guarda en el juego", text: "El Diario recoge capturas, muertos y medallas." },
 ];
 const features = [
-  { title: "Diario en directo", color: "diario", media: "diario", alt: "Diario de Los de Hoenn con sus entrenadores y los últimos eventos.", text: "Lucía acaba de capturar un Zigzagoon. El grupo lo ve en el Diario en cuanto ella guarda." },
-  { title: "Reglamento y vidas", color: "partida", media: "reglamento", alt: "Pantalla de reglamento con vidas, nivel máximo y final del locke.", text: "Elegid un reglamento o ajustad las reglas. Lockemon lleva las vidas y el progreso." },
-  { title: "Premios por medalla", color: "premios", media: "ruleta", alt: "Pantalla de la ruleta de premios.", text: "Si el reglamento activa la ruleta, cada medalla nueva te da una tirada." },
-  { title: "Recompensas del admin", color: "admin", media: "recompensa", alt: "Selector de recompensas con objetos, Pokémon y huevos.", text: "El admin puede mandar objetos, Pokémon o huevos. Quedan pendientes hasta que abras el juego en Lockemon." },
-  { title: "Mapa y ficha", color: "diario", media: "entrenador", alt: "Ficha de entrenador de la sala de ejemplo.", text: "El mapa de Hoenn muestra por dónde va el grupo. La ficha reúne las medallas y el historial." },
-  { title: "Mundo Locke", color: "diario", media: "mundo", alt: "Mundo Locke con la sala de ejemplo.", text: "Únete a una sala pública, guarda un código para tu grupo o empieza un reto individual." },
-  { title: "Tu emulador", color: "partida", media: "emulador", alt: "Menú de opciones para elegir emulador.", text: "Juega con el emulador integrado o usa el tuyo e importa tu guardado para actualizar el Diario." },
+  { title: "Diario en directo", media: "diario", alt: "Diario de Los de Hoenn con sus entrenadores y los últimos eventos.", text: "Lucía guarda y su Zigzagoon sale en el Diario del grupo." },
+  { title: "Reglamento y vidas", media: "reglamento", alt: "Pantalla de reglamento con vidas, nivel máximo y final del locke.", text: "Elegid un reglamento o ajustad las reglas. Lockemon lleva las vidas y el progreso." },
+  { title: "Premios por medalla", media: "ruleta", alt: "Pantalla de la ruleta de premios.", text: "Si el reglamento activa la ruleta, cada medalla nueva te da una tirada." },
+  { title: "Recompensas del admin", media: "recompensa", alt: "Selector de recompensas con objetos, Pokémon y huevos.", text: "El admin puede mandar objetos, Pokémon o huevos. Quedan pendientes hasta que abras el juego en Lockemon." },
+  { title: "Mapa y ficha", media: "entrenador", alt: "Ficha de entrenador de la sala de ejemplo.", text: "Mira por dónde va el grupo en Hoenn y consulta las medallas de cada entrenador." },
+  { title: "Mundo Locke", media: "mundo", alt: "Mundo Locke con la sala de ejemplo.", text: "Únete a una sala pública, guarda un código para tu grupo o empieza un reto individual." },
+  { title: "Tu emulador", media: "emulador", alt: "Menú de opciones para elegir emulador.", text: "Juega con el emulador integrado o usa el tuyo e importa tu guardado para actualizar el Diario." },
 ] as const;
 const chapters = [
   { id: "diario", label: "Diario", title: "Cada guardado cuenta.", screens: [features[0], features[4]] },
   { id: "partida", label: "Partida", title: "Jugad con vuestras reglas.", screens: [features[1], features[6]] },
   { id: "premios", label: "Premios", title: "Una medalla, una tirada.", screens: [features[2]] },
   { id: "admin", label: "Admin", title: "Organiza tu sala.", screens: [features[3], features[5]] },
-];
+] as const;
 ---
 <Base
   title="Lockemon: juega tus lockes con tus amigos"
@@ -31,6 +32,7 @@ const chapters = [
   path="/"
 >
   <section class="hero" id="inicio">
+    <img class="hero-route" src="/media/ruta.webp" alt="" width="1280" height="854" />
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <h1>Juega tus lockes <span>con tus amigos.</span></h1>
@@ -67,22 +69,27 @@ const chapters = [
       <h2 id="que-hace-title">El locke, a la vista.</h2>
       <div class="explorer" data-explorer>
         <div class="chapter-menu" aria-label="Pantallas de Lockemon" hidden data-chapters>
-          {chapters.map(({ id, label }) => <button type="button" class={`chapter-tab chapter-${id}`} id={`tab-${id}`} aria-controls={`capitulo-${id}`}>{label}</button>)}
+          {chapters.map(({ id, label }) =>
+            <button type="button" class={`chapter-tab chapter-${id}`} id={`tab-${id}`} aria-controls={`capitulo-${id}`}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" shape-rendering="crispEdges">
+                <path fill="currentColor" d={chapterIcons[id]} />
+              </svg>
+              <span>{label}</span>
+            </button>
+          )}
         </div>
         {chapters.map(({ id, title, screens }) =>
           <div id={`capitulo-${id}`} data-chapter class={`chapter chapter-${id}`}>
-            <div class="chapter-copy">
-              <h3>{title}</h3>
-              <dl class="chapter-notes">
-                {screens.map(({ title, text }) => <div><dt>{title}</dt><dd>{text}</dd></div>)}
-              </dl>
-            </div>
+            <h3>{title}</h3>
             <div class="chapter-screens">
-              {screens.map(({ media, alt, title }) =>
-                <Phone poster={`/media/${media}.webp`} alt={alt} caption={title}
+              {screens.map(({ media, alt }) =>
+                <Phone poster={`/media/${media}.webp`} alt={alt}
                   mp4={media === "ruleta" ? "/media/ruleta.mp4" : undefined}
                   webm={media === "ruleta" ? "/media/ruleta.webm" : undefined} />)}
             </div>
+            <dl class="chapter-notes">
+              {screens.map(({ title, text }) => <div><dt>{title}</dt><dd>{text}</dd></div>)}
+            </dl>
           </div>)}
       </div>
     </div>
