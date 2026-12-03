@@ -2,7 +2,9 @@ package dev.lockemon.ui.welcome
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -88,6 +90,9 @@ fun WelcomeScreen(
         flow = next
     }
     fun submit() {
+        if (flow.step == Step.Credentials && flow.registering && !flow.accepted) {
+            go(flow.copy(step = Step.Error, error = ACCEPT_FIRST)); return
+        }
         val sending = flow.submitted()
         if (sending.step != Step.Submitting) return
         checkCredentials(sending.server, sending.email, password, sending.needsRegister)?.let {
@@ -110,7 +115,7 @@ fun WelcomeScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                go(if (registering && e is PocketBaseException && e.status == 400) flow.emailTaken()
+                go(if (registering && e is PocketBaseException && e.status == 400 && !e.isTermsRefusal()) flow.emailTaken()
                     else flow.failed(professorSays(e, registering)))
             }
         }
@@ -159,7 +164,7 @@ fun WelcomeScreen(
                         { go(flow.typing(it)) }, { go(flow.named()) })
                     answering && flow.step == Step.Credentials -> CredentialsWindow(
                         flow, password, { password = it }, { email, srv -> flow = flow.edit(email, srv) },
-                        ::submit, ::back)
+                        { flow = flow.accept(it) }, ::submit, ::back)
                     else -> Spotlight(sprite, shrinkToMap.modifier)
                 }
                 if (answering && flow.step == Step.AskAccount) Box(Modifier.align(Alignment.BottomEnd)) {
@@ -205,7 +210,8 @@ private fun Spotlight(sprite: String, modifier: Modifier) {
 @Composable
 private fun CredentialsWindow(
     flow: WelcomeFlow, password: String, onPassword: (String) -> Unit,
-    onEdit: (email: String, server: String) -> Unit, onSubmit: () -> Unit, onBack: () -> Unit,
+    onEdit: (email: String, server: String) -> Unit, onAccept: (Boolean) -> Unit,
+    onSubmit: () -> Unit, onBack: () -> Unit,
 ) {
     // Abierta si la dirección no vale (vacía o tras el error del profesor sobre ella).
     var advanced by rememberSaveable { mutableStateOf(!validServer(flow.server)) }
@@ -218,6 +224,7 @@ private fun CredentialsWindow(
             Field(password, onPassword, "password", "Contraseña", KeyboardType.Password, ImeAction.Done,
                 autofill = if (flow.registering) AutofillType.NewPassword else AutofillType.Password,
                 hidden = true, onDone = onSubmit)
+            if (flow.registering) TermsRow(flow.accepted, onAccept)
             GbaButton((if (advanced) "▼ " else "▶ ") + "Opciones avanzadas", "advanced",
                 Modifier.semantics { stateDescription = if (advanced) "Abiertas" else "Cerradas" }) { advanced = !advanced }
             if (advanced) {
@@ -275,5 +282,29 @@ private fun GbaButton(label: String, tag: String, modifier: Modifier = Modifier,
         }
         .clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.CenterStart) {
         Text(label, style = gbaText())
+    }
+}
+
+/** Casilla legal: tocar o A la marca; los enlaces abren la web (también enfocables con la cruceta). */
+@Composable
+private fun TermsRow(accepted: Boolean, onAccept: (Boolean) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    fun open(url: String) = context.startActivity(
+        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("terms")
+        .onKeyEvent { e ->
+            (e.type == KeyEventType.KeyDown && e.key == Key.ButtonA && e.nativeKeyEvent.repeatCount == 0).also { if (it) onAccept(!accepted) }
+        }
+        .toggleable(accepted, role = Role.Checkbox, onValueChange = onAccept),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(16.dp).border(2.dp, Ink), contentAlignment = Alignment.Center) {
+            if (accepted) Box(Modifier.size(8.dp).background(Ink))
+        }
+        Spacer(Modifier.width(8.dp))
+        Text("Tengo 14 años o más y acepto las condiciones y la privacidad", style = gbaText())
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        GbaButton("Leer condiciones", "terms-link") { open(dev.lockemon.data.Legal.TERMS) }
+        GbaButton("Leer privacidad", "privacy-link") { open(dev.lockemon.data.Legal.PRIVACY) }
     }
 }

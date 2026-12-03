@@ -89,6 +89,7 @@ class WelcomeScreenTest {
         compose.onNodeWithTag("cmd-2").performClick() // FIN
         say("¡MAY! Apunta tu correo")
         tapDialog(); tapDialog()
+        compose.onNodeWithTag("terms").performClick()
         credentials("may@test.local", "secreto123")
         say("¡Muy bien, MAY!")
         assertEquals(listOf(
@@ -182,6 +183,7 @@ class WelcomeScreenTest {
         toName()
         compose.onNodeWithTag("cmd-2").performClick()
         tapDialog(); tapDialog()
+        compose.onNodeWithTag("terms").performClick()
         credentials("may@test.local", "secreto123")
         say("Parece que ya tienes una cuenta.")
         tapDialog(); tapDialog()
@@ -199,6 +201,45 @@ class WelcomeScreenTest {
         assertEquals("No consigo contactar con el servidor. ¿Lo intentamos otra vez?", professorSays(IOException(), true))
         assertEquals("Hmm… no puedo registrar ese correo. ¿Seguro que no tienes ya una cuenta?", professorSays(PocketBaseException(400), true))
         assertEquals("Hmm… esa contraseña no parece correcta.", professorSays(PocketBaseException(400), false))
+    }
+
+    @Test
+    fun termsCheckboxShownOnlyWhenRegistering() {
+        compose.setContent(screen)
+        toLoginCredentials()
+        compose.onNodeWithTag("terms").assertDoesNotExist()
+    }
+
+    @Test
+    fun registeringShowsCheckboxAndBlocksUntilAccepted() {
+        compose.setContent(screen)
+        toName()
+        compose.onNodeWithTag("cmd-2").performClick()
+        tapDialog(); tapDialog()
+        compose.onNodeWithTag("terms").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Checkbox))
+        credentials("may@test.local", "secreto123")
+        say("Antes, acepta las condiciones.")
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun cannotSubmitRegistrationWithoutAccepting() {
+        val flow = WelcomeFlow("s", step = WelcomeFlow.Step.Credentials, registering = true)
+        assertEquals(WelcomeFlow.Step.Credentials, flow.submitted().step)
+        assertEquals(WelcomeFlow.Step.Submitting, flow.accept(true).submitted().step)
+    }
+
+    @Test
+    fun loginDoesNotNeedAccepting() {
+        assertEquals(WelcomeFlow.Step.Submitting, WelcomeFlow("s", step = WelcomeFlow.Step.Credentials).submitted().step)
+    }
+
+    @Test
+    fun registrationLimitShowsServerMessage() {
+        val msg = "Demasiadas cuentas nuevas desde esta conexión. Prueba mañana."
+        assertEquals(msg, professorSays(PocketBaseException(429, msg), true))
+        assertEquals("Acepta las condiciones para crear la cuenta",
+            professorSays(PocketBaseException(400, "Acepta las condiciones para crear la cuenta"), true))
     }
 
     @Test

@@ -25,6 +25,7 @@ data class WelcomeFlow(
     val email: String = "",
     val error: String? = null,
     val createdFor: String? = null,
+    val accepted: Boolean = false,
 ) {
     enum class Step { Intro, AskAccount, Gender, Name, Credentials, Submitting, Error, EmailTaken, Done }
 
@@ -36,7 +37,8 @@ data class WelcomeFlow(
     fun named() = if (step == Step.Name && name.isNotBlank()) copy(step = Step.Credentials, name = name.trim()) else this
     fun edit(email: String = this.email, server: String = this.server) =
         if (step == Step.Credentials) copy(email = email, server = server) else this
-    fun submitted() = if (step == Step.Credentials) copy(step = Step.Submitting) else this
+    fun accept(value: Boolean) = copy(accepted = value)
+    fun submitted() = if (step == Step.Credentials && (!registering || accepted)) copy(step = Step.Submitting) else this
     /** La cuenta se creó: un reintento con el mismo servidor y correo solo inicia sesión. */
     fun created() = copy(createdFor = accountKey)
     val needsRegister get() = registering && createdFor != accountKey
@@ -73,7 +75,7 @@ data class WelcomeFlow(
          * Un envío a medias vuelve a las credenciales.
          */
         val Saver: Saver<WelcomeFlow, Any> = listSaver(
-            save = { listOf(it.server, it.step.name, it.registering, it.avatar?.name, it.name, it.email, it.error, it.createdFor) },
+            save = { listOf(it.server, it.step.name, it.registering, it.avatar?.name, it.name, it.email, it.error, it.createdFor, it.accepted) },
             restore = {
                 val step = Step.valueOf(it[1] as String)
                 WelcomeFlow(
@@ -82,7 +84,7 @@ data class WelcomeFlow(
                     registering = it[2] as Boolean,
                     avatar = (it[3] as String?)?.let(Avatar::valueOf),
                     name = it[4] as String, email = it[5] as String,
-                    error = it[6] as String?, createdFor = it[7] as String?,
+                    error = it[6] as String?, createdFor = it[7] as String?, accepted = it[8] as Boolean,
                 )
             },
         )
@@ -91,7 +93,9 @@ data class WelcomeFlow(
 
 /** Lo que dice el profesor cuando falla el alta o el inicio de sesión. */
 fun professorSays(e: Throwable, registering: Boolean): String = when {
+    e is PocketBaseException && e.status == 429 && registering && e.serverMessage != null -> e.serverMessage
     e is PocketBaseException && e.status == 429 -> "¡Uf, cuántos intentos! Espera unos segundos y probamos otra vez."
+    e is PocketBaseException && e.status == 400 && registering && e.isTermsRefusal() -> e.serverMessage!!
     e is PocketBaseException && e.status == 400 && registering ->
         "Hmm… no puedo registrar ese correo. ¿Seguro que no tienes ya una cuenta?"
     e is PocketBaseException && e.status == 400 -> "Hmm… esa contraseña no parece correcta."
@@ -117,3 +121,9 @@ fun validServer(server: String): Boolean {
     return address.scheme in setOf("http", "https") && address.host != null &&
         address.userInfo == null && address.query == null && address.fragment == null
 }
+
+/** El servidor rechazó el alta por las condiciones, no por el correo. */
+fun PocketBaseException.isTermsRefusal() = serverMessage?.contains("condiciones") == true
+
+/** Lo que dice el profesor al enviar el alta sin marcar la casilla. */
+const val ACCEPT_FIRST = "Antes, acepta las condiciones."

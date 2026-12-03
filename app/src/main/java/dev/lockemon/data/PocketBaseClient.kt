@@ -29,7 +29,8 @@ data class Session(val token: String, val userId: String) {
 
 data class RealtimeEvent(val topic: String, val action: String, val record: JsonObject)
 
-class PocketBaseException(val status: Int) : IOException("PocketBase HTTP $status")
+/** [serverMessage] es el `message` que devuelve PocketBase o los hooks, si hay cuerpo JSON. */
+class PocketBaseException(val status: Int, val serverMessage: String? = null) : IOException("PocketBase HTTP $status")
 
 internal fun Throwable.isRetryablePocketBaseFailure(): Boolean = when (this) {
     is PocketBaseException -> status == 408 || status == 429 || status in 500..599
@@ -105,6 +106,8 @@ class PocketBaseClient internal constructor(
                 put("passwordConfirm", password)
                 put("name", name)
                 put("avatar", avatar)
+                put("terms_version", Legal.TERMS_VERSION)
+                put("terms_accepted_now", true)
             })
         }.objectBody()
         Unit
@@ -228,8 +231,10 @@ class PocketBaseClient internal constructor(
     }
 
     private suspend fun HttpResponse.objectBody(): JsonObject {
-        checkStatus()
         val text = bodyAsText()
+        if (!status.isSuccess()) throw PocketBaseException(status.value, runCatching {
+            json.parseToJsonElement(text).jsonObject["message"]?.jsonPrimitive?.contentOrNull
+        }.getOrNull())
         return if (text.isBlank()) JsonObject(emptyMap()) else json.parseToJsonElement(text).jsonObject
     }
 
