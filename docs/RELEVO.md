@@ -50,7 +50,7 @@ Siguiente: recorrer Diario, Partida y juego con una sala real y girar el móvil 
 
 ## Preparación del piloto · 2 de diciembre de 2026
 
-- Servidor: el VPS (`/opt/apps/lockemon`) ya tiene los hooks y las migraciones 1–8 idénticos a `main`. `pending_edits` y `locke_history` responden en `api.lockemon.es`. Los errores `1796228115_updated_pending_edits.js` del log son anteriores a `3e24bfd` y no se repiten.
+- Servidor: el VPS (`/opt/apps/lockemon`) ya tenía los hooks y las migraciones 1–8 de la revisión anterior al piloto. `pending_edits` y `locke_history` responden en `api.lockemon.es`. Los errores `1796228115_updated_pending_edits.js` del log son anteriores a `3e24bfd` y no se repiten.
 - Firma: `app/build.gradle.kts` firma el `release` si existen `LOCKEMON_STORE_FILE`, `LOCKEMON_STORE_PASSWORD`, `LOCKEMON_KEY_ALIAS` y `LOCKEMON_KEY_PASSWORD` en `~/.gradle/gradle.properties`. El almacén de claves está en `~/.keystores/lockemon-release.jks` (alias `lockemon`, SHA-256 `CC:9F:FD:61:…:6D:24:09`), fuera de Git. **Si se pierde, los jugadores no podrán actualizar la app sin desinstalarla: guarda una copia fuera del equipo.**
 - `./gradlew :app:assembleRelease` genera `app/build/outputs/apk/release/app-release.apk` (11,6 MB), verificado con `apksigner`. Instalado en el CPH2797 (antes se desinstaló el debug; copia de sus datos en `~/Documentos/lockemon-copias/`). Arranca sin errores.
 - Recorrido con el release (R8) contra `api.lockemon.es` en el CPH2797, manejado por adb (botones de mando con `input gamepad keyevent --duration`; los toques simulados cerca del borde inferior abren la multitarea): registro, sala PILOTO con la ROM BPES y Nuzlocke clásico, el Diario en directo, partida nueva y guardado. Una partida sin Pokémon no se sube, como está previsto. El admin dio un Torchic y una Poción desde «Dar recompensa»; los dos se aplicaron al arrancar el juego y el servidor los marcó `applied`. Snapshot recibida unos 4 s después de guardar. Cero cierres inesperados.
@@ -61,7 +61,7 @@ Siguiente: recorrer Diario, Partida y juego con una sala real y girar el móvil 
 
 ## Antes del piloto · 1. Coherencia visual · 2 de diciembre de 2026
 
-Rama `piloto/coherencia-visual` (worktree `../lockemon-piloto`), sin fusionar en `main`. Plan: `docs/superpowers/plans/2026-12-02-coherencia-visual.md`; diseño de los proyectos 2 a 6 en `docs/superpowers/specs/2026-12-02-antes-del-piloto-design.md`, con un plan para cada uno.
+El trabajo se preparó en `piloto/coherencia-visual` y quedó integrado en `main` el 3 de diciembre. Plan: `docs/superpowers/plans/2026-12-02-coherencia-visual.md`; diseño de los proyectos 2 a 6 en `docs/superpowers/specs/2026-12-02-antes-del-piloto-design.md`, con un plan para cada uno.
 
 - **Implementado:**
   - Ventanas por función en `ui/gba/` (`MenuWindow`, `TextBox`, `SignWindow`, `TabCard`, `InfoTag`) y pestañas `SectionTabs` y `SmallTabs`.
@@ -76,12 +76,12 @@ Rama `piloto/coherencia-visual` (worktree `../lockemon-piloto`), sin fusionar en
 
 ## Antes del piloto · 2 a 6 · 2 de diciembre de 2026
 
-Misma rama `piloto/coherencia-visual`, sin fusionar ni subir. Cada plan se ejecutó tarea a tarea con pruebas que fallaban primero; la revisión final de cada plan es una autorrevisión, no una revisión independiente. Suites al cerrar: `:app:testDebugUnitTest` y `:core-gen3:test` en verde.
+Estos proyectos se prepararon en `piloto/coherencia-visual` antes de integrarlos en `main`. Cada plan se ejecutó tarea a tarea con pruebas que fallaban primero; la revisión final de cada plan es una autorrevisión, no una revisión independiente. Suites al cerrar: `:app:testDebugUnitTest` y `:core-gen3:test` en verde.
 
-- **2. Compartir el código** (`d192054`…`dbd2961`). Al tocar el código se abre INVITAR, con el QR, ENVIAR (menú de compartir del sistema) y COPIAR. Los enlaces `https://lockemon.es/s/<código>` abren la app (App Links verificados en el móvil) y piden confirmación (UNIRME / AHORA NO) antes de unirse. Si no hay sesión, se espera al login. En Mis salas, ESCANEAR UN QR usa el escáner de Google Play Services. En el VPS, `deploy/caddy/lockemon.caddy` sirve `assetlinks.json` y una página `/s/*` para quien no tiene la app; está desplegado (copia en `/opt/proxy/lockemon.caddy.bak-20261202`). Arreglado en el móvil: ENVIAR cerraba la app (faltaba `FLAG_ACTIVITY_NEW_TASK`). Sin probar: escanear el QR con otro móvil.
-- **3. Mapa real de Hoenn** (`93115f9`…`91a9bb9`). `build_assets.py --map-data` añade `sprites/hoenn.webp` (mapa del PokéNav de pret, 248×152) y las tablas `region_sections` y `locations.section`. `HoennMap` lo dibuja a escala entera, con los ocho gimnasios (en color los que tienes) y un pin por jugador en la sección donde guardó. En los interiores se mantiene su última posición. Los jugadores sin partida no tienen pin; su ficha se abre desde ENTRENADORES. Comprobado en el móvil (pin en Villa Raíz).
-- **4. Avance rápido** (`3fe50a9`…`b86823a`). Botón ⏩ junto a la pausa (en horizontal, junto a START) y R2 del mando: 1× → 2× → 4×. La velocidad se guarda en OPCIONES («VELOCIDAD JUEGO») y por encima de 1× no hay sonido. En el móvil el botón cicla y cambia la etiqueta. **Falta comprobar a mano** que el juego acelera, que guardar a 4× sube la partida y que se conserva al girar.
-- **5. Ficha de tus Pokémon** (`a575ea6`…`428db90`). Al tocar un Pokémon (equipo, cajas o el equipo de otro jugador) se abre una ficha de solo lectura con INFO, ESTAD. y MOVS. El paquete añade estadísticas base, potencia y precisión de Gen 3 (pret) y descripciones en español (`--summary-data`). `core-gen3/StatCalc.kt` calcula las estadísticas de los Pokémon de caja. La ejecución original de `RealStatsTest` con una partida de PILOTO comparó el equipo guardado con el cálculo. Limitaciones: atajos L/R pendientes y PP máximo mostrado según el valor base.
+- **2. Compartir el código** (`f074392`…`f5223db`). Al tocar el código se abre INVITAR, con el QR, ENVIAR (menú de compartir del sistema) y COPIAR. Los enlaces `https://lockemon.es/s/<código>` abren la app (App Links verificados en el móvil) y piden confirmación (UNIRME / AHORA NO) antes de unirse. Si no hay sesión, se espera al login. En Mis salas, ESCANEAR UN QR usa el escáner de Google Play Services. En el VPS, `deploy/caddy/lockemon.caddy` sirve `assetlinks.json` y una página `/s/*` para quien no tiene la app; está desplegado (copia en `/opt/proxy/lockemon.caddy.bak-20261202`). Arreglado en el móvil: ENVIAR cerraba la app (faltaba `FLAG_ACTIVITY_NEW_TASK`). Sin probar: escanear el QR con otro móvil.
+- **3. Mapa real de Hoenn** (`238c706`…`f6cadc1`). `build_assets.py --map-data` añade `sprites/hoenn.webp` (mapa del PokéNav de pret, 248×152) y las tablas `region_sections` y `locations.section`. `HoennMap` lo dibuja a escala entera, con los ocho gimnasios (en color los que tienes) y un pin por jugador en la sección donde guardó. En los interiores se mantiene su última posición. Los jugadores sin partida no tienen pin; su ficha se abre desde ENTRENADORES. Comprobado en el móvil (pin en Villa Raíz).
+- **4. Avance rápido** (`561ae9c`…`f0e6616`). Botón ⏩ junto a la pausa (en horizontal, junto a START) y R2 del mando: 1× → 2× → 4×. La velocidad se guarda en OPCIONES («VELOCIDAD JUEGO») y por encima de 1× no hay sonido. En el móvil el botón cicla y cambia la etiqueta. **Falta comprobar a mano** que el juego acelera, que guardar a 4× sube la partida y que se conserva al girar.
+- **5. Ficha de tus Pokémon** (`d727e52`…`9f6ee5b`). Al tocar un Pokémon (equipo, cajas o el equipo de otro jugador) se abre una ficha de solo lectura con INFO, ESTAD. y MOVS. El paquete añade estadísticas base, potencia y precisión de Gen 3 (pret) y descripciones en español (`--summary-data`). `core-gen3/StatCalc.kt` calcula las estadísticas de los Pokémon de caja. La ejecución original de `RealStatsTest` con una partida de PILOTO comparó el equipo guardado con el cálculo. Limitaciones: atajos L/R pendientes y PP máximo mostrado según el valor base.
 - **6. Notificaciones push:** aplazado por decisión del usuario. El plan `2026-12-02-notificaciones.md` queda para más adelante.
 
 ### Verificación del piloto · 3 de diciembre de 2026
@@ -93,7 +93,7 @@ Misma rama `piloto/coherencia-visual`, sin fusionar ni subir. Cada plan se ejecu
 - **Ficha:** abiertas las tres páginas del Torchic de caja de PILOTO. Las pestañas caben y el encabezado muestra un solo nombre. ESTAD. muestra PS 19 y los modificadores de Cauta. MOVS. muestra Arañazo (35/35 PP, potencia 40, precisión 100) y Gruñido. Queda la comparación directa con DATOS dentro del juego cuando Torchic esté en el equipo.
 - **Invitaciones:** Playwright verificó la página de respaldo con un código de prueba y la asociación de `assetlinks.json`. En el CPH2797 el dominio figura como verificado. Falta escanear el QR en otro móvil.
 - **Rendimiento:** la actividad de medición ya usa las pestañas de Ventanas Esmeralda. Compilan el APK optimizado y el generador de perfil. El macrobenchmark cumple ambos objetivos en el CPH2797 con los perfiles existentes. Arranque en frío de 304,3 ms y P90 de `frameOverrunMs` de −4,1 ms. [Resultados](perf/fase-1.md#antes-del-piloto--3-de-diciembre-de-2026).
-- **Siguiente:** probar la bienvenida con un nombre de 12 caracteres y comprobar el evento de medalla en otro cliente. La fusión en `main` y la distribución del APK siguen pendientes.
+- **Siguiente:** probar la bienvenida con un nombre de 12 caracteres y comprobar el evento de medalla en otro cliente. La distribución del APK sigue pendiente.
 
 ### Rutas y ficha ampliada · 3 de diciembre de 2026
 
@@ -139,6 +139,12 @@ Misma rama `piloto/coherencia-visual`, sin fusionar ni subir. Cada plan se ejecu
 
 - El mapa de Hoenn aparece desplegado por defecto y se puede plegar desde su cabecera. Los recorridos de rendimiento esperan a que aparezca el mapa antes de desplazar el Diario.
 - Pasaron 171 pruebas de Android, incluida la de la apertura inicial y el plegado del mapa. Una prueba que requiere una partida real quedó omitida. La revisión en dispositivo queda para el próximo APK del piloto.
+
+## Integración del piloto en main · 3 de diciembre de 2026
+
+- `main` reúne los proyectos 1 a 5 y los ajustes posteriores del piloto. Las notificaciones push siguen aplazadas. Los ejemplos y las pruebas de invitación usan datos ficticios.
+- Pasaron 171 pruebas de Android, 64 del lector de partidas y 61 con PocketBase aislado. Se omitieron dos pruebas que requieren una partida real de prueba. También pasó la comprobación del paquete de recursos. Playwright verificó la invitación en móvil con mayúsculas, minúsculas y código incompleto, además de la respuesta de App Links en Caddy local.
+- Para activar las funciones nuevas en el entorno del piloto quedan el despliegue de las migraciones 9 y 10 con sus hooks, la revisión de la medalla con dos clientes y la comprobación de la ruleta y el avatar en ese entorno.
 
 ## Contratos para las siguientes tareas
 

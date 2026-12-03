@@ -35,7 +35,7 @@ Bienvenida en reposo (diálogo completo con la flecha parpadeando), medida con `
 
 ## Antes del piloto · 3 de diciembre de 2026
 
-CPH2797 con Android 17 y estado térmico 0. Rama `piloto/coherencia-visual`, sobre `87c821d` con las pestañas de Ventanas Esmeralda en la actividad de medición. Variante `benchmarkRelease` optimizada con R8, `CompilationMode.Partial()` y los perfiles versionados. Las dos pruebas de instrumentación pasaron.
+CPH2797 con Android 17 y estado térmico 0. Rama `piloto/coherencia-visual`, sobre `924f054` con las pestañas de Ventanas Esmeralda en la actividad de medición. Variante `benchmarkRelease` optimizada con R8, `CompilationMode.Partial()` y los perfiles versionados. Las dos pruebas de instrumentación pasaron.
 
 | Prueba | Objetivo | Resultado |
 |---|---|---|
