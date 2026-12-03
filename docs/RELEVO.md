@@ -237,6 +237,13 @@ Antes de aplicar la migración se ensayó sobre una copia SQLite de producción.
 
 Desde fuera se verificaron la portada y sus pestañas a 360 px, CSP, las cuatro páginas legales, el sitemap, App Links, el código de invitación, la redirección de `www`, la salud de la API, el manifiesto y el botón de beta operativo. Las 100 plazas estaban disponibles al terminar. El siguiente paso en el móvil es comprobar el inicio de sesión tras cambiar de servidor y el regreso desde el ajuste de instalación con la versión publicada.
 
+### Beta 0.2.3 · Accesos de la sala
+
+- **Implementación:** la cabecera de sala usa un icono de ventana con cursor para OPCIONES y una casa de tejado rojo con flecha para VOLVER A MIS SALAS. Los objetivos táctiles son de 44 dp y ambos botones están etiquetados para lectores de pantalla.
+- **Android:** pasaron 203 pruebas, incluidas las de navegación. Una prueba necesita `LOCKEMON_TEST_SAVE` y quedó omitida. Se compiló el APK release con R8, se verificaron los dos núcleos mGBA y la firma de la 0.2.2, y en Android 16 se instaló sobre la 0.2.2 y arrancó. Falta revisar ambos iconos en una sala de un móvil físico.
+- **Publicación:** [v0.2.3 en GitHub](https://github.com/daespasa/lockemon/releases/tag/v0.2.3), código 6. El APK descargado desde GitHub coincide byte a byte con el local. La beta de `lockemon.es` y el actualizador comparten el APK, verificado por SHA-256 dentro de PocketBase. El manifiesto por HTTPS devuelve 0.2.3 y la beta seguía abierta con 100 plazas. La comprobación de producción no canjeó una descarga ni usó una cuenta del piloto.
+- **Copia previa:** `/var/backups/lockemon/release-0.2.2-ugiaszfe`.
+
 ## Contratos para las siguientes tareas
 
 - Reglamento (`rooms.rules`, versión 1): lo resuelve `server/pb_hooks/lib/rules.js` a partir de `{ preset, overrides }`. Reglamentos de serie `tranquila`, `clasico` (por defecto) y `altomando`. Claves: `lives {mode none|player|group, count}`, `levelCap {mode free|leader|fixed, level}`, `ending hall_of_fame|admin`, `afterBadge`, `eggEvery`, `randomMonEvery`, `noLegendaries`, `coins`, `shop`, `roulette`. Un override desconocido o fuera de rango da 400 con `rules.<campo>`.
