@@ -153,6 +153,20 @@ Estos proyectos se prepararon en `piloto/coherencia-visual` antes de integrarlos
 - PocketBase quedó saludable y `/api/health` respondió HTTP 200 con TLS verificado. Las rutas nuevas de ficha y ruleta devolvieron HTTP 401 sin sesión. La URL de App Links respondió HTTP 200.
 - Queda la comprobación funcional con cuentas del piloto de la medalla en dos clientes, una tirada ganada y el cambio de avatar, antes de distribuir el siguiente APK.
 
+## Auditoría defensiva · 3 de diciembre de 2026
+
+- Se revisaron las referencias anunciadas por GitHub, el historial y los reflogs locales, las reglas de PocketBase y el cliente Android en la revisión `2f6d94c`.
+- Pasaron los 61 tests existentes de PocketBase en una instancia desechable. Se consultó OSV para las dependencias de ejecución de Android y de la imagen del servidor.
+- La auditoría y las acciones priorizadas quedaron en un informe local de acceso restringido. Las correcciones quedan pendientes de revisión del informe.
+
+## Endurecimiento del piloto · 3 de diciembre de 2026
+
+- Se invalidó la invitación histórica con una copia SQLite de recuperación verificada. La sala y sus miembros se conservaron. La nueva invitación se consulta desde Compartir.
+- La migración 11 limita el SAV al titular y conserva el resumen visible en la sala. El historial y los agregados de otro entrenador se limitan a las salas compartidas. Se añadieron límites por IP y validación de la forma y el tamaño de los resúmenes.
+- PocketBase 0.43.0 y Alpine 3.24 se desplegaron tras pasar los 61 tests y un ensayo de las migraciones sobre una copia aislada de la base real. La copia de restauración final quedó validada con SHA-256 e integridad SQLite. Se conservaron los recuentos de registros y SAV.
+- La API pública responde por HTTPS. El panel y la autenticación administrativa se gestionan desde el VPS o por túnel SSH. Se comprobó el acceso desde el host y la lista de IP permitidas en PocketBase. El MFA por correo queda pendiente de un SMTP operativo.
+- El progreso competitivo sigue necesitando una política de verificación o aprobación. La validación de estructura protege el servicio pero el cliente sigue siendo el origen de los datos de juego. Las decisiones de acceso están en `docs/adr/2026-12-03-acceso-a-partidas.md`.
+
 ## Contratos para las siguientes tareas
 
 - Reglamento (`rooms.rules`, versión 1): lo resuelve `server/pb_hooks/lib/rules.js` a partir de `{ preset, overrides }`. Reglamentos de serie `tranquila`, `clasico` (por defecto) y `altomando`. Claves: `lives {mode none|player|group, count}`, `levelCap {mode free|leader|fixed, level}`, `ending hall_of_fame|admin`, `afterBadge`, `eggEvery`, `randomMonEvery`, `noLegendaries`, `coins`, `shop`, `roulette`. Un override desconocido o fuera de rango da 400 con `rules.<campo>`.

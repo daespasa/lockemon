@@ -1,0 +1,31 @@
+name: Seguridad del historial
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Comprobar archivos privados
+        run: |
+          python3 - <<'PY'
+          import re
+          import subprocess
+          paths = subprocess.check_output(["git", "ls-files", "-z"]).split(b"\0")
+          forbidden = re.compile(rb"(^|/)(\.env(?:\.[^/]+)?|pb_data|local\.properties)(/|$)|\.(gba|sav(?:\.[^/]+)?|srm|jks|keystore|p12|pfx|pem|key)$", re.I)
+          if any(path != b"deploy/.env.example" and forbidden.search(path) for path in paths):
+              raise SystemExit("Hay archivos privados versionados.")
+          PY
+      - name: Buscar secretos en el historial
+        run: |
+          image=ghcr.io/gitleaks/gitleaks@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb
+          docker pull "$image"
+          docker run --rm --network none -v "$GITHUB_WORKSPACE:/repo:ro" \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            "$image" git /repo --redact=100 --no-banner --log-opts='--all --full-history'

@@ -1,6 +1,8 @@
 # Lockemon: API (PocketBase), App Links, página de invitación y web provisional hasta la landing.
 # Copia versionada de /opt/proxy/sites/lockemon.caddy en el VPS. Sin llaves en los textos: Caddy las toma por marcadores.
 api.lockemon.es {
+	@panelAdmin path /_ /_/* /api/collections/_superusers /api/collections/_superusers/*
+	respond @panelAdmin 404
 	encode zstd gzip
 	reverse_proxy lockemon-pocketbase:8090
 }

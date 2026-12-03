@@ -147,7 +147,9 @@ class ApiTest(unittest.TestCase):
     def test_sav_file_is_protected(self):
         u, tok = self.user()
         _, other = self.user()
-        _, member = self.room_with_member(u)
+        room, member = self.room_with_member(u)
+        peer_user, peer = self.user()
+        self.make("members", {"room": room["id"], "user": peer_user["id"], "emulator_mode": "integrated"})
         boundary = "xBOUNDARYx"
         body = (f'--{boundary}\r\nContent-Disposition: form-data; name="member"\r\n\r\n{member["id"]}\r\n'
                 f'--{boundary}\r\nContent-Disposition: form-data; name="summary"\r\n\r\n{{"saveIndex": 1}}\r\n'
@@ -171,6 +173,10 @@ class ApiTest(unittest.TestCase):
         self.assertIn(get(url), (403, 404))
         _, t = call("POST", "/api/files/token", {}, other)
         self.assertIn(get(url + "?token=" + t["token"]), (403, 404))
+        peer_view = f"/api/collections/snapshots/records/{snap['id']}"
+        self.assertEqual(call("GET", peer_view, token=peer)[0], 200)
+        _, peer_file = call("POST", "/api/files/token", {}, peer)
+        self.assertIn(get(url + "?token=" + peer_file["token"]), (403, 404))
         _, t = call("POST", "/api/files/token", {}, tok)
         self.assertEqual(get(url + "?token=" + t["token"]), 200)
 
@@ -352,6 +358,19 @@ class ApiTest(unittest.TestCase):
         self.assertEqual((card["banner"], card["avatar"], card["badges"]), ("night", "hiker", 2))
         self.assertEqual(card["points"], 1050)
         self.assertEqual(len(card["history"]), 1)
+
+        status, private = call("POST", "/api/lockemon/rooms", {"name": "Privada", "rom_sha1": "a" * 40}, tok)
+        self.assertEqual(status, 200, private)
+        self.created.append(("rooms", private["room"]))
+        self.assertEqual(call("POST", f"/api/lockemon/rooms/{private['room']}/close", {}, tok)[0], 200)
+        _, owner_card = call("GET", path, token=tok)
+        _, peer_card = call("GET", path, token=friend)
+        self.assertEqual(len(owner_card["history"]), 2)
+        self.assertEqual(peer_card, card)
+        status, listing = call("GET", "/api/collections/locke_history/records", token=friend)
+        self.assertEqual(status, 200, listing)
+        self.assertTrue(listing["items"])
+        self.assertTrue(all(row["room"] == r["room"] for row in listing["items"]))
 
     def test_admin_close_ranks_and_writes_history(self):
         a, tok, r = self.room_with_rules()

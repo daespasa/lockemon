@@ -48,6 +48,17 @@ Si el VPS ya tiene un Caddy común en la red Docker externa `proxy`, usa `docker
 
 PocketBase hace una copia de `pb_data` cada día a las 04:00 y guarda las 7 últimas en `pb_data/backups` (migración `5_backups.js`). Esas copias están en el mismo disco: guarda también alguna fuera del servidor.
 
+## Administración en producción
+
+El panel de PocketBase y el inicio de sesión de superusuarios se gestionan por SSH. Desde el VPS, consulta la IP privada del contenedor que devuelve Docker y abre un túnel desde tu equipo:
+
+```bash
+ssh vps 'docker inspect -f "{{(index .NetworkSettings.Networks \"proxy\").IPAddress}}" lockemon-pocketbase-1'
+ssh -N -L 127.0.0.1:8090:IP_PRIVADA_DEL_CONTENEDOR:8090 vps
+```
+
+Con el túnel abierto, usa `http://127.0.0.1:8090/_/`. La IP privada puede cambiar al recrear el contenedor. La configuración de superusuarios del VPS permite el acceso desde el host y desde el propio contenedor.
+
 ## Reiniciar la partida de un jugador
 
 Si alguien reinstala la app o pierde su partida local, el servidor rechaza sus guardados (son más antiguos que el último) y la app le avisa. Para aceptarlo, entra en el panel (`/_/`), abre `members`, busca su fila y marca `reset_baseline`. Su siguiente guardado se acepta como nueva base, sin bajas ni capturas, y la marca se quita sola.

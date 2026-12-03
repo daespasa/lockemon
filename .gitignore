@@ -17,3 +17,14 @@ tools/assets/.cache/
 deploy/.env
 __pycache__/
 !deploy/.env.example
+
+# Material privado y copias locales
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.srm
+*.sav.*
+pb_data/

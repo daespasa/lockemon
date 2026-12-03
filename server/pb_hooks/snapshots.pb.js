@@ -14,17 +14,12 @@ onRecordCreateExecute((e) => {
       const room = app.findRecordById("rooms", member.getString("room"));
       const json = (v) => (v == null || v === "" ? null : JSON.parse(String(v)));
       const cur = json(snap.get("summary"));
-      if (!cur) throw new BadRequestError("Falta el resumen de la partida");
-
-      // Validar ANTES de guardar: un rechazo no deja fila ni fichero sav.
+      // Validar antes de guardar para que un rechazo tampoco deje un fichero SAV.
+      const { validateSummary } = require(`${__hooks}/lib/snapshot_validation.js`);
+      validateSummary(cur);
       const p = app.findRecordsByFilter("snapshots", "member = {:m}", "-@rowid", 1, 0, { m: member.id });
       const prev = p.length ? json(p[0].get("summary")) : null;
 
-      // Un equipo tiene como mucho 6 Pokémon: así ninguna subida puede contar más de 6 muertes de golpe.
-      if (Array.isArray(cur.party) && cur.party.length > 6) throw new BadRequestError("El equipo tiene más de 6 Pokémon");
-      if ((!Number.isInteger(cur.saveIndex) || cur.saveIndex < 0 || cur.saveIndex > 0xffffffff)) {
-        throw new BadRequestError("El resumen necesita un saveIndex de la partida");
-      }
       // Nueva base (sin eventos): otra partida (cambia el ID de entrenador) o reinicio pedido por el admin.
       const otherGame = (k) => prev && Number.isInteger(prev[k]) && Number.isInteger(cur[k]) && prev[k] !== cur[k];
       const baseline = !!prev && (otherGame("trainerId") || otherGame("secretId") || member.getBool("reset_baseline"));
@@ -38,7 +33,7 @@ onRecordCreateExecute((e) => {
       e.next();
 
       const party = (s) => (s && Array.isArray(s.party) ? s.party : []);
-      const boxes = (s) => (s && Array.isArray(s.boxes) ? s.boxes : []);
+      const boxes = (s) => (s && Array.isArray(s.boxes) ? s.boxes.slice(0, 14).map((box) => Array.isArray(box) ? box.slice(0, 30) : []) : []);
       // La Guarderia cuenta como presente: ni baja ni captura nueva.
       const daycare = (s) => (s && Array.isArray(s.daycare) ? s.daycare : []);
       const trainerOf = (s) => ((s.trainerId >>> 0) + (s.secretId >>> 0) * 65536) >>> 0;
@@ -94,7 +89,8 @@ onRecordCreateExecute((e) => {
         boxes(cur).forEach((b) => (b || []).forEach(consider));
 
         // Bajas: solo si la snapshot se descifro entera (un Pokemon ilegible parece "desaparecido").
-        const whole = (x) => x && Array.isArray(x.party) && Array.isArray(x.boxes) && x.boxes.length === 14;
+        const whole = (x) => x && Array.isArray(x.party) && Array.isArray(x.boxes)
+          && x.boxes.length === 14 && x.boxes.every((box) => Array.isArray(box) && box.length === 30);
         if (!(cur.undecodable > 0) && whole(cur) && whole(prev)) {
           let dead = json(member.get("dead_pids")) || [];
           const now = pidsOf(cur);

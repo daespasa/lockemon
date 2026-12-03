@@ -4,20 +4,21 @@ routerAdd("GET", "/api/lockemon/trainers/{id}", (e) => {
   const id = e.request.pathValue("id");
   let user;
   try { user = app.findRecordById("users", id); } catch (_) { throw new NotFoundError("Entrenador desconocido"); }
-  const members = app.findRecordsByFilter("members", "user = {:u}", "", 0, 0, { u: id });
+  let members = app.findRecordsByFilter("members", "user = {:u}", "", 0, 0, { u: id });
   let visibleRooms = null;
   if (id !== e.auth.id) {
     visibleRooms = new Set(app.findRecordsByFilter("members", "user = {:u}", "", 0, 0, { u: e.auth.id })
       .map((member) => member.getString("room")));
-    if (!members.some((member) => visibleRooms.has(member.getString("room")))) throw new NotFoundError("Entrenador desconocido");
+    members = members.filter((member) => visibleRooms.has(member.getString("room")));
+    if (!members.length) throw new NotFoundError("Entrenador desconocido");
   }
   const json = (v) => JSON.parse(String(v || "null"));
   const history = app.findRecordsByFilter("locke_history", "user = {:u}", "-finished", 0, 0, { u: id })
+    .filter((record) => visibleRooms == null || visibleRooms.has(record.getString("room")))
     .map((record) => ({
       room: record.getString("room"),
       member: record.getString("member"),
-      name: visibleRooms == null || visibleRooms.has(record.getString("room"))
-        ? app.findRecordById("rooms", record.getString("room")).getString("name") : "Locke",
+      name: app.findRecordById("rooms", record.getString("room")).getString("name"),
       place: record.getInt("place"),
       winner: record.getBool("winner"),
       badges: record.getInt("badges"),
