@@ -1,0 +1,96 @@
+---
+interface Props {
+  poster: string;
+  alt: string;
+  mp4?: string;
+  webm?: string;
+  priority?: boolean;
+}
+const { poster, alt, mp4, webm, priority = false } = Astro.props;
+---
+<figure class="phone" data-phone>
+  <div class="screen">
+    <img src={poster} alt={alt} width="344" height="720" loading={priority ? "eager" : "lazy"} fetchpriority={priority ? "high" : "auto"} />
+    {mp4 && webm && <template>
+      <video autoplay muted loop playsinline preload="none" poster={poster} aria-hidden="true">
+        <source src={webm} type="video/webm" />
+        <source src={mp4} type="video/mp4" />
+      </video>
+    </template>}
+  </div>
+  {mp4 && webm && <button class="video-toggle" type="button" hidden>Pausar vídeo</button>}
+</figure>
+
+<script>
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  for (const phone of document.querySelectorAll("[data-phone]")) {
+    const template = phone.querySelector("template");
+    const toggle = phone.querySelector("button");
+    const screen = phone.querySelector(".screen");
+    if (!template || !toggle || !screen) continue;
+
+    let entered = !("IntersectionObserver" in window);
+    const sync = () => {
+      if (motion.matches) {
+        screen.querySelector("video")?.remove();
+        toggle.hidden = true;
+        return;
+      }
+
+      if (!entered || screen.querySelector("video")) return;
+
+      const video = template.content.querySelector("video")!.cloneNode(true) as HTMLVideoElement;
+      video.muted = true;
+      video.addEventListener("playing", () => {
+        toggle.textContent = "Pausar vídeo";
+        toggle.hidden = false;
+      });
+      video.addEventListener("pause", () => { toggle.textContent = "Reproducir vídeo"; });
+      toggle.onclick = () => {
+        if (video.paused) void video.play().catch(() => {});
+        else video.pause();
+      };
+      screen.append(video);
+    };
+    if (!entered) {
+      const observer = new IntersectionObserver(([entry]) => {
+        if (entry.intersectionRatio < 0.5) return;
+        entered = true;
+        observer.disconnect();
+        sync();
+      }, { threshold: 0.5 });
+      observer.observe(phone);
+    }
+    motion.addEventListener("change", sync);
+    sync();
+  }
+</script>
+
+<style>
+  .phone {
+    margin: 0;
+    width: min(100%, 272px);
+    display: grid;
+    gap: 8px;
+    justify-items: center;
+  }
+  .screen {
+    position: relative;
+    width: 100%;
+    padding: calc(var(--px) * 2);
+    background: var(--ink);
+    box-shadow: var(--px) var(--px) #252d2f, calc(var(--px) * 2) calc(var(--px) * 2) rgb(38 57 56 / .25);
+  }
+  img, video { width: 100%; height: auto; image-rendering: auto; }
+  video { position: absolute; inset: calc(var(--px) * 2); width: calc(100% - var(--px) * 4); }
+  .video-toggle {
+    min-height: 44px;
+    padding-inline: 12px;
+    color: var(--ink);
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    font: inherit;
+    font-size: 24px;
+    cursor: pointer;
+  }
+</style>

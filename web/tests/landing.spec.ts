@@ -32,3 +32,37 @@ test("layout fits at 360px", async ({ page }) => {
   await page.goto("/");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
+
+test("sections present", async ({ page }) => {
+  await page.goto("/");
+  for (const id of ["inicio", "como-va", "que-hace", "proyecto", "lo-que-viene", "equipo", "beta", "preguntas"]) {
+    await expect(page.locator(`section#${id}`)).toBeVisible();
+  }
+});
+
+test("roadmap features are not advertised as available", async ({ page }) => {
+  await page.goto("/");
+  const claims = await page.locator("main > section:not(#lo-que-viene):not(#preguntas)").allTextContents();
+  expect(claims.join(" ")).not.toMatch(/\b(?:torneo\w*|combate\w*|randomiz\w*|iOS|Google Play)\b/i);
+});
+
+test("reduced motion shows posters", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.locator("#inicio .phone img")).toBeVisible();
+  await expect(page.locator("video")).toHaveCount(0);
+});
+
+test("copy has no exclamation runs", async ({ page }) => {
+  await page.goto("/");
+  expect(await page.locator("main").innerText()).not.toMatch(/!!|¡[^!]*!\s*¡/);
+});
+
+test("all posters load", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  for (const poster of await page.locator(".phone img").all()) {
+    await poster.scrollIntoViewIfNeeded();
+    await expect.poll(() => poster.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  }
+});
