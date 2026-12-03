@@ -1,10 +1,12 @@
 import hashlib
 import hmac
+import ipaddress
 import json
 import urllib.error
 import urllib.request
 import uuid
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 import test_api
 from test_api import BASE, _env, call
@@ -37,7 +39,9 @@ class SignupTest(unittest.TestCase):
             call("DELETE", f"/api/collections/users/records/{uid}", token=self.admin)
         secret = _env("LOCKEMON_IP_SECRET").encode()
         for ip in self.ips:
-            h = hmac.new(secret, ip.encode(), hashlib.sha256).hexdigest()
+            a = ipaddress.ip_address(ip)  # misma normalizacion que lib/iphash.js
+            norm = ":".join(f"{int(x, 16):x}" for x in a.exploded.split(":")[:4]) + "::/64" if a.version == 6 else ip
+            h = hmac.new(secret, norm.encode(), hashlib.sha256).hexdigest()
             _, r = call("GET", f"/api/collections/signup_ips/records?filter=ip_hash%3D%27{h}%27&perPage=50", token=self.admin)
             for it in r.get("items", []):
                 call("DELETE", f"/api/collections/signup_ips/records/{it['id']}", token=self.admin)
@@ -73,6 +77,24 @@ class SignupTest(unittest.TestCase):
         self.assertEqual(codes, [200, 200, 200, 429])
         s, r = self.ok("198.51.100.7", ok)
         self.assertEqual(r["message"], "Demasiadas cuentas nuevas desde esta conexión. Prueba mañana.")
+
+    def test_ipv6_counts_per_64(self):
+        ok = {"terms_version": TERMS, "terms_accepted_now": True}
+        codes = [self.ok(f"2001:db8:1:2::{c}", ok)[0] for c in "abc"]
+        self.assertEqual(codes + [self.ok("2001:db8:1:2:0:0:0:d", ok)[0]], [200, 200, 200, 429])
+        self.assertEqual(self.ok("2001:db8:1:3::a", ok)[0], 200)
+
+    def test_failed_signup_keeps_slot(self):
+        ok = {"terms_version": TERMS, "terms_accepted_now": True}
+        for _ in range(4):
+            self.assertEqual(self.ok("198.51.100.11", {**ok, "avatar": "cat"})[0], 400)
+        self.assertEqual([self.ok("198.51.100.11", ok)[0] for _ in range(3)], [200] * 3)
+
+    def test_parallel_signups_respect_cap(self):
+        ok = {"terms_version": TERMS, "terms_accepted_now": True}
+        with ThreadPoolExecutor(6) as ex:
+            codes = sorted(ex.map(lambda _: self.ok("198.51.100.12", ok)[0], range(6)))
+        self.assertEqual(codes, [200, 200, 200, 429, 429, 429])
 
     def test_superuser_exempt(self):
         _, r = call("POST", "/api/collections/users/records", {

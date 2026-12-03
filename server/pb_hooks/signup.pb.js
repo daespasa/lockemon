@@ -13,14 +13,23 @@ onRecordCreateRequest((e) => {
   }
   const ip = ipHash(e);
   const since = pbDate(Date.now() - 24 * 60 * 60 * 1000);
-  if (e.app.countRecords("signup_ips", $dbx.exp("ip_hash = {:ip} AND created > {:since}", { ip, since })) >= 3) {
-    throw new ApiError(429, "Demasiadas cuentas nuevas desde esta conexión. Prueba mañana.");
-  }
+  // Reserva el hueco en una transacción (las escrituras de SQLite se serializan) y lo libera si el alta falla.
+  let slot;
+  e.app.runInTransaction((tx) => {
+    if (tx.countRecords("signup_ips", $dbx.exp("ip_hash = {:ip} AND created > {:since}", { ip, since })) >= 3) {
+      throw new ApiError(429, "Demasiadas cuentas nuevas desde esta conexión. Prueba mañana.");
+    }
+    const row = new Record(tx.findCollectionByNameOrId("signup_ips"));
+    row.set("ip_hash", ip);
+    tx.save(row);
+    slot = row.id;
+  });
   e.record.set("terms_version", TERMS_VERSION);
   e.record.set("terms_accepted", pbDate(Date.now()));
-  e.next();
-
-  const row = new Record(e.app.findCollectionByNameOrId("signup_ips"));
-  row.set("ip_hash", ip);
-  e.app.save(row);
+  try {
+    e.next();
+  } catch (err) {
+    try { e.app.delete(e.app.findRecordById("signup_ips", slot)); } catch (_) { /* ya no existe */ }
+    throw err;
+  }
 }, "users");
