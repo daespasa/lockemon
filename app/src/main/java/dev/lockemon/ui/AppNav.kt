@@ -12,7 +12,9 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import dev.lockemon.ui.sala.InviteWindow
 import dev.lockemon.ui.sala.ReglamentoScreen
-import dev.lockemon.ui.sala.RouletteDialog
+import dev.lockemon.ui.sala.AdminScreen
+import dev.lockemon.ui.sala.RewardsScreen
+import dev.lockemon.ui.sala.RoomTopBar
 import dev.lockemon.ui.entrenador.TrainerScreen
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -101,7 +103,7 @@ private fun AppBody(
     var initialized by remember { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var rulesOpen by rememberSaveable { mutableStateOf(false) }
-    var rouletteOpen by rememberSaveable { mutableStateOf(false) }
+    var rulesEdit by rememberSaveable { mutableStateOf(false) }
     var profileId by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -119,6 +121,7 @@ private fun AppBody(
         if (needData && value == null) value = withContext(Dispatchers.IO) { AssetGameData(context) }
     }
     val pilot = remember(pb) { PilotRepository(pb) }
+    var accountAvatar by remember(pb, session?.userId) { mutableStateOf("boy") }
     var trainer by remember(pb, profileId, session) { mutableStateOf<TrainerProfile?>(null) }
     var profileFailed by remember(pb, profileId, session) { mutableStateOf(false) }
     var retryTrainer by remember { mutableIntStateOf(0) }
@@ -130,7 +133,6 @@ private fun AppBody(
         playing = null
         profileId = null
         rulesOpen = false
-        rouletteOpen = false
         scope.launch { runCatching { auth.logout() } }
     }
     fun fail(e: Exception) {
@@ -153,6 +155,14 @@ private fun AppBody(
         busy = true
         scope.launch {
             try { block() } catch (e: Exception) { fail(e) } finally { busy = false }
+        }
+    }
+    LaunchedEffect(pilot, session?.userId) {
+        val id = session?.userId ?: return@LaunchedEffect
+        try {
+            accountAvatar = pilot.avatar(id)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
         }
     }
     LaunchedEffect(profileId, session, pilot, retryTrainer) {
@@ -231,7 +241,7 @@ private fun AppBody(
     fun signOut(url: String) = act {
         auth.logout()
         session = null; playing = null; settings = false; credits = false; roomId = null
-        profileId = null; rulesOpen = false; rouletteOpen = false
+        profileId = null; rulesOpen = false
         if (url != pb.endpoint) {
             prefs.edit().putString("server", url).apply()
             pb = PocketBaseClient(url, engine())
@@ -340,6 +350,7 @@ private fun AppBody(
                                                 trainer = trainer?.copy(avatar = avatar, banner = banner, title = title)
                                                 done()
                                             }
+                                            if (session?.userId == id) accountAvatar = avatar
                                         }
                                     }
                                 }, onClose = { profileId = null })
@@ -355,18 +366,19 @@ private fun AppBody(
                                     reload++
                                 }
                             }, onBack = { rulesOpen = false }, initial = st.room.rules ?: Rules(),
-                                editable = session?.userId in st.room.admins, busy = busy)
+                                editable = rulesEdit && session?.userId in st.room.admins, busy = busy)
                         }
                         "settings" -> OptionsScreen(options, saveOptions, pb.endpoint, ::leave, { credits = true },
                             { leave(pb.endpoint) }, onBack = { settings = false },
-                            onClose = current?.takeIf { st -> !st.room.finished && session?.userId in st.room.admins }
+                            onClose = current?.takeIf { st -> game != null && !st.room.finished && session?.userId in st.room.admins }
                                 ?.let { st -> { act { repo.close(st.room.id); reload++ } } },
-                            onRules = current?.let { { rulesOpen = true } })
+                            onRules = current?.let { { rulesEdit = game != null; rulesOpen = true } })
                         "picker" -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
                             { name, uri, rules -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension, rules) } },
                             { settings = true },
                             onRetry = if (listFailed) ({ reload++ }) else null,
                             onProfile = { profileId = session?.userId },
+                            avatar = accountAvatar,
                             onScan = if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) != ConnectionResult.SUCCESS) null
                             else ({
                                 GmsBarcodeScanning.getClient(context, GmsBarcodeScannerOptions.Builder()
@@ -386,8 +398,20 @@ private fun AppBody(
                         }
                         else -> if (current != null && gameData != null) Column(Modifier.fillMaxSize().background(GbaMenuSky)) {
                             val rom = File(context.filesDir, "roms/${current.room.romSha1}.gba")
+                            val isAdmin = session?.userId in current.room.admins
+                            val sections = buildList {
+                                addAll(listOf(Section.DIARIO, Section.PARTIDA, Section.PREMIOS))
+                                if (isAdmin) add(Section.ADMIN)
+                            }
+                            val section = sections.firstOrNull { it.ordinal == tab } ?: Section.DIARIO
+                            val openProfile = { profileId = session?.userId }
+                            val openRooms = { roomId = null }
+                            val openOptions = { settings = true }
+                            if (section != Section.DIARIO) {
+                                RoomTopBar(current.room.name, accountAvatar, openRooms, openOptions, openProfile,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                            }
                             Box(Modifier.weight(1f)) {
-                                val isAdmin = session?.userId in current.room.admins
                                 val clipboard = LocalClipboardManager.current
                                 var inviting by rememberSaveable(current.room.id) { mutableStateOf(false) }
                                 if (inviting) Dialog(onDismissRequest = { inviting = false }) {
@@ -398,27 +422,29 @@ private fun AppBody(
                                         Toast.makeText(context, "Invitación copiada.", Toast.LENGTH_SHORT).show()
                                     }, onClose = { inviting = false })
                                 }
-                                if (tab == 0) DiarioScreen(current, gameData, onRooms = { roomId = null }, onOptions = { settings = true },
-                                    onShareCode = { inviting = true }, onGift = if (!isAdmin) null else { memberId, edit ->
-                                    act { PendingEditsRepository(pb).send(current.room.id, memberId, edit) }
-                                }, onProfile = { profileId = it },
-                                    onRoulette = me?.takeIf {
-                                        current.roulette.isNotEmpty() || (!current.room.finished &&
-                                            (current.room.rules?.afterBadge ?: "roulette") == "roulette")
+                                when (section) {
+                                    Section.DIARIO -> DiarioScreen(current, gameData, onRooms = openRooms, onOptions = openOptions,
+                                        onShareCode = { inviting = true }, onGift = if (!isAdmin) null else { memberId, edit ->
+                                            act { PendingEditsRepository(pb).send(current.room.id, memberId, edit) }
+                                        }, onProfile = { profileId = it }, avatar = accountAvatar, onMyProfile = openProfile,
+                                        onRewards = { tab = Section.PREMIOS.ordinal }) {
+                                        if (me == null) {
+                                            error = "Actualiza la sala para cargar tu jugador"
+                                            reload++
+                                        } else if (rom.isFile) playing = current.room.romSha1 to me.memberId
+                                        else roomPicker.launch(arrayOf("*/*"))
                                     }
-                                        ?.let { { rouletteOpen = true } }) {
-                                    if (me == null) {
-                                        error = "Actualiza la sala para cargar tu jugador"
-                                        reload++
-                                    } else if (rom.isFile) playing = current.room.romSha1 to me.memberId else roomPicker.launch(arrayOf("*/*"))
-                                } else PartidaScreen(current, gameData)
-                                if (rouletteOpen && me != null) RouletteDialog(current.roulette, me.pokedollars, gameData, busy,
-                                    lastResult = lastSpin, onSpin = { id ->
+                                    Section.PARTIDA -> PartidaScreen(current, gameData) { rulesEdit = false; rulesOpen = true }
+                                    Section.PREMIOS -> RewardsScreen(current, gameData, busy, lastSpin) { id ->
                                         act { lastSpin = id to pilot.spin(id); reload++ }
-                                    }, onClose = { rouletteOpen = false })
+                                    }
+                                    Section.ADMIN -> AdminScreen(current, gameData, busy,
+                                        onRules = { rulesEdit = true; rulesOpen = true },
+                                        onGift = { memberId, edit -> act { PendingEditsRepository(pb).send(current.room.id, memberId, edit) } },
+                                        onCloseLocke = { act { repo.close(current.room.id); reload++ } })
+                                }
                             }
-                            SectionTabs(listOf(Section.DIARIO, Section.PARTIDA), Section.entries[tab],
-                                { tab = it.ordinal })
+                            SectionTabs(sections, section, { tab = it.ordinal })
                         }
                     } }
                 }

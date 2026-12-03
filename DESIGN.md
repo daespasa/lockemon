@@ -5,7 +5,7 @@ App Android para jugar lockes de Pokémon con amigos. Se usa con una mano, en ve
 ## Principios
 
 - Un sistema: todo se construye con las ventanas de `ui/gba/`. No hay botones Material ni componentes sueltos.
-- El mapa y la actividad del grupo son lo principal. El resto se abre al tocar.
+- La ubicación, el próximo rival y la actividad de hoy quedan a la vista. El mapa, los entrenadores y el historial se abren al tocar.
 - Poco texto: etiquetas cortas y estados en caja de texto.
 - Los Pokémon y los objetos aparecen con sus sprites originales, a escala entera y sin suavizado.
 - Los marcos se dibujan en píxeles enteros: un píxel GBA mide 3 dp redondeados a px, sin difuminado.
@@ -20,8 +20,8 @@ App Android para jugar lockes de Pokémon con amigos. Se usa con una mano, en ve
 | Etiqueta | #F8D030 | Código de la sala |
 | Diario | #48A040 | Pestaña y fichas del Diario |
 | Partida | #D85838 | Pestaña y fichas de Partida, bajas |
-| Premios | #D8A820 | Dar recompensa (y la sección Premios cuando exista) |
-| Admin | #7880A0 | Sección de administración (cuando exista) |
+| Premios | #D8A820 | Pestaña Premios y selector de recompensas |
+| Admin | #7880A0 | Pestaña de administración para el rol admin |
 
 Colores de jugador: Dani #D2503C, Lucía #2F78D0, Marcos #3E8A34, Irene #8A5A00.
 
@@ -53,13 +53,13 @@ Solo el menú sigue el MARCO de OPCIONES. Las demás ventanas tienen siempre el 
 
 - **Pin de jugador:** gota con el color del jugador y su inicial. El tuyo lleva un aro blanco y otro de tinta.
 - **Sello de medalla:** círculo con borde discontinuo del color de la medalla.
-- **Teclado de nombre:** páginas MAYÚS, minús y OTROS (cifras y signos). La tecla de comandos y SELECT pasan de página.
+- El teclado de nombres tiene páginas MAYÚS, minús y OTROS (cifras y signos). La tecla de comandos y SELECT pasan de página. Para las salas, el espacio y los números también aparecen junto a las letras.
 
 ## Accesibilidad
 
 - Objetivos táctiles de 44 dp como mínimo. Las opciones de menú tienen el rol de botón y las pestañas el de pestaña.
 - Todo se maneja con mando: la cruceta mueve el cursor, A elige y B vuelve.
-- Con un ancho menor de 380 dp o con la letra del sistema grande, el menú y la caja de estado se ponen uno encima del otro.
+- La cabecera reserva la esquina superior derecha para el retrato. Jugar y Compartir van juntos debajo del título y el estado de la partida ocupa todo el ancho.
 
 ## Movimiento
 

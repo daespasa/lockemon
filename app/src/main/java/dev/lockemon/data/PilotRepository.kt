@@ -5,6 +5,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 
 @Serializable
 data class RouletteSpin(
@@ -62,6 +64,12 @@ class PilotRepository(private val pb: PocketBaseClient) {
 
     suspend fun trainer(id: String): TrainerProfile = json.decodeFromJsonElement(TrainerProfile.serializer(),
         pb.get("/api/lockemon/trainers/${record(id)}"))
+
+    suspend fun avatar(id: String): String {
+        val user = pb.get("/api/collections/users/records/${record(id)}")
+        return user["trainer_avatar"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            ?: user["avatar"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: "boy"
+    }
 
     suspend fun customize(id: String, avatar: String, banner: String, title: String) {
         pb.patch("/api/collections/users/records/${record(id)}", buildJsonObject {

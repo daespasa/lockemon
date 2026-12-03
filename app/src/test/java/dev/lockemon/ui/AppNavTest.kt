@@ -43,6 +43,7 @@ class AppNavTest {
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
     private val realtime = ByteChannel(autoFlush = true)
     private var joinOk = true
+    private var roomAdmin = "user1"
     private lateinit var context: Context
     private lateinit var sessions: android.content.SharedPreferences
 
@@ -54,7 +55,7 @@ class AppNavTest {
             when (request.url.encodedPath) {
                 "/api/collections/users/auth-refresh" -> respond("""{"token":"nuevo","record":{"id":"user1"}}""", headers = json)
                 "/api/collections/rooms/records" -> respond(page(
-                    """{"id":"room1","name":"Los Cracks","game":"emerald-es","owner":"user1","admins":["user1"],"rom_sha1":"$sha1","graveyard_box":14,"invite_code":"ABC123"}"""),
+                    """{"id":"room1","name":"Los Cracks","game":"emerald-es","owner":"user1","admins":["$roomAdmin"],"rom_sha1":"$sha1","graveyard_box":14,"invite_code":"ABC123"}"""),
                     headers = json)
                 "/api/collections/members/records" -> respond(page(
                     """{"id":"member1","user":"user1","badges":0,"expand":{"user":{"name":"Rojo","color":"#3E7A34"}}}"""), headers = json)
@@ -130,6 +131,38 @@ class AppNavTest {
         compose.waitForIdle()
         assertEquals(null, PendingInvite.code.value)
         compose.onNodeWithTag("tag-code").assertDoesNotExist()
+    }
+
+    @Test
+    fun roomTabsExposeRewardsAndAdminActions() {
+        openRoom()
+        compose.onNodeWithTag("profile-avatar").assertExists()
+        compose.onNodeWithTag("tab-PREMIOS").performClick()
+        compose.onNodeWithTag("prize-wheel").assertExists()
+        compose.onNodeWithTag("tab-ADMIN").performClick()
+        compose.onNodeWithTag("admin-rules").assertExists()
+        compose.onNodeWithTag("admin-close").assertExists()
+        compose.onNodeWithTag("admin-gift-member1").assertExists()
+    }
+
+    @Test
+    fun memberCanConsultTheRulesFromPartidaWithoutAdminActions() {
+        roomAdmin = "someone-else"
+        openRoom()
+        compose.onNodeWithTag("tab-ADMIN").assertDoesNotExist()
+        compose.onNodeWithTag("tab-PARTIDA").performClick()
+        compose.onNodeWithTag("partida-rules").performClick()
+        waitFor(hasTestTag("reglamento"))
+        compose.onNodeWithText("EDITAR REGLAS").assertDoesNotExist()
+        compose.onNodeWithText("REGLAMENTO DEL LOCKE").assertExists()
+    }
+
+    private fun openRoom() {
+        compose.setContent(content())
+        compose.onNodeWithTag("title").performClick()
+        waitFor(hasTestTag("room-room1"))
+        compose.onNodeWithTag("room-room1").performClick()
+        waitFor(hasTestTag("tag-code"))
     }
 
     private fun content(): @Composable () -> Unit = {

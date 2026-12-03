@@ -41,6 +41,16 @@ class SalaPickerScreenTest {
     }
 
     @Test
+    fun roomNameAllowsSpacesAndDigitsOnTheFirstKeyboardPage() {
+        compose.setContent { SalaPickerScreen(emptyList(), false, {}, {}, { _, _, _ -> }, {}) }
+        compose.onNodeWithTag("action-1").performClick()
+        for (tag in listOf("key-L", "key-space", "key-2", "key-0")) {
+            compose.onNodeWithTag(tag).performScrollTo().performClick()
+        }
+        compose.onNodeWithContentDescription("Nombre de la sala: L 20").assertExists()
+    }
+
+    @Test
     @OptIn(ExperimentalTestApi::class)
     fun cursorStaysInRangeWhenTheListShrinks() {
         var rooms by mutableStateOf(listOf(RoomCard.of(RoomDto("r1", "Uno"), null), RoomCard.of(RoomDto("r2", "Dos"), null)))

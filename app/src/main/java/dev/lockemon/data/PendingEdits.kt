@@ -11,16 +11,22 @@ import kotlinx.serialization.json.put
 data class PendingEdit(val id: String, val edit: SaveEdit)
 
 @Serializable
-private data class EditRecord(val id: String, val op: JsonObject)
+data class RewardRecord(val id: String, val op: JsonObject? = null, val source: String = "")
 
 class PendingEditsRepository(private val pb: PocketBaseClient) {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** Pendientes del miembro en orden de llegada. Una operación que esta versión no conoce se deja para otra. */
     suspend fun pending(memberId: String): List<PendingEdit> {
+        return records(memberId)
+            .mapNotNull { r -> r.op?.let { op -> runCatching {
+                PendingEdit(r.id, json.decodeFromJsonElement(SaveEdit.serializer(), op))
+            }.getOrNull() } }
+    }
+
+    suspend fun records(memberId: String): List<RewardRecord> {
         require(memberId.matches(Regex("[a-zA-Z0-9]+"))) { "Identificador de PocketBase inválido" }
-        return pb.list("pending_edits", "member = '$memberId' && status = 'pending'", EditRecord.serializer(), sort = "created,id")
-            .mapNotNull { r -> runCatching { PendingEdit(r.id, json.decodeFromJsonElement(SaveEdit.serializer(), r.op)) }.getOrNull() }
+        return pb.list("pending_edits", "member = '$memberId' && status = 'pending'", RewardRecord.serializer(), sort = "created,id")
     }
 
     /** Solo el admin de la sala (si no, el servidor responde 403). */

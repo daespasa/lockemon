@@ -43,11 +43,17 @@ internal fun roomFixture(save: SaveSummary? = null): RoomState {
 class DiarioScreenTest {
     @get:Rule val compose = createComposeRule()
 
+    private fun openTrainers() {
+        compose.onNodeWithTag("diario-content").performScrollToKey("trainers")
+        compose.onNodeWithTag("fold-trainers").performClick()
+        compose.onNodeWithTag("diario-content").performScrollToKey("trainers")
+    }
+
     @Test
     fun showsTrainersAndFeed() {
         val state = roomFixture()
         compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
-        compose.onNode(hasScrollToIndexAction()).performScrollToKey("trainers")
+        openTrainers()
         state.members.forEach { compose.onNodeWithTag("trainer-${it.memberId}").assertExists() }
         val message = "Lucía consiguió la medalla 1."
         compose.onNode(hasScrollToIndexAction()).performScrollToKey("today")
@@ -70,7 +76,7 @@ class DiarioScreenTest {
             if (it.isMe) it.copy(catchHistory = CatchHistory(3, listOf(16))) else it
         })
         compose.setContent { LockemonTheme { DiarioScreen(state, data) {} } }
-        compose.onNode(hasScrollToIndexAction()).performScrollToKey("menu")
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("map")
         compose.onNodeWithTag("menu-routes").performClick()
         compose.onNode(hasText("Capturada") and hasAnyAncestor(hasTestTag("route-101"))).assertExists()
         compose.onNode(hasText("Capturada") and hasAnyAncestor(hasTestTag("route-102"))).assertExists()
@@ -78,8 +84,10 @@ class DiarioScreenTest {
         compose.onNodeWithTag("route-filter-2").performClick()
         compose.onNodeWithTag("route-101").assertDoesNotExist()
         compose.onNodeWithTag("menu-close-routes").performClick()
-        compose.onNode(hasScrollToIndexAction()).performScrollToKey("trainers")
-        compose.onNodeWithTag("trainer-m1").performClick()
+        openTrainers()
+        compose.onNodeWithTag("trainer-m1").assertIsDisplayed()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithTag("playerSheet").performScrollToKey("routes")
         compose.onNodeWithTag("menu-member-routes").performClick()
         compose.onNodeWithText("RUTAS DE Lucía").assertExists()
         compose.onNode(hasText("Sin registro") and hasAnyAncestor(hasTestTag("route-101"))).assertExists()
@@ -89,7 +97,7 @@ class DiarioScreenTest {
     fun noSaveShowsNotStarted() {
         val state = roomFixture()
         compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
-        compose.onNode(hasScrollToIndexAction()).performScrollToKey("trainers")
+        openTrainers()
         compose.onNodeWithTag("trainer-m0").performClick()
         compose.onNodeWithText("EQUIPO").assertIsDisplayed()
         compose.onNode(hasText("Partida sin empezar") and hasAnyAncestor(hasTestTag("playerSheet"))).assertIsDisplayed()
@@ -127,7 +135,7 @@ class DiarioScreenTest {
             when (i) { 1 -> m.copy(lives = 2); 2 -> m.copy(lives = 0, eliminated = true); else -> m }
         })
         compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
-        compose.onNode(hasScrollToIndexAction()).performScrollToKey("trainers")
+        openTrainers()
         compose.onNodeWithText("♥♥", substring = true).assertExists()
         compose.onNodeWithText("Eliminado").assertExists()
     }
@@ -155,11 +163,13 @@ class DiarioScreenTest {
         )
         val state = base.copy(events = events + base.events)
         compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
+        compose.onNodeWithTag("diario-content").performScrollToKey("today")
+        compose.onNodeWithTag("full-today").performClick()
         mapOf("e1" to "Marcos pierde una vida. Le quedan 2.", "e2" to "Marcos está fuera del locke.",
             "e3" to "Lucía entra en el Salón de la Fama.", "e4" to "Se acabó el locke. Gana Lucía.",
             "e5" to "Se acabó el locke.").forEach { (id, text) ->
-            compose.onNode(hasScrollToIndexAction()).performScrollToKey("today")
-            compose.onNodeWithText(text).assertExists()
+            compose.onNodeWithTag("activity-feed").performScrollToKey(id)
+            compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag("activity-feed"))).assertExists()
         }
     }
 
@@ -168,10 +178,12 @@ class DiarioScreenTest {
         val state = roomFixture()
         var admin by androidx.compose.runtime.mutableStateOf(false)
         compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData, onGift = if (admin) ({ _, _ -> }) else null) {} } }
-        compose.onNode(hasScrollToIndexAction()).performScrollToKey("trainers")
-        compose.onNodeWithTag("trainer-m1").performClick()
+        openTrainers()
+        compose.onNodeWithTag("trainer-m1").assertIsDisplayed()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.onNodeWithTag("menu-gift").assertDoesNotExist()
         admin = true
+        compose.onNodeWithTag("playerSheet").performScrollToKey("gift")
         compose.onNodeWithTag("menu-gift").assertExists()
     }
 
@@ -189,7 +201,7 @@ class DiarioScreenTest {
     @Test
     fun cardsPresent() {
         compose.setContent { LockemonTheme { DiarioScreen(roomFixture(), TestGameData) {} } }
-        compose.onNode(hasScrollToIndexAction()).performScrollToKey("trainers")
+        openTrainers()
         compose.onNodeWithTag("card-ENTRENADORES").assertExists()
         compose.onNode(hasScrollToIndexAction()).performScrollToKey("today")
         compose.onNodeWithTag("card-HOY EN EL GRUPO").assertExists()

@@ -58,7 +58,8 @@ private val GYMS = listOf("RUSTBORO_CITY", "DEWFORD_TOWN", "MAUVILLE_CITY", "LAV
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HoennMap(members: List<MemberView>, data: GameData, onPlayer: (MemberView) -> Unit, modifier: Modifier = Modifier) {
+fun HoennMap(members: List<MemberView>, data: GameData, onPlayer: (MemberView) -> Unit, modifier: Modifier = Modifier,
+             lastPositions: MutableMap<String, Pair<Float, Float>>? = null) {
     val assets = LocalContext.current.assets
     val image by produceState<ImageBitmap?>(null, assets) {
         value = withContext(Dispatchers.IO) {
@@ -66,7 +67,8 @@ fun HoennMap(members: List<MemberView>, data: GameData, onPlayer: (MemberView) -
         }
     }
     // Última posición conocida de cada jugador, para cuando guarda en un interior sin sección.
-    val last = remember { mutableMapOf<String, Pair<Float, Float>>() }
+    val localPositions = remember { mutableMapOf<String, Pair<Float, Float>>() }
+    val last = lastPositions ?: localPositions
     val mine = members.firstOrNull { it.isMe }?.badges ?: 0
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         val density = LocalDensity.current

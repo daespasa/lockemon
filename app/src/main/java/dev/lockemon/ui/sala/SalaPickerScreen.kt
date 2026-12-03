@@ -31,6 +31,7 @@ import dev.lockemon.data.RoomDto
 import dev.lockemon.data.RulesChoice
 import dev.lockemon.data.RoomState
 import dev.lockemon.ui.gba.*
+import dev.lockemon.ui.theme.ProfileShortcut
 
 
 /** Alfabeto de los códigos de invitación del servidor. */
@@ -65,6 +66,7 @@ fun SalaPickerScreen(
     /** Lector de QR del sistema; null si el móvil no tiene Google Play. */
     onScan: (() -> Unit)? = null,
     onProfile: (() -> Unit)? = null,
+    avatar: String = "boy",
 ) {
     var mode by rememberSaveable { mutableIntStateOf(NONE) }
     var code by rememberSaveable { mutableStateOf("") }
@@ -86,14 +88,18 @@ fun SalaPickerScreen(
         if (onScan != null) add("ESCANEAR UN QR" to onScan)
         add("CREAR SALA" to { mode = NAME })
         add("OPCIONES" to onOptions)
-        if (onProfile != null) add("MI FICHA" to onProfile)
     }
-    val total = rooms.size + actions.size
+    val profileIndex = rooms.size + actions.size
+    val total = profileIndex + if (onProfile != null) 1 else 0
     // El cursor se guarda, pero la lista puede encoger (carga vacía, desaparece «VOLVER A CARGAR»).
     if (cursor >= total) cursor = total - 1
     fun activate(i: Int) {
         if (busy) return
-        if (i < rooms.size) onRoom(rooms[i].room.id) else actions[i - rooms.size].second()
+        when {
+            i < rooms.size -> onRoom(rooms[i].room.id)
+            i == profileIndex -> onProfile?.invoke()
+            else -> actions[i - rooms.size].second()
+        }
     }
     BackHandler(enabled = mode != NONE) { mode = NONE }
     val focus = remember { FocusRequester() }
@@ -109,7 +115,12 @@ fun SalaPickerScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            GbaWindow(modifier = Modifier.fillMaxWidth()) { Text("MIS SALAS", style = gbaText()) }
+            SignWindow(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("MIS SALAS", style = gbaText(), modifier = Modifier.weight(1f))
+                    onProfile?.let { ProfileShortcut(avatar, it, active = cursor == profileIndex) }
+                }
+            }
             rooms.forEachIndexed { i, card ->
                 Entry(i == cursor, "room-${card.room.id}", card.description, Modifier.fillMaxWidth(), { cursor = i; activate(i) }) {
                     GbaWindow(modifier = Modifier.weight(1f)) {
@@ -141,7 +152,7 @@ fun SalaPickerScreen(
                 "Introduce el código de invitación") { mode = NONE }
             NAME -> Entering(
                 { GbaKeyboard(name, 40, { name = it }, { if (name.isNotBlank()) picker.launch(arrayOf("*/*")) },
-                    label = "Nombre de la sala") },
+                    label = "Nombre de la sala", inlineDigits = true) },
                 "Pon nombre a la sala; después elegirás la ROM") { mode = NONE }
         }
     }

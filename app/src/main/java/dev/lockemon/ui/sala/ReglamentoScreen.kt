@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -37,6 +39,9 @@ import dev.lockemon.ui.gba.GbaWindow
 import dev.lockemon.ui.gba.gbaKeys
 import dev.lockemon.ui.gba.gbaText
 import dev.lockemon.ui.gba.TextBox
+import dev.lockemon.ui.gba.TabCard
+import dev.lockemon.ui.gba.Section
+import dev.lockemon.ui.theme.ItemSprite
 
 /** Valores de serie de cada reglamento (los mismos que `server/pb_hooks/lib/rules.js`). */
 private fun RulesPreset.lives() = if (this == RulesPreset.ALTOMANDO) LivesRule("player", 3) else LivesRule("none", 0)
@@ -57,7 +62,7 @@ internal val prizeNames = mapOf(
     "nothing" to "Nada", "random-tm" to "MT al azar",
 )
 
-private fun RulesPreset.slots(): List<RouletteSlot> = prizeNames.keys.zip(listOf(
+internal fun RulesPreset.slots(): List<RouletteSlot> = prizeNames.keys.zip(listOf(
     2, 1, 2, 2, when (this) { RulesPreset.TRANQUILA -> 0; RulesPreset.CLASICO -> 1; RulesPreset.ALTOMANDO -> 3 },
     1, when (this) { RulesPreset.TRANQUILA -> 0; RulesPreset.CLASICO -> 2; RulesPreset.ALTOMANDO -> 3 }, 1,
 )) { prize, weight -> RouletteSlot(prize, weight) }
@@ -191,12 +196,19 @@ fun ReglamentoScreen(
                     if (stage == REVIEW) {
                         val lifeText = if (livesMode == "none") "Ninguna" else "$livesCount · ${LIVES_MODES.label(livesMode).lowercase()}"
                         val capText = if (capMode == "fixed") "$capLevel" else CAP_MODES.label(capMode).lowercase()
-                        Text(base.title, style = gbaText())
-                        Text("Juego · Pokémon Esmeralda", style = gbaText())
-                        Text("Vidas · $lifeText", style = gbaText())
-                        Text("Nivel máximo · $capText", style = gbaText())
-                        Text("Final · ${ENDINGS.label(ending).lowercase()}", style = gbaText())
-                        Text("Tras cada medalla · ${AFTER_BADGE.label(afterBadge).lowercase()}", style = gbaText())
+                        TabCard("REGLAS DE JUEGO", Section.ADMIN.color, Modifier.fillMaxWidth()) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ItemSprite("card-key", 30)
+                                Column {
+                                    Text(base.title, style = gbaText())
+                                    Text("Juego · Pokémon Esmeralda", style = gbaText())
+                                }
+                            }
+                            SummaryRule("potion", "Vidas · $lifeText")
+                            SummaryRule("poke-ball", "Nivel máximo · $capText")
+                            SummaryRule("town-map", "Final · ${ENDINGS.label(ending).lowercase()}")
+                            SummaryRule("coin-case", "Tras cada medalla · ${AFTER_BADGE.label(afterBadge).lowercase()}")
+                        }
                     }
                     rows.forEachIndexed { i, row -> OptionLine(row, i == current) { cursor = i; activate(row) } }
                 }
@@ -209,5 +221,13 @@ fun ReglamentoScreen(
             else -> null
         }
         if (hint != null) TextBox(Modifier.fillMaxWidth()) { Text(hint, style = gbaText()) }
+    }
+}
+
+@Composable
+private fun SummaryRule(sprite: String, description: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ItemSprite(sprite, 24)
+        Text(description, style = gbaText())
     }
 }

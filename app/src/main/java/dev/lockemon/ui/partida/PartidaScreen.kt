@@ -88,7 +88,7 @@ private val PAGES = listOf("EQUIPO", "CAJAS", "MOCHILA", "BAJAS")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PartidaScreen(state: RoomState, data: GameData) {
+fun PartidaScreen(state: RoomState, data: GameData, onRules: (() -> Unit)? = null) {
     val member = state.members.firstOrNull { it.isMe }
     val save = member?.summary
     var tab by rememberSaveable(state.room.id) { mutableIntStateOf(0) }
@@ -97,6 +97,10 @@ fun PartidaScreen(state: RoomState, data: GameData) {
     viewing?.let { MonDialog(it, data) { viewing = null } }
     val color = Section.PARTIDA.color
     Column(Modifier.fillMaxSize().background(GbaMenuSky).padding(horizontal = 12.dp)) {
+        onRules?.let {
+            dev.lockemon.ui.sala.RoomAction("REGLAMENTO DEL LOCKE", "partida-rules", it, Modifier.fillMaxWidth(),
+                icon = { ItemSprite("card-key", 24) })
+        }
         Box(Modifier.padding(vertical = 10.dp)) {
             SmallTabs(PAGES, tab, color, { "page-${PAGES[it]}" }) { tab = it }
         }

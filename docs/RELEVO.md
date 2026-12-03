@@ -123,6 +123,18 @@ Misma rama `piloto/coherencia-visual`, sin fusionar ni subir. Cada plan se ejecu
 - **Móvil:** CPH2797 con una variante debug separada y PocketBase local. El flujo de alta de sala permaneció en borrador al elegir Alto Mando y editarlo a cuatro vidas, y creó la sala al aceptar. En un locke empezado, se guardó Huevo como premio tras la medalla. La ruleta registró un Caramelo raro pendiente y el banner Costa de Mi ficha quedó guardado. También se abrió el resumen anual. La prueba de creación usó una cabecera BPES sintética y se completó sin iniciar el emulador.
 - **Despliegue:** requiere aplicar `9_caught_locations.js` y `m010_pilot_rewards_and_profiles.js` con los hooks de la misma rama. Los reglamentos editados, las tiradas y las fichas deben probarse contra el entorno del piloto antes de repartir el APK.
 
+### Diario compacto y pestañas de Premios y Admin · 3 de diciembre de 2026
+
+- En el **Diario**, el retrato de arriba a la derecha abre la ficha personal en Mis salas y en todas las pestañas de sala. Mis salas pasa a la esquina superior izquierda. JUGAR y COMPARTIR aparecen juntos, con el código a la vista. La ubicación y el próximo líder ocupan toda la fila. La actividad de hoy muestra hasta tres eventos. Mapa, entrenadores y días anteriores se despliegan, y VER RUTAS sigue a mano junto al mapa.
+- **Partida** abre la consulta del reglamento para todo el grupo. La pestaña **Admin** está reservada a su rol y reúne la edición de reglas, las recompensas por entrenador y el cierre con confirmación.
+- En **Premios**, la rueda representa el peso de cada casilla y usa sprites de los premios. Se pueden abrir las probabilidades, recorrer las tiradas disponibles y consultar resultados anteriores. El saldo y los cambios pendientes para la partida tienen su propio espacio.
+- El teclado de nombres de sala muestra números y espacios en las páginas de letras.
+- El APK release firmado se instaló en el CPH2797. En PILOTO se comprobó la cabecera compacta, el desplegable y la hoja de entrenador, Mis salas, el teclado de nombres con cifras, la consulta del reglamento desde Partida, el aspecto de la rueda y las acciones de Admin.
+- Pasaron 170 pruebas de Android y 64 de core-gen3. Se omitió una prueba de cada módulo porque faltaba una partida real de prueba. Se generó y verificó el APK release firmado. La medición de rendimiento sigue siendo la de la revisión anterior.
+- Pasaron 61 pruebas con PocketBase aislado. El arranque del emulador de escritorio impidió completar allí el recorrido de tirada y cambio de avatar.
+- La descarga de mGBA para x86_64 devolvió un SHA-256 distinto del fijado. El APK se compiló con los binarios locales de ambas arquitecturas, cuyos SHA-256 coinciden con los del repositorio.
+- Para continuar en el piloto quedan la aplicación de las migraciones 9 y 10 con sus hooks, un guardado con medalla en dos clientes y la comprobación de la tirada y la edición de avatar en ese entorno.
+
 ## Contratos para las siguientes tareas
 
 - Reglamento (`rooms.rules`, versión 1): lo resuelve `server/pb_hooks/lib/rules.js` a partir de `{ preset, overrides }`. Reglamentos de serie `tranquila`, `clasico` (por defecto) y `altomando`. Claves: `lives {mode none|player|group, count}`, `levelCap {mode free|leader|fixed, level}`, `ending hall_of_fame|admin`, `afterBadge`, `eggEvery`, `randomMonEvery`, `noLegendaries`, `coins`, `shop`, `roulette`. Un override desconocido o fuera de rango da 400 con `rules.<campo>`.

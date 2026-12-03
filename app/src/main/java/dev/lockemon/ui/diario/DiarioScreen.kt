@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,13 +20,16 @@ import dev.lockemon.ui.partida.DeathLine
 import dev.lockemon.ui.partida.PokemonLine
 import dev.lockemon.ui.partida.typeLabel
 import dev.lockemon.ui.sala.prizeNames
+import dev.lockemon.ui.sala.RoomTopBar
+import dev.lockemon.ui.sala.RoomAction
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextOverflow
 import dev.lockemon.ui.gba.*
 import dev.lockemon.ui.theme.*
 import java.time.Instant
@@ -50,7 +52,9 @@ fun DiarioScreen(
     /** Solo para admins: manda una recompensa a la partida de un jugador. */
     onGift: ((memberId: String, edit: SaveEdit) -> Unit)? = null,
     onProfile: ((String) -> Unit)? = null,
-    onRoulette: (() -> Unit)? = null,
+    avatar: String = "boy",
+    onMyProfile: (() -> Unit)? = null,
+    onRewards: (() -> Unit)? = null,
     onPlay: () -> Unit,
 ) {
     val mine = state.members.firstOrNull { it.isMe }
@@ -65,63 +69,99 @@ fun DiarioScreen(
     val start = remember(state.events) { state.events.filter { it.kind == "joined" }.minOfOrNull { it.created }?.let(::localTime)?.toLocalDate() }
     val location = mine?.summary?.let { data.locationName(it.mapGroup, it.mapNum) }
     val feed = remember(state.events, today) { state.events.partition { localTime(it.created)?.toLocalDate() == today } }
-    LazyColumn(Modifier.fillMaxSize().background(GbaMenuSky), contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item("header") {
-            SignWindow(Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text(state.room.name, style = gbaText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(start?.let { "Día ${ChronoUnit.DAYS.between(it, today).coerceAtLeast(0) + 1}" } ?: "Diario",
-                                style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                        }
-                        InfoTag(state.room.inviteCode, Modifier.testTag("tag-code")
-                            .semantics { contentDescription = "Invitar con el código ${state.room.inviteCode}" },
-                            icon = { ShareGlyph() }, onClick = onShareCode)
-                    }
-                    HoennMap(state.members, data, { selected = it.memberId })
+    val positions = remember(state.room.id) { mutableMapOf<String, Pair<Float, Float>>() }
+    SideEffect {
+        state.members.forEach { trainer ->
+            pinTile(trainer.summary, data, positions[trainer.memberId])?.let { positions[trainer.memberId] = it }
+        }
+    }
+    var mapOpen by rememberSaveable(state.room.id) { mutableStateOf(false) }
+    var trainersOpen by rememberSaveable(state.room.id) { mutableStateOf(false) }
+    var todayOpen by rememberSaveable(state.room.id) { mutableStateOf(true) }
+    var historyOpen by rememberSaveable(state.room.id) { mutableStateOf(false) }
+    var fullFeed by rememberSaveable(state.room.id) { mutableStateOf<String?>(null) }
+    val day = start?.let { "Día ${ChronoUnit.DAYS.between(it, today).coerceAtLeast(0) + 1}" }
+    Column(Modifier.fillMaxSize().background(GbaMenuSky)) {
+        RoomTopBar(state.room.name, avatar, onRooms, onOptions, onMyProfile,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), detail = day) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RoomAction("JUGAR", "menu-play", onPlay, Modifier.weight(1f).fillMaxHeight(), tone = Color(0xFFA8D68E),
+                    icon = { PixelArrow(GbaInk, down = false, Modifier.size(10.dp, 12.dp)) })
+                RoomAction("COMPARTIR", "tag-code", onShareCode, Modifier.weight(1f).fillMaxHeight(),
+                    tone = Color(0xFFF8D030), detail = state.room.inviteCode.ifBlank { null },
+                    icon = { ShareGlyph() })
+            }
+        }
+        LazyColumn(Modifier.fillMaxSize().testTag("diario-content"), contentPadding = PaddingValues(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.room.result?.takeIf { state.room.finished }?.let { result ->
+                item("result") { LockeResult(result, state.members) }
+            }
+            item("menu") {
+                val leader = if (!state.room.finished) caps.getOrNull(mine?.badges ?: 0)
+                    ?.let { "Próximo líder Nv $it" } ?: "8 medallas" else "Locke terminado"
+                val here = when {
+                    mine?.eliminated == true -> "Has sido eliminado."
+                    mine?.summary == null -> "Aún no has guardado."
+                    location != null -> "Estás en $location"
+                    else -> "Ubicación desconocida"
+                }
+                Column(Modifier.fillMaxWidth().background(Color(0xFFF5FAE9)).border(2.dp, GbaInk)
+                    .padding(horizontal = 10.dp, vertical = 8.dp).testTag("status")) {
+                    Text(here, style = gbaText())
+                    Text(leader, style = MaterialTheme.typography.bodyMedium)
+                }
+                val spins = state.roulette.count { it.result == null }
+                val gifts = mine?.pendingEdits ?: 0
+                if (onRewards != null && (spins > 0 || gifts > 0)) {
+                    Spacer(Modifier.height(6.dp))
+                    val text = if (spins > 0) "TIRADAS PENDIENTES · $spins" else "RECOMPENSAS PENDIENTES · $gifts"
+                    RoomAction(text, "menu-roulette", onRewards, Modifier.fillMaxWidth(), tone = Color(0xFFF8DE85))
+                }
+            }
+            item("today") {
+                DiaryFold("HOY EN EL GRUPO", "today", todayOpen, { todayOpen = !todayOpen }, feed.first.size) {
+                    if (feed.first.isEmpty()) Text("Sin actividad hoy", style = gbaText())
+                    feed.first.take(3).forEach { EventLine(it, state.members, data) }
+                    if (feed.first.size > 3) RoomAction("VER TODA LA ACTIVIDAD", "full-today", { fullFeed = "today" })
+                }
+            }
+            item("map") {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    RoomAction("MAPA DE HOENN", "toggle-map", { mapOpen = !mapOpen },
+                        Modifier.weight(1f).semantics { stateDescription = if (mapOpen) "Abierto" else "Cerrado" },
+                        icon = { PixelArrow(GbaInk, mapOpen, Modifier.size(9.dp, 12.dp)) })
+                    if (mine != null) RoomAction("VER RUTAS", "menu-routes", { routesFor = mine.memberId }, Modifier.weight(1f))
+                }
+                if (mapOpen) SignWindow(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    HoennMap(state.members, data, { selected = it.memberId }, lastPositions = positions)
+                }
+            }
+            item("trainers") {
+                DiaryFold("ENTRENADORES", "trainers", trainersOpen, { trainersOpen = !trainersOpen }, state.members.size) {
+                    Trainers(state) { selected = it }
+                }
+            }
+            if (feed.second.isNotEmpty()) item("earlier") {
+                DiaryFold("DÍAS ANTERIORES", "earlier", historyOpen, { historyOpen = !historyOpen }, feed.second.size) {
+                    feed.second.take(3).forEach { EventLine(it, state.members, data, showDate = true) }
+                    if (feed.second.size > 3) RoomAction("VER HISTORIAL", "full-earlier", { fullFeed = "earlier" })
                 }
             }
         }
-        state.room.result?.takeIf { state.room.finished }?.let { result -> item("result") { LockeResult(result, state.members) } }
-        item("menu") {
-            val leader = caps.getOrNull(mine?.badges ?: 0)?.let { "Próximo líder Nv $it" } ?: "8 medallas"
-            val status = when {
-                mine?.eliminated == true -> listOf("Has sido eliminado.")
-                mine?.summary == null -> listOf("Aún no has guardado.", leader)
-                else -> listOf(location?.let { "Estás en $it" } ?: "Ubicación desconocida", leader)
-            }
-            val menu = @Composable { m: Modifier ->
-                MenuWindow(buildList {
-                    add(MenuOption("JUGAR", "play", onPlay))
-                    if (mine != null) add(MenuOption("VER RUTAS", "routes") { routesFor = mine.memberId })
-                    if (onRoulette != null) {
-                        val count = state.roulette.count { it.result == null }
-                        add(MenuOption(if (count > 0) "RULETA · $count" else "RULETA", "roulette", onRoulette))
+    }
+    fullFeed?.let { section ->
+        val earlier = section == "earlier"
+        val events = if (earlier) feed.second else feed.first
+        Dialog(onDismissRequest = { fullFeed = null }) {
+            GbaWindow(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (earlier) "DÍAS ANTERIORES" else "ACTIVIDAD DE HOY", style = gbaText())
+                    LazyColumn(Modifier.weight(1f, fill = false).testTag("activity-feed")) {
+                        items(events, key = { it.id }) { EventLine(it, state.members, data, showDate = earlier) }
                     }
-                    add(MenuOption("MIS SALAS", "rooms", onRooms))
-                    add(MenuOption("OPCIONES", "options", onOptions))
-                }, m)
-            }
-            val box = @Composable { m: Modifier -> TextBox(m.testTag("status")) { Column { status.forEach { Text(it, style = gbaText()) } } } }
-            BoxWithConstraints {
-                if (maxWidth < 380.dp || LocalDensity.current.fontScale > 1.15f) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    menu(Modifier); box(Modifier.fillMaxWidth())
-                } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { menu(Modifier); box(Modifier.weight(1f)) }
-            }
-        }
-        item("trainers") { Trainers(state) { selected = it } }
-        // ponytail: cada ficha es un solo elemento; si el historial crece a cientos de eventos, partirlo en elementos perezosos.
-        item("today") {
-            TabCard("HOY EN EL GRUPO", Section.DIARIO.color, Modifier.fillMaxWidth()) {
-                if (feed.first.isEmpty()) Text("Sin actividad hoy", style = gbaText())
-                feed.first.forEach { EventLine(it, state.members, data) }
-            }
-        }
-        if (feed.second.isNotEmpty()) item("earlier") {
-            TabCard("DÍAS ANTERIORES", Section.DIARIO.color, Modifier.fillMaxWidth()) {
-                feed.second.forEach { EventLine(it, state.members, data, showDate = true) }
+                    RoomAction("CERRAR", "close-activity", { fullFeed = null })
+                }
             }
         }
     }
@@ -235,24 +275,40 @@ private fun LockeResult(result: RoomResult, members: List<MemberView>) {
 @Composable
 private fun Trainers(state: RoomState, onPlayer: (String) -> Unit) {
     val rules = state.room.rules
-    TabCard("ENTRENADORES", Section.DIARIO.color, Modifier.fillMaxWidth()) {
-        if (rules?.lives?.mode == "group") state.room.groupLives?.let {
-            Text("Vidas del grupo: $it", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium)
-        }
-        state.members.forEach { m ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("trainer-${m.memberId}")
-                .clickable(onClickLabel = "Ver partida de ${m.name}", role = Role.Button) { onPlayer(m.memberId) },
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(m.name.ifBlank { "Entrenador" }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                m.lives?.takeIf { rules?.lives?.mode != "group" }?.let { left ->
-                    val total = maxOf(rules?.lives?.count ?: left, left)
-                    Text("♥".repeat(left) + "♡".repeat(total - left), color = Ink.alert,
-                        modifier = Modifier.semantics { contentDescription = "$left vidas" })
-                }
-                if (m.eliminated) Text("Eliminado", Modifier.padding(start = 8.dp), color = Ink.alert,
-                    style = MaterialTheme.typography.labelLarge)
+    if (rules?.lives?.mode == "group") state.room.groupLives?.let {
+        Text("Vidas del grupo: $it", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium)
+    }
+    state.members.forEach { m ->
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("trainer-${m.memberId}")
+            .clickable(onClickLabel = "Ver partida de ${m.name}", role = Role.Button) { onPlayer(m.memberId) },
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(m.name.ifBlank { "Entrenador" }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            m.lives?.takeIf { rules?.lives?.mode != "group" }?.let { left ->
+                val total = maxOf(rules?.lives?.count ?: left, left)
+                Text("♥".repeat(left) + "♡".repeat(total - left), color = Ink.alert,
+                    modifier = Modifier.semantics { contentDescription = "$left vidas" })
             }
+            if (m.eliminated) Text("Eliminado", Modifier.padding(start = 8.dp), color = Ink.alert,
+                style = MaterialTheme.typography.labelLarge)
         }
+    }
+}
+
+@Composable
+private fun DiaryFold(
+    title: String, tag: String, expanded: Boolean, toggle: () -> Unit, count: Int,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().background(Color(0xFFFAFAED)).border(2.dp, GbaInk).testTag("card-$title")) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).background(Color(0xFFDCEAC0)).testTag("fold-$tag")
+            .semantics { stateDescription = if (expanded) "Abierto" else "Cerrado" }
+            .clickable(role = Role.Button, onClick = toggle).padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            PixelArrow(GbaInk, expanded, Modifier.size(10.dp, 13.dp))
+            Text(title, style = gbaText(), modifier = Modifier.weight(1f))
+            if (count > 0) Text(count.toString(), style = MaterialTheme.typography.bodyMedium)
+        }
+        if (expanded) Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
     }
 }
 

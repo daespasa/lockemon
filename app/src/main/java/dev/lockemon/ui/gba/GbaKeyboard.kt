@@ -36,6 +36,7 @@ private val Highlight = Color(0xFFFFD8A0)
 fun GbaKeyboard(
     value: String, maxLength: Int, onChange: (String) -> Unit, onDone: () -> Unit,
     requestFocusOnStart: Boolean = true, alphabet: String? = null, label: String = "Nombre",
+    inlineDigits: Boolean = false,
 ) {
     var page by remember { mutableIntStateOf(0) }
     var row by remember { mutableIntStateOf(0) }
@@ -45,7 +46,7 @@ fun GbaKeyboard(
         // Tantas columnas de 44 dp como quepan (7 como máximo): en móviles estrechos la rejilla gana filas.
         BoxWithConstraints {
             val cols = (maxWidth / 44.dp).toInt().coerceIn(1, COLS)
-            val letters = alphabet ?: PAGES[page]
+            val letters = alphabet ?: if (inlineDigits && page < 2) PAGES[page] + "0123456789 " else PAGES[page]
             val letterRows = letters.chunked(cols)
             val lastRow = letterRows.size // fila de comandos: siguiente página, BORRA, FIN
             val commands = if (alphabet != null) listOf("BORRA", "FIN") else listOf(PAGE_NAMES[(page + 1) % PAGES.size], "BORRA", "FIN")
@@ -76,7 +77,8 @@ fun GbaKeyboard(
                 letterRows.forEachIndexed { r, chars ->
                     Row {
                         chars.forEachIndexed { c, ch ->
-                            Key(ch.toString(), "key-$ch", r == curRow && c == curCol, Modifier.size(44.dp)) { move(r, c); type(ch) }
+                            Key(if (ch == ' ') "ESP" else ch.toString(), if (ch == ' ') "key-space" else "key-$ch",
+                                r == curRow && c == curCol, Modifier.size(44.dp)) { move(r, c); type(ch) }
                         }
                     }
                 }
@@ -95,7 +97,10 @@ fun GbaKeyboard(
 @Composable
 private fun Key(label: String, tag: String, selected: Boolean, modifier: Modifier, pad: Dp = 0.dp, onClick: () -> Unit) {
     Box(
-        modifier.testTag(tag).semantics { this.selected = selected }
+        modifier.testTag(tag).semantics {
+            this.selected = selected
+            if (tag == "key-space") contentDescription = "Espacio"
+        }
             .background(if (selected) Highlight else Color.Transparent)
             .clickable(role = Role.Button, indication = null,
                 interactionSource = remember { MutableInteractionSource() }, onClick = onClick)

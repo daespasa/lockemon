@@ -41,7 +41,7 @@ class BenchmarkDiarioActivity : ComponentActivity() {
                                 else PartidaScreen(room, catalog)
                             }
                         }
-                        SectionTabs(Section.entries, Section.entries[tab], { tab = it.ordinal })
+                        SectionTabs(listOf(Section.DIARIO, Section.PARTIDA), Section.entries[tab], { tab = it.ordinal })
                     }
                 }
             }

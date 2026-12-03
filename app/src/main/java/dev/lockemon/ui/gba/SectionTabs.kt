@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.lockemon.ui.theme.ItemSprite
 
@@ -22,6 +23,8 @@ import dev.lockemon.ui.theme.ItemSprite
 enum class Section(val label: String, val color: Color, val icon: String) {
     DIARIO("DIARIO", Color(0xFF48A040), "town-map"),
     PARTIDA("PARTIDA", Color(0xFFD85838), "poke-ball"),
+    PREMIOS("PREMIOS", Color(0xFFD8A820), "coin-case"),
+    ADMIN("ADMIN", Color(0xFF7880A0), "card-key"),
 }
 
 private val Folder = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)
@@ -46,8 +49,9 @@ fun SectionTabs(sections: List<Section>, selected: Section, onSelect: (Section) 
                     verticalArrangement = Arrangement.Center,
                 ) {
                     ItemSprite(s.icon, 24)
-                    Text(s.label, style = gbaText().copy(color = if (active) Color.White else GbaInk,
-                        fontSize = gbaText().fontSize * 0.75f, lineHeight = gbaText().lineHeight * 0.75f))
+                    Text(s.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = gbaText().copy(color = if (active && s != Section.PREMIOS) Color.White else GbaInk,
+                            fontSize = gbaText().fontSize * 0.75f, lineHeight = gbaText().lineHeight * 0.75f))
                 }
             }
         }

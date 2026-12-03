@@ -10,9 +10,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import dev.lockemon.data.RouletteResult
 import dev.lockemon.data.RouletteSlot
 import dev.lockemon.data.RouletteSpin
+import dev.lockemon.data.RoomState
+import dev.lockemon.data.RoomDto
 import dev.lockemon.data.TrainerProfile
 import dev.lockemon.ui.TestGameData
-import dev.lockemon.ui.sala.RouletteDialog
+import dev.lockemon.ui.sala.RewardsScreen
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,11 +51,12 @@ class PilotScreensTest {
         var requested = ""
         compose.setContent {
             var result by remember { mutableStateOf<Pair<String, RouletteResult>?>(null) }
-            RouletteDialog(listOf(turn), 300, TestGameData, busy = false, lastResult = result,
-                onSpin = { id -> requested = id; result = id to RouletteResult("nothing", 0) }, onClose = {})
+            val room = RoomState(RoomDto("r1", "Sala"), emptyList(), emptyList(), listOf(turn))
+            RewardsScreen(room, TestGameData, busy = false, lastResult = result,
+                onSpin = { id -> requested = id; result = id to RouletteResult("nothing", 0) })
         }
         compose.onNodeWithTag("menu-spin").performClick()
-        compose.mainClock.advanceTimeBy(1500)
+        compose.mainClock.advanceTimeBy(2000)
         compose.onNodeWithText("Nada").assertExists()
         assertEquals("turn1", requested)
         compose.onNodeWithTag("menu-spin").assertDoesNotExist()
