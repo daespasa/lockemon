@@ -39,6 +39,7 @@ const links = [
   }
   summary::-webkit-details-marker { display: none; }
   details[open] summary { background: var(--tag); }
+  .nav-menu:not([open]) nav { visibility: hidden; }
   .nav-menu nav { position: absolute; right: 0; top: 100%; z-index: 5; min-width: 60%; }
   @media (min-width: 640px) {
     .nav-wide { display: block; }
