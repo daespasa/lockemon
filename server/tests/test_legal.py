@@ -82,5 +82,60 @@ class SignupTest(unittest.TestCase):
         self.assertEqual(r["terms_version"], "x")
 
 
+class AccountTest(unittest.TestCase):
+    # Solo los ayudantes de ApiTest: heredarla repetiria toda su bateria.
+    setUpClass = classmethod(test_api.ApiTest.setUpClass.__func__)
+    setUp, _cleanup, make, user, room_with_member = (
+        test_api.ApiTest.setUp, test_api.ApiTest._cleanup, test_api.ApiTest.make,
+        test_api.ApiTest.user, test_api.ApiTest.room_with_member)
+
+    def pw_user(self):
+        pw = "pass-" + uuid.uuid4().hex
+        u = self.make("users", {"email": f"{uuid.uuid4().hex[:10]}@test.local", "password": pw,
+                                "passwordConfirm": pw, "name": "T", "color": "#3E7A34"})
+        _, r = call("POST", f"/api/collections/users/impersonate/{u['id']}", {"duration": 3600}, self.admin)
+        return u, r["token"], pw
+
+    def test_accept_terms_updates_user(self):
+        u, tok, _ = self.pw_user()
+        self.assertEqual(call("POST", "/api/lockemon/account/terms", {"terms_version": "2020-01-01"}, tok)[0], 400)
+        s, r = call("POST", "/api/lockemon/account/terms", {"terms_version": TERMS}, tok)
+        self.assertEqual((s, r), (200, {"terms_version": TERMS}))
+        _, got = call("GET", f"/api/collections/users/records/{u['id']}", token=tok)
+        self.assertEqual(got["terms_version"], TERMS)
+        self.assertTrue(got["terms_accepted"])
+
+    def test_delete_wrong_password_400(self):
+        u, tok, _ = self.pw_user()
+        self.assertEqual(call("POST", "/api/lockemon/account/delete", {"password": "nope"}, tok)[0], 400)
+        self.assertEqual(call("GET", f"/api/collections/users/records/{u['id']}", token=self.admin)[0], 200)
+
+    def test_delete_owner_alone_removes_room(self):
+        u, tok, pw = self.pw_user()
+        room, _ = self.room_with_member(u)
+        self.assertEqual(call("POST", "/api/lockemon/account/delete", {"password": pw}, tok)[0], 204)
+        self.assertEqual(call("GET", f"/api/collections/users/records/{u['id']}", token=self.admin)[0], 404)
+        self.assertEqual(call("GET", f"/api/collections/rooms/records/{room['id']}", token=self.admin)[0], 404)
+
+    def test_delete_owner_with_members_transfers_room(self):
+        u, tok, pw = self.pw_user()
+        room, _ = self.room_with_member(u)
+        other, _ = self.user()
+        third, _ = self.user()
+        self.make("members", {"room": room["id"], "user": other["id"], "emulator_mode": "integrated"})
+        self.make("members", {"room": room["id"], "user": third["id"], "emulator_mode": "integrated"})
+        self.assertEqual(call("POST", "/api/lockemon/account/delete", {"password": pw}, tok)[0], 204)
+        s, r = call("GET", f"/api/collections/rooms/records/{room['id']}", token=self.admin)
+        self.assertEqual(s, 200)
+        self.assertEqual(r["owner"], other["id"])
+        self.assertIn(other["id"], r["admins"])
+        self.assertNotIn(u["id"], r["admins"])
+
+    def test_pilot_user_without_terms_can_still_use_api(self):
+        u, tok = self.user()
+        self.assertFalse(u.get("terms_version"))
+        self.assertEqual(call("GET", "/api/collections/rooms/records", token=tok)[0], 200)
+
+
 if __name__ == "__main__":
     unittest.main()
