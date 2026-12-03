@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="30dp" android:height="30dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- A route building with a red roof and a separate return arrow. -->
+    <path android:fillColor="#383838" android:pathData="M12,4H20V6H22V8H24V12H22V20H10V12H8V8H10V6H12Z" />
+    <path android:fillColor="#D85838" android:pathData="M12,6H20V8H22V10H10V8H12Z" />
+    <path android:fillColor="#FFFAE8" android:pathData="M12,12H20V18H12Z" />
+    <path android:fillColor="#383838" android:pathData="M14,14H18V18H14Z M5,9H7V12H9V16H7V19H5V18H3V16H1V12H3V10H5Z" />
+    <path android:fillColor="#F8D030" android:pathData="M5,11H6V13H8V15H6V17H5V16H4V15H2V13H4V12H5Z" />
+</vector>

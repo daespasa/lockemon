@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="30dp" android:height="30dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- A miniature options window with a cursor and two menu rows. -->
+    <path android:fillColor="#383838" android:pathData="M3,3H21V5H23V19H21V21H3V19H1V5H3Z" />
+    <path android:fillColor="#7890C8" android:pathData="M3,5H21V19H3Z" />
+    <path android:fillColor="#FFFAE8" android:pathData="M5,7H19V17H5Z" />
+    <path android:fillColor="#383838" android:pathData="M6,8H8V9H9V10H10V11H9V12H8V13H6Z M12,9H18V11H12Z M12,14H17V16H12Z" />
+    <path android:fillColor="#F8D030" android:pathData="M7,9H8V10H9V11H8V12H7Z" />
+</vector>
