@@ -153,10 +153,11 @@ class ApiTest(unittest.TestCase):
         self.assertNotIn("email", r)
 
     def test_users_avatar_on_signup_and_update(self):
-        pw = "pass-" + uuid.uuid4().hex
-        body = {"email": f"{uuid.uuid4().hex[:10]}@test.local", "password": pw, "passwordConfirm": pw, "name": "T"}
-        self.assertEqual(call("POST", "/api/collections/users/records", {**body, "avatar": "cat"})[0], 400)
-        s, u = call("POST", "/api/collections/users/records", {**body, "avatar": "girl"})  # alta pública, como la app
+        from test_legal import signup  # alta pública, como la app: con condiciones y desde una IP propia
+        ip = f"198.51.100.{uuid.uuid4().int % 200 + 20}"
+        terms = {"terms_version": "2026-12-03", "terms_accepted_now": True}
+        self.assertEqual(signup(ip, {**terms, "avatar": "cat"})[0], 400)
+        s, u = signup(ip, {**terms, "avatar": "girl"})
         self.assertEqual(s, 200, u)
         self.created.append(("users", u["id"]))
         _, r = call("POST", f"/api/collections/users/impersonate/{u['id']}", {"duration": 3600}, self.admin)
