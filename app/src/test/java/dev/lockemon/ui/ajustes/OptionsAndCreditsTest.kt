@@ -132,16 +132,21 @@ class OptionsAndCreditsTest {
         assertEquals(1, legal)
     }
 
+    private fun enterPassword(text: String) {
+        compose.onNodeWithTag("choice-4").performClick() // BORRAR CUENTA
+        compose.onNodeWithTag("delete-password").performTextInput(text)
+    }
+
     @Test
     fun deleteAccountAsksPasswordThenConfirm() {
         val sent = mutableListOf<String>()
         compose.setContent { LegalScreen(onDelete = { sent += it }, onDeleted = {}, onBack = {}) }
-        compose.onNodeWithTag("choice-4").performClick() // BORRAR CUENTA
-        compose.onNodeWithTag("keyboardValue").assertExists()
-        compose.onNodeWithTag("key-A").performClick()
-        compose.onNodeWithTag("key-B").performClick()
+        enterPassword("a@b #1=ñ")
+        // La contraseña no se ve ni la lee TalkBack.
+        compose.onAllNodes(hasText("a@b #1=ñ", substring = true)).assertCountEquals(0)
+        compose.onAllNodes(hasContentDescription("a@b", substring = true)).assertCountEquals(0)
         assertEquals(emptyList(), sent)
-        compose.onNodeWithTag("cmd-2").performScrollTo().performClick() // FIN
+        compose.onNodeWithTag("choice-0").performClick() // CONTINUAR
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Se borrarán tu cuenta", substring = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(emptyList(), sent)
         compose.onNodeWithTag("choice-1").performClick() // NO: vuelve al menú sin borrar
@@ -154,23 +159,25 @@ class OptionsAndCreditsTest {
         val sent = mutableListOf<String>()
         var deleted = 0
         compose.setContent { LegalScreen(onDelete = { sent += it }, onDeleted = { deleted++ }, onBack = {}) }
-        compose.onNodeWithTag("choice-4").performClick()
-        compose.onNodeWithTag("key-A").performClick()
-        compose.onNodeWithTag("cmd-2").performScrollTo().performClick()
+        enterPassword("A@b")
+        compose.onNodeWithTag("choice-0").performClick() // CONTINUAR
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("choice-1").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("choice-0").performClick() // SÍ
         compose.waitUntil(5_000) { deleted == 1 }
-        assertEquals(listOf("A"), sent)
+        assertEquals(listOf("A@b"), sent)
     }
 
     @Test
-    fun wrongPasswordExplainsAndStaysOnKeyboard() {
+    fun wrongPasswordExplainsAndClearsTheField() {
         compose.setContent {
             LegalScreen(onDelete = { throw dev.lockemon.data.PocketBaseException(400) }, onDeleted = {}, onBack = {})
         }
-        compose.onNodeWithTag("choice-4").performClick()
-        compose.onNodeWithTag("key-A").performClick()
-        compose.onNodeWithTag("cmd-2").performScrollTo().performClick()
-        compose.onNodeWithTag("choice-0").performClick()
+        enterPassword("mala")
+        compose.onNodeWithTag("choice-0").performClick() // CONTINUAR
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("choice-1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("choice-0").performClick() // SÍ
         compose.waitUntil(5_000) { compose.onAllNodesWithText("contraseña no es correcta", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        // Vuelve al campo, vacío.
+        compose.onNodeWithTag("delete-password").assertTextEquals("")
     }
 }

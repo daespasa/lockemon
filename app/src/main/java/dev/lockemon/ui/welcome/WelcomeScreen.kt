@@ -241,7 +241,7 @@ private fun CredentialsWindow(
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Field(
+internal fun Field(
     value: String, onChange: (String) -> Unit, tag: String, label: String, type: KeyboardType, ime: ImeAction,
     autofill: AutofillType? = null, hidden: Boolean = false, onDone: () -> Unit = {},
 ) {

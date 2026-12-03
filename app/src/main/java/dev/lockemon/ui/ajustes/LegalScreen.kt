@@ -16,7 +16,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.lockemon.data.Legal
 import dev.lockemon.data.PocketBaseException
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import dev.lockemon.ui.gba.*
+import dev.lockemon.ui.welcome.Field
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -33,7 +36,6 @@ private const val MENU = 0
 private const val PASSWORD = 1
 private const val CONFIRM = 2
 private const val WORKING = 3
-private const val MAX_PASSWORD = 64
 
 private fun deleteError(e: Exception) = when ((e as? PocketBaseException)?.status) {
     400 -> "La contraseña no es correcta."
@@ -45,12 +47,14 @@ private fun deleteError(e: Exception) = when ((e as? PocketBaseException)?.statu
  * LEGAL: enlaces a los textos de la web y BORRAR CUENTA (contraseña con el teclado GBA y confirmación).
  * [onDelete] lanza la excepción del servidor si falla; [onDeleted] cierra la sesión.
  */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun LegalScreen(onDelete: suspend (String) -> Unit, onDeleted: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var mode by rememberSaveable { mutableIntStateOf(MENU) }
-    var password by rememberSaveable { mutableStateOf("") }
+    // Sin rememberSaveable: la contraseña no debe acabar en el estado guardado.
+    var password by remember { mutableStateOf("") }
     var notice by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler { if (mode == MENU) onBack() else if (mode != WORKING) { mode = MENU; password = "" } }
     Column(Modifier.fillMaxSize().background(GbaMenuSky).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -73,8 +77,11 @@ fun LegalScreen(onDelete: suspend (String) -> Unit, onDeleted: () -> Unit, onBac
                 notice?.let { DialogBox(listOf(it), LocalTextSpeed.current, {}, requestFocusOnStart = false) }
                     ?: DialogBox(listOf("Escribe tu contraseña para borrar la cuenta."), LocalTextSpeed.current, {},
                         requestFocusOnStart = false)
-                GbaKeyboard(password, MAX_PASSWORD, { password = it }, { if (password.isNotEmpty()) mode = CONFIRM },
-                    label = "Contraseña")
+                Field(password, { password = it }, "delete-password", "Contraseña", KeyboardType.Password, ImeAction.Done,
+                    hidden = true, onDone = { if (password.isNotEmpty()) mode = CONFIRM })
+                ChoiceMenu(listOf("CONTINUAR", "CANCELAR"), {
+                    if (it == 0 && password.isNotEmpty()) mode = CONFIRM else if (it == 1) { mode = MENU; password = "" }
+                }, requestFocusOnStart = false)
             }
             CONFIRM -> {
                 DialogBox(listOf("Se borrarán tu cuenta y tus partidas. Las salas que lleves pasan a otro jugador."),
@@ -91,7 +98,7 @@ fun LegalScreen(onDelete: suspend (String) -> Unit, onDeleted: () -> Unit, onBac
                             } catch (e: Exception) {
                                 notice = deleteError(e)
                                 mode = if (e is PocketBaseException && e.status == 400) PASSWORD else MENU
-                                if (mode == MENU) password = ""
+                                password = ""
                             }
                         }
                     }
