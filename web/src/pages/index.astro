@@ -95,13 +95,13 @@ const features = [
 
   <section class="wrap section" id="preguntas" aria-labelledby="preguntas-title">
     <Sign><h2 id="preguntas-title">Preguntas</h2></Sign>
-    <div class="questions">
-      <details><summary>¿Incluye el juego?</summary><p>Necesitas tu propia ROM de Pokémon Esmeralda en español (BPES).</p></details>
-      <details><summary>¿Hay versión para iOS?</summary><p>Lockemon está disponible para Android.</p></details>
-      <details><summary>¿Es oficial?</summary><p>Es un proyecto de fans independiente de Nintendo, Game Freak, Creatures y The Pokémon Company.</p></details>
-      <details><summary>¿Qué pasa con mi partida?</summary><p>Lockemon lee tu guardado para actualizar el Diario. Si aceptas una recompensa, la aplica al guardado desde el emulador integrado.</p></details>
-      <details><summary>¿Por qué un APK?</summary><p>La beta se instala desde aquí. La publicación en la tienda queda para más adelante.</p></details>
-    </div>
+    <dl class="questions">
+      <div><dt>¿Incluye el juego?</dt><dd>Necesitas tu propia ROM de Pokémon Esmeralda en español (BPES).</dd></div>
+      <div><dt>¿Hay versión para iOS?</dt><dd>Lockemon está disponible para Android.</dd></div>
+      <div><dt>¿Es oficial?</dt><dd>Es un proyecto de fans independiente de Nintendo, Game Freak, Creatures y The Pokémon Company.</dd></div>
+      <div><dt>¿Qué pasa con mi partida?</dt><dd>Lockemon lee tu guardado para actualizar el Diario. Si aceptas una recompensa, la aplica al guardado desde el emulador integrado.</dd></div>
+      <div><dt>¿Por qué un APK?</dt><dd>La beta se instala desde aquí. La publicación en la tienda queda para más adelante.</dd></div>
+    </dl>
   </section>
 </Base>
 
@@ -110,14 +110,14 @@ const features = [
 </script>
 
 <style>
-  .hero { background: var(--sky); padding-block: 36px 56px; border-bottom: calc(var(--px) * 2) solid var(--ink); }
+  .hero { background: var(--sky); padding-block: 36px 42px; border-bottom: calc(var(--px) * 2) solid var(--ink); }
   .hero-grid, .hero-copy { display: grid; align-items: center; gap: calc(var(--px) * 7); }
   .hero h1 { text-wrap: balance; color: #242927; text-shadow: calc(var(--t-big) / 16) calc(var(--t-big) / 16) 0 #89c5cf; }
   .hero :global(.hero-menu) { justify-self: start; }
   .hero :global(.hero-menu a) { animation: start-in .28s steps(3) both; }
   @keyframes start-in { from { transform: translateY(3px); } to { transform: none; } }
   .hero-grid > :global(.phone) { justify-self: center; }
-  .section { display: grid; gap: calc(var(--px) * 6); padding-top: calc(var(--px) * 14); }
+  .section { display: grid; gap: calc(var(--px) * 6); padding-top: calc(var(--px) * 12); }
   .section > :global(.sign) { justify-self: start; }
   .steps { display: grid; gap: calc(var(--px) * 4); list-style: none; padding: 0; }
   .step { display: grid; }
@@ -128,9 +128,11 @@ const features = [
   .feature > :global(.phone) { justify-self: center; width: min(100%, 220px); }
   .roadmap { padding-left: 1.15em; }
   .roadmap li + li { margin-top: 8px; }
-  .questions details { border-bottom: 2px solid #aeb9a8; }
-  .questions summary { min-height: 44px; padding-block: 8px; cursor: pointer; }
-  .questions p { padding: 0 0 16px 1em; }
+  .section > p, .roadmap, .questions { max-width: 46rem; }
+  .questions { margin: 0; }
+  .questions div { padding-block: 10px 16px; border-bottom: 2px solid #aeb9a8; }
+  .questions dt { color: #233d2c; }
+  .questions dd { margin: 4px 0 0; }
   @media (min-width: 720px) {
     .hero-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
     .hero { padding-block: 48px 66px; }

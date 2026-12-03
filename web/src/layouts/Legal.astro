@@ -1,0 +1,20 @@
+---
+import Base from "./Base.astro";
+import Sign from "../components/Sign.astro";
+interface Props { title: string; description: string; path: string }
+const { title, description, path } = Astro.props;
+---
+<Base title={`${title} | Lockemon`} description={description} path={path}>
+  <article class="wrap legal">
+    <Sign><h1>{title}</h1></Sign>
+    <p>Última actualización: <time datetime="2026-12-03">3 de diciembre de 2026</time></p>
+    <slot />
+  </article>
+</Base>
+
+<style>
+  .legal { max-width: 760px; display: grid; gap: 20px; padding-block: 36px; overflow-wrap: anywhere; }
+  .legal > :global(.sign) { justify-self: start; }
+  .legal :global(h2) { font-size: 32px; margin-top: 12px; }
+  .legal :global(p) { line-height: 1.35; }
+</style>
