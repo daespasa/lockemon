@@ -213,7 +213,7 @@ La portada pasa a un cuaderno de ruta. Una ilustración pixel art original ambie
 
 Verificación local con Astro, 19 pruebas de Playwright contra Caddy y PocketBase desechable y revisión visual a 360, 768 y 1280 px. Lighthouse móvil de la portada dio 100 en rendimiento, accesibilidad y SEO. Se comprobó a mano el menú móvil, el cambio de pestañas y la reproducción y pausa de ambos vídeos.
 
-Stitch pide inicio de sesión y la conexión API configurada no tiene credenciales disponibles en esta sesión. El brief visual y las capturas para importarlo quedan en el registro local de Superpowers. Siguiente paso: conectar Stitch, revisar su propuesta contra las capturas y aplicar los ajustes que procedan. El despliegue y la apertura de la beta esperan esa revisión. El repositorio se mantiene privado.
+Stitch pide inicio de sesión y la conexión API configurada no tiene credenciales disponibles en esta sesión. El brief visual y las capturas para importarlo quedan en el registro local de Superpowers. Siguiente paso: conectar Stitch, revisar su propuesta contra las capturas y aplicar los ajustes que procedan. La revisión visual en Stitch queda pendiente. El repositorio se mantiene privado.
 
 ### Acabado GBA de la landing
 
@@ -226,6 +226,16 @@ La pantalla del Diario se abre por bandas, el cursor de START parpadea de forma 
 La revisión No AI Slop y Design Taste Frontend cambia la botonera por carpetas inspiradas en `SectionTabs` de la app. Cada sección usa su color y un icono Pixelarticons del proyecto. La activa sube y su franja se une al contenido. En móvil se ven las capturas antes de las notas y el bloque tiene menos márgenes y separadores.
 
 Se comprobó la selección por teclado, la unión entre franja y panel al cambiar de pestaña y la vista de 320, 360, 768 y 1280 px. La compilación estática pasó 18 pruebas de Playwright. La revisión de código visual no marcó patrones en los archivos revisados. La vista local sigue en el puerto 4321.
+
+### Primera beta pública · 3 de diciembre de 2026
+
+La landing está en `https://lockemon.es`, con PocketBase 0.43.0 y la migración 14 activos en `https://api.lockemon.es`. La beta se abrió con 100 plazas y dificultad de 18 bits. El repositorio de GitHub sigue privado. El usuario autorizó la publicación con Stitch aún pendiente.
+
+El APK firmado es `0.2.2`, código 5, mayor que el del piloto y el de la compilación 0.2.1 de prueba instalada en el CPH2797. Se verificaron la firma contra Android App Links, los dos SHA-256 de mGBA, el ensamblado y la coincidencia del APK del VPS con el manifiesto.
+
+Antes de aplicar la migración se ensayó sobre una copia SQLite de producción. Se verificaron la integridad y los recuentos de cuentas, salas, miembros y guardados en el ensayo. La copia de restauración previa al despliegue queda en `/var/backups/lockemon/landing-beta-20261203T190837Z.G24RJS`, con acceso restringido y checksums verificados. En producción se volvió a comprobar la integridad de SQLite.
+
+Desde fuera se verificaron la portada y sus pestañas a 360 px, CSP, las cuatro páginas legales, el sitemap, App Links, el código de invitación, la redirección de `www`, la salud de la API, el manifiesto y el botón de beta operativo. Las 100 plazas estaban disponibles al terminar. El siguiente paso en el móvil es comprobar el inicio de sesión tras cambiar de servidor y el regreso desde el ajuste de instalación con la versión publicada.
 
 ## Contratos para las siguientes tareas
 
