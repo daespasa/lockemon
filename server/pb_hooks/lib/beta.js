@@ -46,7 +46,7 @@ const status = (app) => {
   let apk = true;
   try { $os.stat(apkPath()); } catch (_) { apk = false; }
   const remaining = Math.max(0, limit() - redeemedCount(app));
-  return { apk, open: apk && remaining > 0, remaining, limit: limit(), bits: intEnv("LOCKEMON_BETA_BITS", 20) };
+  return { apk, open: apk && remaining > 0, remaining, limit: limit(), bits: intEnv("LOCKEMON_BETA_BITS", 18) };
 };
 
 const requireOpen = (s) => {

@@ -5,6 +5,7 @@ import TextBox from "../components/TextBox.astro";
 import Sign from "../components/Sign.astro";
 import TabCard from "../components/TabCard.astro";
 import Phone from "../components/Phone.astro";
+import BetaPanel from "../components/BetaPanel.astro";
 
 const steps = [
   "Crea la sala, pon las reglas y pasa el código.",
@@ -89,7 +90,7 @@ const features = [
 
   <section class="wrap section" id="beta" aria-labelledby="beta-title">
     <Sign><h2 id="beta-title">Beta para Android</h2></Sign>
-    <Window><p>La beta tiene 100 plazas.</p></Window>
+    <BetaPanel />
   </section>
 
   <section class="wrap section" id="preguntas" aria-labelledby="preguntas-title">

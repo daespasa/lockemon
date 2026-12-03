@@ -1,0 +1,31 @@
+---
+import Window from "./Window.astro";
+---
+<Window cursor class="beta-panel">
+  <p data-beta-count>La beta tiene 100 plazas.</p>
+  <ul><li><button type="button" id="beta-download" disabled>Descargar el APK</button></li></ul>
+  <p id="beta-status" role="status"></p>
+  <p id="beta-fallback" hidden>Listo. Si no empieza, <a href="#beta" download="lockemon-beta.apk">toca aquí</a>.</p>
+  <noscript><p>Para descargar hace falta JavaScript.</p></noscript>
+</Window>
+
+<ol class="install">
+  <li>Abre el APK en tu móvil. Si Android lo pide, permite instalar apps desconocidas para el navegador.</li>
+  <li>Confirma la instalación. Para jugar, ten a mano tu ROM de Pokémon Esmeralda en español.</li>
+</ol>
+<p>Lockemon busca actualizaciones desde la app. Android puede pedir permiso y confirmación la primera vez. Si Play Protect muestra un aviso sobre el desarrollador, comprueba que el APK venga de <strong>lockemon.es</strong> antes de decidir si sigues.</p>
+
+<script>
+  import "../scripts/beta.js";
+</script>
+
+<style>
+  :global(.beta-panel) { width: min(100%, 34rem); }
+  [data-beta-count] { color: #233d2c; }
+  [data-beta-count][data-changed] { animation: changed .5s steps(2) 1; }
+  @keyframes changed { 50% { color: var(--ink); background: var(--tag); } }
+  #beta-status:empty { display: none; }
+  #beta-download:disabled { opacity: .6; cursor: default; }
+  .install { padding-left: 1.15em; }
+  .install li + li { margin-top: 8px; }
+</style>
