@@ -26,7 +26,16 @@ const intEnv = (name, fallback) => {
   return Number.isInteger(value) && value >= 0 ? value : fallback;
 };
 const limit = () => intEnv("LOCKEMON_BETA_LIMIT", 100);
-const apkPath = () => `${$os.getenv("LOCKEMON_RELEASE_DIR") || "/pb/release"}/lockemon.apk`;
+const releaseDir = () => $os.getenv("LOCKEMON_RELEASE_DIR") || "/pb/release";
+const apkPath = () => `${releaseDir()}/lockemon.apk`;
+
+// fileFS sirve el APK sin cargarlo entero en memoria y admite Range para reanudar.
+const serveApk = (e, filename) => {
+  const header = e.response.header();
+  header.set("Content-Type", "application/vnd.android.package-archive");
+  header.set("Content-Disposition", `attachment; filename="${filename}"`);
+  return e.fileFS($os.dirFS(releaseDir()), "lockemon.apk");
+};
 
 // Fecha en el formato en que PocketBase guarda los campos date, para comparar en filtros.
 const pbDate = (ms) => new Date(ms).toISOString().replace("T", " ");
@@ -58,5 +67,5 @@ const purge = (app, now) => {
 };
 
 module.exports = {
-  leadingZeroBits, signChallenge, verifyChallenge, limit, apkPath, pbDate, redeemedCount, status, requireOpen, purge,
+  leadingZeroBits, signChallenge, verifyChallenge, limit, apkPath, releaseDir, serveApk, pbDate, redeemedCount, status, requireOpen, purge,
 };

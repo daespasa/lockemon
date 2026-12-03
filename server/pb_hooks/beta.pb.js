@@ -52,7 +52,7 @@ routerAdd("POST", "/api/lockemon/beta/ticket", (e) => {
 });
 
 routerAdd("GET", "/api/lockemon/beta/apk/{token}", (e) => {
-  const { apkPath, limit, redeemedCount, pbDate } = require(`${__hooks}/lib/beta.js`);
+  const { apkPath, limit, redeemedCount, pbDate, serveApk } = require(`${__hooks}/lib/beta.js`);
   const path = apkPath();
   try { $os.stat(path); } catch (_) { throw new ApiError(503, "La beta aún no está abierta"); }
   let granted = false;
@@ -69,11 +69,7 @@ routerAdd("GET", "/api/lockemon/beta/apk/{token}", (e) => {
     granted = true;
   });
   if (!granted) throw new ApiError(410, "Este enlace ha caducado o ya no quedan plazas");
-  // fileFS sirve el fichero sin cargarlo entero en memoria y admite Range para reanudar.
-  const header = e.response.header();
-  header.set("Content-Type", "application/vnd.android.package-archive");
-  header.set("Content-Disposition", 'attachment; filename="lockemon-beta.apk"');
-  return e.fileFS($os.dirFS(path.slice(0, path.lastIndexOf("/"))), "lockemon.apk");
+  return serveApk(e, "lockemon-beta.apk");
 });
 
 cronAdd("beta_purge", "15 4 * * *", () => {

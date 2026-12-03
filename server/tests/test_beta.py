@@ -13,6 +13,7 @@ import test_api
 from test_api import BASE, _env, call
 
 APK = os.path.join(os.path.dirname(__file__), "..", "..", "deploy", "release", "lockemon.apk")
+LATEST = os.path.join(os.path.dirname(APK), "latest.json")
 # Una IP de 203.0.113.0/24 por prueba: el limite de 1 ticket por IP y dia y el rate limit van por IP.
 _IPS = random.sample(range(1, 255), 254)
 
@@ -223,6 +224,45 @@ class BetaTest(unittest.TestCase):
         # el superusuario sí puede
         s, r = call("PATCH", f"/api/collections/users/records/{u['id']}", {"terms_version": "2026-12-03"}, self.admin)
         self.assertEqual((s, r["terms_version"]), (200, "2026-12-03"))
+
+    def app_get(self, path, token=None):
+        req = urllib.request.Request(BASE + "/api/lockemon/app" + path, headers={"X-Forwarded-For": self.ip()})
+        if token:
+            req.add_header("Authorization", token)
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, r.read(), r.headers
+        except urllib.error.HTTPError as e:
+            return e.code, e.read(), e.headers
+
+    def test_latest_returns_manifest(self):
+        s, _, _ = self.app_get("/latest")
+        self.assertEqual(s, 404)
+        manifest = {"versionCode": 2, "versionName": "0.2.0", "sha256": "ab" * 32, "size": 1024, "notes": "Notas"}
+        with open(LATEST, "w") as f:
+            json.dump(manifest, f)
+        try:
+            s, body, h = self.app_get("/latest")
+            self.assertEqual(s, 200)
+            self.assertEqual(json.loads(body), manifest)
+            self.assertEqual(h["Cache-Control"], "public, max-age=300")
+        finally:
+            os.remove(LATEST)
+
+    def test_apk_requires_auth(self):
+        s, _, _ = self.app_get("/apk")
+        self.assertEqual(s, 401)
+
+    def test_apk_with_auth_does_not_count(self):
+        _, tok = self.user()
+        _, before = beta("GET", "")
+        s, body, h = self.app_get("/apk", tok)
+        self.assertEqual(s, 200)
+        with open(APK, "rb") as f:
+            self.assertEqual(body, f.read())
+        self.assertEqual(h["Content-Type"], "application/vnd.android.package-archive")
+        _, after = beta("GET", "")
+        self.assertEqual(after["remaining"], before["remaining"])
 
 
 if __name__ == "__main__":
