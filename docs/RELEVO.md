@@ -121,7 +121,7 @@ Estos proyectos se prepararon en `piloto/coherencia-visual` antes de integrarlos
 - **Android y datos:** 231 pruebas correctas y 2 omitidas sin `LOCKEMON_TEST_SAVE`. Se verificaron la confirmación del reglamento, los cambios sobre una sala existente, la selección de una tirada y la personalización de la ficha. El paquete de recursos pasa `build_assets.py --check`.
 - **Servidor local:** 61 pruebas correctas. Cubren permisos de admin, cambio de reglas tras empezar, preservación de vidas al editar otra regla, tirada única por medalla, reintento con el mismo premio y privacidad de la tarjeta. La migración `m010` se aplicó, se revirtió y volvió a aplicarse en una base desechable.
 - **Móvil:** CPH2797 con una variante debug separada y PocketBase local. El flujo de alta de sala permaneció en borrador al elegir Alto Mando y editarlo a cuatro vidas, y creó la sala al aceptar. En un locke empezado, se guardó Huevo como premio tras la medalla. La ruleta registró un Caramelo raro pendiente y el banner Costa de Mi ficha quedó guardado. También se abrió el resumen anual. La prueba de creación usó una cabecera BPES sintética y se completó sin iniciar el emulador.
-- **Despliegue:** requiere aplicar `9_caught_locations.js` y `m010_pilot_rewards_and_profiles.js` con los hooks de la misma rama. Los reglamentos editados, las tiradas y las fichas deben probarse contra el entorno del piloto antes de repartir el APK.
+- **Despliegue:** las migraciones `9_caught_locations.js` y `m010_pilot_rewards_and_profiles.js` y sus hooks están activos en el servidor principal desde el 3 de diciembre. Las comprobaciones con una cuenta del piloto figuran en el apartado del despliegue.
 
 ### Diario compacto y pestañas de Premios y Admin · 3 de diciembre de 2026
 
@@ -133,7 +133,7 @@ Estos proyectos se prepararon en `piloto/coherencia-visual` antes de integrarlos
 - Pasaron 170 pruebas de Android y 64 de core-gen3. Se omitió una prueba de cada módulo porque faltaba una partida real de prueba. Se generó y verificó el APK release firmado. La medición de rendimiento sigue siendo la de la revisión anterior.
 - Pasaron 61 pruebas con PocketBase aislado. El arranque del emulador de escritorio impidió completar allí el recorrido de tirada y cambio de avatar.
 - La descarga de mGBA para x86_64 devolvió un SHA-256 distinto del fijado. El APK se compiló con los binarios locales de ambas arquitecturas, cuyos SHA-256 coinciden con los del repositorio.
-- Para continuar en el piloto quedan la aplicación de las migraciones 9 y 10 con sus hooks, un guardado con medalla en dos clientes y la comprobación de la tirada y la edición de avatar en ese entorno.
+- En el piloto quedan un guardado con medalla observado en dos clientes y la comprobación de una tirada y la edición de avatar con una cuenta del grupo.
 
 ### Mapa abierto al entrar en el Diario · 3 de diciembre de 2026
 
@@ -144,7 +144,14 @@ Estos proyectos se prepararon en `piloto/coherencia-visual` antes de integrarlos
 
 - `main` reúne los proyectos 1 a 5 y los ajustes posteriores del piloto. Las notificaciones push siguen aplazadas. Los ejemplos y las pruebas de invitación usan datos ficticios.
 - Pasaron 171 pruebas de Android, 64 del lector de partidas y 61 con PocketBase aislado. Se omitieron dos pruebas que requieren una partida real de prueba. También pasó la comprobación del paquete de recursos. Playwright verificó la invitación en móvil con mayúsculas, minúsculas y código incompleto, además de la respuesta de App Links en Caddy local.
-- Para activar las funciones nuevas en el entorno del piloto quedan el despliegue de las migraciones 9 y 10 con sus hooks, la revisión de la medalla con dos clientes y la comprobación de la ruleta y el avatar en ese entorno.
+- El despliegue de las migraciones 9 y 10 con sus hooks quedó completado en el servidor principal.
+
+## Servidor principal actualizado · 3 de diciembre de 2026
+
+- `api.lockemon.es` ejecuta los hooks y las migraciones de `5bebeb8`. PocketBase conserva la versión 0.40.6 fijada en el repositorio. La configuración de Caddy coincide con la versión de `main`.
+- Las dos migraciones se ensayaron con una copia aislada de la base real. Tras verificar una copia de restauración con SHA-256 e integridad SQLite, se aplicaron en producción. Los recuentos de cuentas, salas, miembros, partidas guardadas e historial coincidieron antes y después de migrar. La copia y los hooks anteriores quedaron en `/var/backups/lockemon/` con acceso restringido.
+- PocketBase quedó saludable y `/api/health` respondió HTTP 200 con TLS verificado. Las rutas nuevas de ficha y ruleta devolvieron HTTP 401 sin sesión. La URL de App Links respondió HTTP 200.
+- Queda la comprobación funcional con cuentas del piloto de la medalla en dos clientes, una tirada ganada y el cambio de avatar, antes de distribuir el siguiente APK.
 
 ## Contratos para las siguientes tareas
 
