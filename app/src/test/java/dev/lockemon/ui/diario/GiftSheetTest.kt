@@ -83,7 +83,20 @@ class GiftSheetTest {
     @Test
     fun sendIsMenuOption() {
         open()
-        compose.onNodeWithTag("menu-send").assertExists()
-        compose.onNodeWithTag("menu-close-gift").assertExists()
+        compose.onNodeWithTag("menu-send").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithTag("menu-close-gift").assertIsDisplayed()
+    }
+
+    @Test
+    fun longCatalogScrollsIndependentlyOfActions() {
+        val catalog = object : GameData by GiftData {
+            override fun allItems() = (10..59).map { ItemInfo(it, "Objeto $it", "", "") }
+        }
+        compose.setContent { GiftSheet(catalog, "Lucía", { sent = it }, {}) }
+        compose.onNodeWithTag("gift-results").performScrollToIndex(49)
+        compose.onNodeWithTag("gift-59").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("menu-close-gift").assertIsDisplayed()
+        compose.onNodeWithTag("menu-send").assertIsDisplayed().assertIsEnabled().performClick()
+        assertEquals(SaveEdit.GiveItem(59, 1), sent)
     }
 }

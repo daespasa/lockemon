@@ -247,8 +247,7 @@ private fun AppBody(
         credits -> Color.Black
         settings -> GbaMenuSky
         playing != null && gameData != null -> ConsoleBody
-        roomId == null -> GbaMenuSky
-        else -> Ink.paper
+        else -> GbaMenuSky
     }) {
         val me = current?.members?.firstOrNull { it.isMe }
         val game = playing
@@ -383,8 +382,9 @@ private fun AppPage(busy: Boolean, bars: Color, content: @Composable ColumnScope
         val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }
             .firstNotNullOfOrNull { it as? Activity }?.window ?: return@SideEffect
         WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = bars.luminance() > 0.5f
-            isAppearanceLightNavigationBars = bars.luminance() > 0.5f
+            val darkIcons = bars.luminance() > 0.18f
+            isAppearanceLightStatusBars = darkIcons
+            isAppearanceLightNavigationBars = darkIcons
         }
     }
     Column(Modifier.fillMaxSize().background(bars).systemBarsPadding()) {

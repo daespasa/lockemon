@@ -53,8 +53,10 @@ fun DiarioScreen(
     val mine = state.members.firstOrNull { it.isMe }
     var selected by rememberSaveable(state.room.id) { mutableStateOf<String?>(null) }
     var routesFor by rememberSaveable(state.room.id) { mutableStateOf<String?>(null) }
+    var givingTo by rememberSaveable(state.room.id) { mutableStateOf<String?>(null) }
     val member = state.members.firstOrNull { it.memberId == selected }
     val routeTrainer = state.members.firstOrNull { it.memberId == routesFor }
+    val recipient = state.members.firstOrNull { it.memberId == givingTo }?.takeIf { onGift != null }
     val today = LocalDate.now()
     // La creación de la sala inserta el primer evento joined en la misma transacción.
     val start = remember(state.events) { state.events.filter { it.kind == "joined" }.minOfOrNull { it.created }?.let(::localTime)?.toLocalDate() }
@@ -63,20 +65,23 @@ fun DiarioScreen(
     LazyColumn(Modifier.fillMaxSize().background(GbaMenuSky), contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item("header") {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SignWindow(Modifier.weight(1f)) {
-                    Column {
-                        Text(state.room.name, style = gbaText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(start?.let { "Día ${ChronoUnit.DAYS.between(it, today).coerceAtLeast(0) + 1}" } ?: "Diario",
-                            style = gbaText(), maxLines = 1)
+            SignWindow(Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(state.room.name, style = gbaText(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(start?.let { "Día ${ChronoUnit.DAYS.between(it, today).coerceAtLeast(0) + 1}" } ?: "Diario",
+                                style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        }
+                        InfoTag(state.room.inviteCode, Modifier.testTag("tag-code")
+                            .semantics { contentDescription = "Invitar con el código ${state.room.inviteCode}" },
+                            icon = { ShareGlyph() }, onClick = onShareCode)
                     }
+                    HoennMap(state.members, data, { selected = it.memberId })
                 }
-                InfoTag(state.room.inviteCode, Modifier.testTag("tag-code").semantics { contentDescription = "Invitar con el código ${state.room.inviteCode}" },
-                    icon = { ShareGlyph() }, onClick = onShareCode)
             }
         }
         state.room.result?.takeIf { state.room.finished }?.let { result -> item("result") { LockeResult(result, state.members) } }
-        item("map") { SignWindow(Modifier.fillMaxWidth()) { HoennMap(state.members, data, { selected = it.memberId }) } }
         item("menu") {
             val leader = caps.getOrNull(mine?.badges ?: 0)?.let { "Próximo líder Nv $it" } ?: "8 medallas"
             val status = when {
@@ -113,7 +118,7 @@ fun DiarioScreen(
             }
         }
     }
-    if (member != null) {
+    if (member != null && recipient == null) {
         ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = Color.Transparent, dragHandle = null,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             GbaWindow(modifier = Modifier.fillMaxWidth().padding(8.dp)) { LazyColumn(Modifier.testTag("playerSheet"), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
@@ -134,9 +139,8 @@ fun DiarioScreen(
                     }))
                 }
                 if (onGift != null) item("gift") {
-                    var giving by rememberSaveable(member.memberId) { mutableStateOf(false) }
-                    if (giving) GiftSheet(data, member.name.ifBlank { "Entrenador" }, { onGift(member.memberId, it) }, { giving = false })
-                    else MenuWindow(listOf(MenuOption("DAR RECOMPENSA", "gift") { giving = true }), Modifier.padding(bottom = 8.dp))
+                    MenuWindow(listOf(MenuOption("DAR RECOMPENSA", "gift") { givingTo = member.memberId }),
+                        Modifier.padding(bottom = 8.dp))
                 }
                 item("party") {
                     val party = member.summary?.party.orEmpty()
@@ -154,6 +158,9 @@ fun DiarioScreen(
                 }
             } }
         }
+    }
+    if (recipient != null && onGift != null) {
+        GiftSheet(data, recipient.name.ifBlank { "Entrenador" }, { onGift(recipient.memberId, it) }, { givingTo = null })
     }
     if (routeTrainer != null) RoutesDialog(routeTrainer, data) { routesFor = null }
 }

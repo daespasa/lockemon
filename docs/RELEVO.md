@@ -106,6 +106,13 @@ Misma rama `piloto/coherencia-visual`, sin fusionar ni subir. Cada plan se ejecu
 - **Servidor local:** 58 pruebas correctas con PocketBase aislado, incluida la persistencia tras liberar al Pokémon. La migración 9 se aplicó, se revirtió y volvió a aplicarse.
 - **Siguiente:** aplicar la migración 9 y su hook junto con el APK en el entorno del piloto, con autorización de despliegue. Quedan las pruebas manuales anteriores, incluida la medalla en otro cliente.
 
+### Cabecera del Diario y selector de recompensas · 3 de diciembre de 2026
+
+- El Diario reúne nombre, día, código de invitación y mapa en un solo letrero. Las barras del sistema usan el fondo de la sala y los iconos se ajustan a su contraste.
+- DAR RECOMPENSA abre un diálogo independiente. El buscador, la cantidad o nivel y las acciones quedan alrededor de una lista desplazable con altura limitada. Cada fila usa el sprite del objeto o de la especie, con un icono de huevo para esa categoría y un icono de mochila para objetos sin sprite.
+- `:app:testDebugUnitTest` y `:app:assembleRelease` pasan. En el CPH2797 se revisaron la cabecera de PILOTO, los tres tipos de recompensa y la selección tras desplazar la lista. La búsqueda «pocion» muestra los resultados y conserva las acciones visibles con el teclado abierto. La prueba terminó en CERRAR antes de enviar.
+- Siguiente en el piloto: siguen las comprobaciones manuales de bienvenida y medalla y el despliegue autorizado de la migración 9.
+
 ## Contratos para las siguientes tareas
 
 - Reglamento (`rooms.rules`, versión 1): lo resuelve `server/pb_hooks/lib/rules.js` a partir de `{ preset, overrides }`. Reglamentos de serie `tranquila`, `clasico` (por defecto) y `altomando`. Claves: `lives {mode none|player|group, count}`, `levelCap {mode free|leader|fixed, level}`, `ending hall_of_fame|admin`, `afterBadge`, `eggEvery`, `randomMonEvery`, `noLegendaries`, `coins`, `shop`, `roulette`. Un override desconocido o fuera de rango da 400 con `rules.<campo>`.
