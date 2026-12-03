@@ -606,7 +606,10 @@ private fun AppBody(
                 ChoiceMenu(listOf("SÍ", "LUEGO"), {
                     // Sin permiso para instalar, el aviso sigue al volver del ajuste del sistema.
                     if (it != 0 || context.packageManager.canRequestPackageInstalls()) update = null
-                    if (it == 0) installApk(context, file)
+                    if (it == 0) try { installApk(context, file) } catch (e: Exception) {
+                        update = null
+                        error = "No se ha podido instalar la actualización. Búscala otra vez en OPCIONES → VERSIÓN."
+                    }
                 }, onB = { update = null })
             }
         }

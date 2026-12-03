@@ -113,7 +113,8 @@ class UpdateWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
 
 /**
  * Instala [file] con una sesión de PackageInstaller. Sin permiso para instalar apps, abre el ajuste
- * del sistema para concederlo; el jugador vuelve y acepta otra vez.
+ * del sistema para concederlo; el jugador vuelve y acepta otra vez. Lanza si el APK ya no está
+ * (el sistema puede vaciar `cacheDir`) o el sistema rechaza la sesión, que se abandona.
  */
 fun installApk(context: Context, file: File) {
     val pm = context.packageManager
@@ -129,14 +130,19 @@ fun installApk(context: Context, file: File) {
     }
     val id = installer.createSession(params)
     installer.openSession(id).use { session ->
-        session.openWrite("lockemon.apk", 0, file.length()).use { out ->
-            file.inputStream().use { it.copyTo(out) }
-            session.fsync(out)
+        try {
+            session.openWrite("lockemon.apk", 0, file.length()).use { out ->
+                file.inputStream().use { it.copyTo(out) }
+                session.fsync(out)
+            }
+            // Mutable: el sistema añade el estado de la instalación al Intent.
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+            val result = PendingIntent.getBroadcast(context, id, Intent(context, InstallResultReceiver::class.java), flags)
+            session.commit(result.intentSender)
+        } catch (e: Exception) {
+            session.abandon()
+            throw e
         }
-        // Mutable: el sistema añade el estado de la instalación al Intent.
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-        val result = PendingIntent.getBroadcast(context, id, Intent(context, InstallResultReceiver::class.java), flags)
-        session.commit(result.intentSender)
     }
 }
 

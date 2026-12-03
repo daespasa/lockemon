@@ -82,6 +82,15 @@ class UpdatesTest {
     }
 
     @Test
+    fun missingApkThrowsWithoutLeakingSession() {
+        val app = RuntimeEnvironment.getApplication()
+        org.robolectric.Shadows.shadowOf(app.packageManager).setCanRequestPackageInstalls(true)
+        val missing = File(app.cacheDir, "updates/lockemon-9.apk")
+        assertThrows(java.io.IOException::class.java) { installApk(app, missing) }
+        assertTrue(app.packageManager.packageInstaller.allSessions.isEmpty())
+    }
+
+    @Test
     fun rightHashKeepsFile() {
         val (file, hex) = apk()
         assertTrue(verifiedApk(file, hex.uppercase()))
