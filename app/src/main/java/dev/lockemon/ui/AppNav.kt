@@ -60,6 +60,8 @@ import dev.lockemon.ui.gba.FadeTransition
 import dev.lockemon.ui.gba.GbaMenuSky
 import dev.lockemon.ui.partida.PartidaScreen
 import dev.lockemon.ui.sala.RoomCard
+import dev.lockemon.ui.sala.RoomIdentityScreen
+import dev.lockemon.ui.sala.WorldScreen
 import dev.lockemon.ui.sala.SalaPickerScreen
 import dev.lockemon.ui.theme.*
 import dev.lockemon.ui.title.TitleGate
@@ -111,6 +113,11 @@ private fun AppBody(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var roomId by rememberSaveable { mutableStateOf<String?>(null) }
+    var worldOpen by remember(pb, session) { mutableStateOf(false) }
+    var worldPage by remember(pb, session) { mutableStateOf<WorldPage?>(null) }
+    var worldTrail by remember(pb, session) { mutableStateOf(listOf<String?>(null)) }
+    var identityOpen by rememberSaveable(roomId) { mutableStateOf(false) }
+    var editedEmblem by rememberSaveable(roomId) { mutableStateOf(RoomEmblem.LEAF) }
     var tab by rememberSaveable(roomId) { mutableIntStateOf(0) }
     var credits by rememberSaveable { mutableStateOf(false) }
     // Partida en curso (SHA-1 de la ROM, miembro). Se guarda para seguir en el juego al girar el móvil.
@@ -159,6 +166,11 @@ private fun AppBody(
         scope.launch {
             try { block() } catch (e: Exception) { fail(e) } finally { busy = false }
         }
+    }
+    fun loadWorld(trail: List<String?>) = act {
+        val page = repo.world(trail.last())
+        worldTrail = trail
+        worldPage = page
     }
     LaunchedEffect(pilot, session?.userId) {
         val id = session?.userId ?: return@LaunchedEffect
@@ -254,12 +266,14 @@ private fun AppBody(
             startWithRom(rom, me.memberId, target)
         }
     }
-    BackHandler(enabled = playing == null && (credits || settings || rulesOpen || profileId != null || roomId != null)) {
+    BackHandler(enabled = playing == null && (credits || settings || rulesOpen || identityOpen || profileId != null || worldOpen || roomId != null)) {
         when {
             profileId != null -> profileId = null
+            identityOpen -> identityOpen = false
             rulesOpen -> rulesOpen = false
             credits -> credits = false
             settings -> settings = false
+            worldOpen -> worldOpen = false
             else -> roomId = null
         }
     }
@@ -356,7 +370,9 @@ private fun AppBody(
                     credits -> "credits"
                     profileId != null -> "profile"
                     rulesOpen -> "rules"
+                    identityOpen && current != null -> "identity"
                     settings -> "settings"
+                    roomId == null && worldOpen -> "world"
                     roomId == null -> "picker"
                     current == null || gameData == null -> "loading"
                     else -> "room"
@@ -394,6 +410,32 @@ private fun AppBody(
                             }, onBack = { rulesOpen = false }, initial = st.room.rules ?: Rules(),
                                 editable = rulesEdit && session?.userId in st.room.admins, busy = busy)
                         }
+                        "identity" -> current?.room?.takeIf { it.owner == session?.userId }?.let { room ->
+                            RoomIdentityScreen("IDENTIDAD DE LA SALA", room.name, room.access, editedEmblem,
+                                onEmblem = { editedEmblem = it }, onBack = { identityOpen = false }, busy = busy,
+                                onAccept = { name -> act {
+                                    repo.changeIdentity(room.id, name, editedEmblem)
+                                    state = state?.let { latest ->
+                                        if (latest.room.id == room.id) latest.copy(room = latest.room.copy(name = name, emblem = editedEmblem.id))
+                                        else latest
+                                    }
+                                    identityOpen = false
+                                    reload++
+                                } })
+                        }
+                        "world" -> WorldScreen(worldPage, busy, worldTrail.size > 1, rooms.map { card -> card.room.id }.toSet(),
+                            onLoad = { loadWorld(worldTrail) },
+                            onPrevious = { if (worldTrail.size > 1) loadWorld(worldTrail.dropLast(1)) },
+                            onNext = { worldPage?.next?.let { cursor -> loadWorld(worldTrail + cursor) } },
+                            onOpen = { room ->
+                                if (rooms.any { card -> card.room.id == room.id }) {
+                                    roomId = room.id
+                                    worldOpen = false
+                                } else act {
+                                    roomId = repo.joinPublic(room.id)
+                                    worldOpen = false
+                                }
+                            }, onBack = { worldOpen = false })
                         "settings" -> {
                             val accountId = session?.userId
                             val endpoint = pb.endpoint
@@ -416,11 +458,17 @@ private fun AppBody(
                                 })
                         }
                         "picker" -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
-                            { name, uri, rules -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension, rules) } },
+                            { setup, uri, rules -> act { roomId = repo.create(setup, checkedFile(importer.import(uri, null)).nameWithoutExtension, rules) } },
                             { settings = true },
                             onRetry = if (listFailed) ({ reload++ }) else null,
                             onProfile = { profileId = session?.userId },
                             avatar = accountAvatar,
+                            onWorld = {
+                                worldTrail = listOf(null)
+                                worldPage = null
+                                worldOpen = true
+                                loadWorld(worldTrail)
+                            },
                             onScan = if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) != ConnectionResult.SUCCESS) null
                             else ({
                                 GmsBarcodeScanning.getClient(context, GmsBarcodeScannerOptions.Builder()
@@ -450,7 +498,7 @@ private fun AppBody(
                             val openRooms = { roomId = null }
                             val openOptions = { settings = true }
                             if (section != Section.DIARIO) {
-                                RoomTopBar(current.room.name, accountAvatar, openRooms, openOptions, openProfile,
+                                RoomTopBar(current.room, accountAvatar, openRooms, openOptions, openProfile,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                             }
                             Box(Modifier.weight(1f)) {
@@ -488,6 +536,10 @@ private fun AppBody(
                                     }
                                     Section.ADMIN -> AdminScreen(current, gameData, busy,
                                         onRules = { rulesEdit = true; rulesOpen = true },
+                                        onIdentity = if (current.room.owner != session?.userId) null else ({
+                                            editedEmblem = RoomEmblem.from(current.room.emblem)
+                                            identityOpen = true
+                                        }),
                                         onGift = { memberId, edit -> act { PendingEditsRepository(pb).send(current.room.id, memberId, edit) } },
                                         onCloseLocke = { act { repo.close(current.room.id); reload++ } })
                                 }

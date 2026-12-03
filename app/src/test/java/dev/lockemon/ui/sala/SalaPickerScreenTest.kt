@@ -5,6 +5,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import dev.lockemon.data.RoomDto
+import dev.lockemon.data.RoomEmblem
+import dev.lockemon.data.RoomMode
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import org.junit.Rule
@@ -65,6 +67,23 @@ class SalaPickerScreenTest {
         compose.onNodeWithTag("cursor-action-2", useUnmergedTree = true).assertExists()
         compose.onRoot().performKeyInput { pressKey(Key.ButtonA) }
         compose.runOnIdle { assertEquals(1, options) }
+    }
+
+    @Test
+    fun creatorCanChooseAnEmblemAndTheIndividualModeBeforeImportingTheRom() {
+        var mode by mutableStateOf(RoomMode.PRIVATE)
+        var emblem by mutableStateOf(RoomEmblem.LEAF)
+        var accepted = ""
+        compose.setContent {
+            RoomIdentityScreen("NUEVA PARTIDA", "Ruta 01", mode, emblem, { emblem = it }, {},
+                { accepted = it }, onMode = { mode = it })
+        }
+        compose.onNodeWithTag("emblem-star").performScrollTo().performClick()
+        compose.onNodeWithTag("room-mode-solo").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("identity-accept").performClick()
+        assertEquals(RoomEmblem.STAR, emblem)
+        assertEquals(RoomMode.SOLO, mode)
+        assertEquals("Ruta 01", accepted)
     }
 
     @Test

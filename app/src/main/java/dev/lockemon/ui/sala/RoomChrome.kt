@@ -17,6 +17,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.lockemon.data.RoomDto
+import dev.lockemon.data.RoomEmblem
+import dev.lockemon.data.access
 import dev.lockemon.ui.gba.GbaInk
 import dev.lockemon.ui.gba.SignWindow
 import dev.lockemon.ui.gba.gbaText
@@ -25,7 +28,7 @@ import dev.lockemon.ui.theme.ProfileShortcut
 
 @Composable
 internal fun RoomTopBar(
-    name: String, avatar: String, onRooms: () -> Unit, onOptions: () -> Unit, onProfile: (() -> Unit)?,
+    room: RoomDto, avatar: String, onRooms: () -> Unit, onOptions: () -> Unit, onProfile: (() -> Unit)?,
     modifier: Modifier = Modifier, detail: String? = null, actions: (@Composable () -> Unit)? = null,
 ) {
     SignWindow(modifier.fillMaxWidth()) {
@@ -35,9 +38,18 @@ internal fun RoomTopBar(
                     contentAlignment = Alignment.Center) {
                     Icon(PixelIcons.sala, "Mis salas", Modifier.size(24.dp), tint = GbaInk)
                 }
+                RoomMark(RoomEmblem.from(room.emblem), 22)
                 Column(Modifier.weight(1f)) {
-                    Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = gbaText())
-                    detail?.let { Text(it, maxLines = 1, style = MaterialTheme.typography.bodySmall) }
+                    Text(room.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = gbaText())
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        val style = MaterialTheme.typography.bodySmall
+                        Text(room.access.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style,
+                            modifier = Modifier.weight(1f, fill = false))
+                        detail?.let {
+                            Text("·", style = style)
+                            Text(it, maxLines = 1, style = style)
+                        }
+                    }
                 }
                 Box(Modifier.size(44.dp).testTag("menu-options").clickable(role = Role.Button, onClick = onOptions),
                     contentAlignment = Alignment.Center) {

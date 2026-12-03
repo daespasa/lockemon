@@ -50,6 +50,9 @@ class AppNavTest {
     private val realtime = ByteChannel(autoFlush = true)
     private var joinOk = true
     private var roomAdmin = "user1"
+    private var roomMode = ""
+    private var worldOnly = false
+    @Volatile private var joinedWorld = false
     private lateinit var context: Context
     private lateinit var sessions: android.content.SharedPreferences
 
@@ -60,9 +63,15 @@ class AppNavTest {
         MockEngine { request ->
             when (request.url.encodedPath) {
                 "/api/collections/users/auth-refresh" -> respond("""{"token":"nuevo","record":{"id":"user1"}}""", headers = json)
-                "/api/collections/rooms/records" -> respond(page(
-                    """{"id":"room1","name":"Los Cracks","game":"emerald-es","owner":"user1","admins":["$roomAdmin"],"rom_sha1":"$sha1","graveyard_box":14,"invite_code":"ABC123"}"""),
-                    headers = json)
+                "/api/collections/rooms/records" -> {
+                    val room = """{"id":"room1","name":"Los Cracks","game":"emerald-es","owner":"user1","admins":["$roomAdmin"],"rom_sha1":"$sha1","graveyard_box":14,"invite_code":"ABC123","mode":"$roomMode"}"""
+                    respond(if (worldOnly && !joinedWorld) page() else page(room), headers = json)
+                }
+                "/api/lockemon/world" -> respond("""{"rooms":[{"id":"room1","name":"Los Cracks","emblem":"wave"}]}""", headers = json)
+                "/api/lockemon/world/room1/join" -> {
+                    joinedWorld = true
+                    respond("""{"room":"room1","member":"member1"}""", headers = json)
+                }
                 "/api/collections/members/records" -> respond(page(
                     """{"id":"member1","user":"user1","badges":0,"expand":{"user":{"name":"Rojo","color":"#3E7A34"}}}"""), headers = json)
                 "/api/collections/snapshots/records", "/api/collections/events/records",
@@ -203,12 +212,36 @@ class AppNavTest {
         compose.onNodeWithTag("dpad").assertDoesNotExist()
     }
 
-    private fun openRoom() {
+    @Test
+    fun publicRoomOpensFromTheWorldAfterJoining() {
+        worldOnly = true
+        roomMode = "public"
+        compose.setContent(content())
+        compose.onNodeWithTag("title").performClick()
+        waitFor(hasText("EXPLORAR EL MUNDO"))
+        compose.onNodeWithText("EXPLORAR EL MUNDO").performScrollTo().performClick()
+        waitFor(hasTestTag("world-room-room1"))
+        compose.onNodeWithTag("world-room-room1").performClick()
+        compose.onNodeWithTag("world-join").performClick()
+        waitFor(hasTestTag("menu-play"))
+        org.junit.Assert.assertTrue(joinedWorld)
+        compose.onNodeWithTag("tag-code").assertDoesNotExist()
+    }
+
+    @Test
+    fun soloDiaryHasPlayAndNoInvitationAction() {
+        roomMode = "solo"
+        openRoom(expectedTag = "menu-play")
+        compose.onNodeWithText("Reto individual", substring = true).assertExists()
+        compose.onNodeWithTag("tag-code").assertDoesNotExist()
+    }
+
+    private fun openRoom(expectedTag: String = "tag-code") {
         compose.setContent(content())
         compose.onNodeWithTag("title").performClick()
         waitFor(hasTestTag("room-room1"))
         compose.onNodeWithTag("room-room1").performClick()
-        waitFor(hasTestTag("tag-code"))
+        waitFor(hasTestTag(expectedTag))
     }
 
     private fun content(): @Composable () -> Unit = {

@@ -37,3 +37,29 @@ routerAdd("POST", "/api/lockemon/rooms/{id}/close", (e) => {
   e.app.runInTransaction((tx) => finishRoom(tx, tx.findRecordById("rooms", room.id), null, "admin"));
   return e.json(200, { ok: true });
 }, $apis.requireAuth());
+
+routerAdd("POST", "/api/lockemon/rooms/{id}/identity", (e) => {
+  const { roomIdentity } = require(`${__hooks}/lib/room_identity.js`);
+  const { name, emblem } = roomIdentity(e.requestInfo().body || {});
+  e.app.runInTransaction((tx) => {
+    let room;
+    try { room = tx.findRecordById("rooms", e.request.pathValue("id")); } catch (_) { throw new NotFoundError("Sala desconocida"); }
+    if (room.getString("owner") !== e.auth.id) throw new ForbiddenError("Solo el propietario cambia la identidad");
+    room.set("name", name);
+    room.set("emblem", emblem);
+    tx.save(room);
+  });
+  return e.json(200, { name, emblem });
+}, $apis.requireAuth());
+
+routerAdd("GET", "/api/lockemon/world", (e) => {
+  const after = e.request.url.query().get("after");
+  const limit = 12;
+  const rooms = e.app.findRecordsByFilter("rooms", "mode = 'public' && status = 'playing' && id > {:after}",
+    "id", limit + 1, 0, { after });
+  const page = rooms.slice(0, limit);
+  return e.json(200, {
+    rooms: page.map((room) => ({ id: room.id, name: room.getString("name"), emblem: room.getString("emblem") })),
+    next: rooms.length > limit ? page[limit - 1].id : null,
+  });
+}, $apis.requireAuth());

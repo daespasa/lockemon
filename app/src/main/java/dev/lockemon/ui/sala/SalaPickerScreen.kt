@@ -28,6 +28,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.lockemon.data.RoomDto
+import dev.lockemon.data.RoomEmblem
+import dev.lockemon.data.RoomMode
+import dev.lockemon.data.RoomSetup
+import dev.lockemon.data.access
 import dev.lockemon.data.RulesChoice
 import dev.lockemon.data.RoomState
 import dev.lockemon.ui.gba.*
@@ -40,6 +44,7 @@ private const val NONE = 0
 private const val JOIN = 1
 private const val NAME = 2
 private const val RULES = 3
+private const val IDENTITY = 4
 
 /** Ficha de una sala. Solo lo que ya está en la caché local: la lista no hace una petición por sala. */
 data class RoomCard(val room: RoomDto, val players: Int?, val badges: Int?, val playSeconds: Long?) {
@@ -62,24 +67,31 @@ data class RoomCard(val room: RoomDto, val players: Int?, val badges: Int?, val 
 @Composable
 fun SalaPickerScreen(
     rooms: List<RoomCard>, busy: Boolean, onRoom: (String) -> Unit, onJoin: (String) -> Unit,
-    onCreate: (String, Uri, RulesChoice) -> Unit, onOptions: () -> Unit, onRetry: (() -> Unit)? = null,
+    onCreate: (RoomSetup, Uri, RulesChoice) -> Unit, onOptions: () -> Unit, onRetry: (() -> Unit)? = null,
     /** Lector de QR del sistema; null si el móvil no tiene Google Play. */
     onScan: (() -> Unit)? = null,
     onProfile: (() -> Unit)? = null,
     avatar: String = "boy",
+    onWorld: (() -> Unit)? = null,
 ) {
     var mode by rememberSaveable { mutableIntStateOf(NONE) }
     var code by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
     var cursor by rememberSaveable { mutableIntStateOf(0) }
     var rom by rememberSaveable { mutableStateOf("") }
+    var roomMode by rememberSaveable { mutableStateOf(RoomMode.PRIVATE) }
+    var emblem by rememberSaveable { mutableStateOf(RoomEmblem.LEAF) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) { rom = uri.toString(); mode = RULES }
     }
-    // Último paso de «CREAR SALA»: nombre, ROM y reglamento.
+    if (mode == IDENTITY) {
+        RoomIdentityScreen("NUEVA PARTIDA", name.trim(), roomMode, emblem, onEmblem = { emblem = it },
+            onBack = { mode = NAME }, onAccept = { picker.launch(arrayOf("*/*")) }, onMode = { roomMode = it })
+        return
+    }
     if (mode == RULES) {
-        ReglamentoScreen(onChoose = { onCreate(name.trim(), Uri.parse(rom), it) },
-            onBack = { mode = NAME }, onChangeRom = { picker.launch(arrayOf("*/*")) }, busy = busy)
+        ReglamentoScreen(onChoose = { onCreate(RoomSetup(name.trim(), roomMode, emblem), Uri.parse(rom), it) },
+            onBack = { mode = IDENTITY }, onChangeRom = { picker.launch(arrayOf("*/*")) }, busy = busy)
         return
     }
     val actions = buildList {
@@ -87,6 +99,7 @@ fun SalaPickerScreen(
         add("UNIRSE CON UN CÓDIGO" to { mode = JOIN })
         if (onScan != null) add("ESCANEAR UN QR" to onScan)
         add("CREAR SALA" to { mode = NAME })
+        if (onWorld != null) add("EXPLORAR EL MUNDO" to onWorld)
         add("OPCIONES" to onOptions)
     }
     val profileIndex = rooms.size + actions.size
@@ -125,9 +138,13 @@ fun SalaPickerScreen(
                 Entry(i == cursor, "room-${card.room.id}", card.description, Modifier.fillMaxWidth(), { cursor = i; activate(i) }) {
                     GbaWindow(modifier = Modifier.weight(1f)) {
                         Column {
-                            Text(card.room.name.uppercase(), style = gbaText())
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                RoomMark(RoomEmblem.from(card.room.emblem))
+                                Text(card.room.name.uppercase(), style = gbaText())
+                            }
+                            Text(card.room.access.title, style = gbaText())
                             Text("JUEGO  ESMERALDA", style = gbaText())
-                            Text("JUGADORES  ${card.players ?: "-"}", style = gbaText())
+                            if (card.room.access != RoomMode.SOLO) Text("JUGADORES  ${card.players ?: "-"}", style = gbaText())
                             Text("MEDALLAS  ${card.badges ?: "-"}", style = gbaText())
                             Text("TIEMPO  ${card.time}", style = gbaText())
                         }
@@ -151,9 +168,9 @@ fun SalaPickerScreen(
                     alphabet = INVITE_ALPHABET, label = "Código") },
                 "Introduce el código de invitación") { mode = NONE }
             NAME -> Entering(
-                { GbaKeyboard(name, 40, { name = it }, { if (name.isNotBlank()) picker.launch(arrayOf("*/*")) },
+                { GbaKeyboard(name, 40, { name = it }, { if (name.isNotBlank()) mode = IDENTITY },
                     label = "Nombre de la sala", inlineDigits = true) },
-                "Pon nombre a la sala; después elegirás la ROM") { mode = NONE }
+                "Pon nombre a tu partida") { mode = NONE }
         }
     }
 }

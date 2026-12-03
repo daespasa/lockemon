@@ -590,6 +590,55 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.edits_seen(other, mb), [])
         self.assertEqual(self.edits_seen(stranger, mb), [])
 
+    def test_world_lists_only_open_public_rooms_and_join_requires_membership_path(self):
+        _, owner = self.user()
+        _, visitor = self.user()
+        def create(mode):
+            status, data = call("POST", "/api/lockemon/rooms/create",
+                                {"name": mode, "mode": mode, "emblem": "wave", "rom_sha1": "a" * 40}, owner)
+            self.assertEqual(status, 200, data)
+            self.created.append(("rooms", data["room"]))
+            return data
+
+        public = create("public")
+        private = create("private")
+        solo = create("solo")
+        closed = create("public")
+        self.assertRegex(private["invite_code"], "^[A-HJ-NP-Z2-9]{6}$")
+        self.assertEqual((public["invite_code"], solo["invite_code"]), ("", ""))
+        self.assertEqual(call("POST", f"/api/lockemon/rooms/{closed['room']}/close", {}, owner)[0], 200)
+
+        self.assertEqual(call("GET", "/api/lockemon/world")[0], 401)
+        status, world = call("GET", "/api/lockemon/world", token=visitor)
+        self.assertEqual(status, 200, world)
+        self.assertEqual(world["rooms"], [{"id": public["room"], "name": "public", "emblem": "wave"}])
+        self.assertIsNone(world["next"])
+        _, final_page = call("GET", f"/api/lockemon/world?after={public['room']}", token=visitor)
+        self.assertEqual(final_page["rooms"], [])
+        self.assertEqual(call("GET", f"/api/collections/rooms/records/{public['room']}", token=visitor)[0], 404)
+        for hidden in (private, solo, closed):
+            self.assertEqual(call("POST", f"/api/lockemon/world/{hidden['room']}/join", {}, visitor)[0], 404)
+        self.assertEqual(call("POST", "/api/lockemon/join", {"invite_code": solo["invite_code"]}, visitor)[0], 404)
+        status, joined = call("POST", f"/api/lockemon/world/{public['room']}/join", {}, visitor)
+        self.assertEqual(status, 200, joined)
+        self.assertEqual(call("POST", f"/api/lockemon/world/{public['room']}/join", {}, visitor), (200, joined))
+        self.assertEqual(call("GET", f"/api/collections/rooms/records/{public['room']}", token=visitor)[0], 200)
+        self.assertEqual(len(self.events(solo["room"], "joined")), 1)
+
+    def test_owner_can_edit_identity_with_mode_fixed(self):
+        _, owner, room = self.room_via_api()
+        _, visitor = self.user()
+        route = f"/api/lockemon/rooms/{room['room']}/identity"
+        self.assertEqual(call("POST", route, {"name": "Ruta", "emblem": "invalid"}, owner)[0], 400)
+        self.assertEqual(call("POST", route, {"name": "Ruta", "emblem": "star"}, visitor)[0], 403)
+        status, identity = call("POST", route, {"name": " Ruta ", "emblem": "star", "mode": "public"}, owner)
+        self.assertEqual((status, identity), (200, {"name": "Ruta", "emblem": "star"}))
+        _, saved = call("GET", f"/api/collections/rooms/records/{room['room']}", token=owner)
+        self.assertEqual((saved["name"], saved["emblem"], saved["mode"], saved["invite_code"]),
+                         ("Ruta", "star", "private", room["invite_code"]))
+        self.assertEqual(call("POST", "/api/lockemon/rooms",
+                              {"name": "Ruta", "mode": "unknown", "rom_sha1": "a" * 40}, owner)[0], 400)
+
     def test_create_room_validates_and_creates_member(self):
         u, tok = self.user()
         for body in ({"name": "", "rom_sha1": "a" * 40}, {"name": "x" * 41, "rom_sha1": "a" * 40},

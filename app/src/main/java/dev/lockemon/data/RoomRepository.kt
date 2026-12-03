@@ -35,7 +35,11 @@ data class RoomDto(
     val status: String = "",
     val result: RoomResult? = null,
     @SerialName("group_lives") val groupLives: Int? = null,
+    val mode: String = "",
+    val emblem: String = "",
 )
+
+val RoomDto.access: RoomMode get() = RoomMode.from(mode)
 
 val RoomDto.finished: Boolean get() = status == "finished"
 
@@ -106,13 +110,33 @@ private data class SnapshotRecord(val summary: JsonElement? = null)
 class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun create(name: String, romSha1: String, rules: RulesChoice): String {
-        val result = pb.post("/api/lockemon/rooms", buildJsonObject {
-            put("name", name)
+    suspend fun create(setup: RoomSetup, romSha1: String, rules: RulesChoice): String {
+        // Un servidor anterior solo conoce la ruta original y crearía una sala privada.
+        val path = if (setup.mode == RoomMode.PRIVATE && setup.emblem == RoomEmblem.LEAF) "/api/lockemon/rooms"
+            else "/api/lockemon/rooms/create"
+        val result = pb.post(path, buildJsonObject {
+            put("name", setup.name)
+            put("mode", setup.mode.id)
+            put("emblem", setup.emblem.id)
             put("rom_sha1", romSha1)
             put("rules", rules.toJson())
         })
         return result.getValue("room").jsonPrimitive.content
+    }
+
+    suspend fun world(after: String? = null): WorldPage {
+        val path = if (after == null) "/api/lockemon/world" else "/api/lockemon/world?after=${recordId(after)}"
+        return json.decodeFromJsonElement(WorldPage.serializer(), pb.get(path))
+    }
+
+    suspend fun joinPublic(id: String): String =
+        pb.post("/api/lockemon/world/${recordId(id)}/join", buildJsonObject {}).getValue("room").jsonPrimitive.content
+
+    suspend fun changeIdentity(id: String, name: String, emblem: RoomEmblem) {
+        pb.post("/api/lockemon/rooms/${recordId(id)}/identity", buildJsonObject {
+            put("name", name)
+            put("emblem", emblem.id)
+        })
     }
 
     /** Solo el admin. El servidor aplica la nueva configuración a partir de ese momento. */

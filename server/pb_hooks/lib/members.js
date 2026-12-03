@@ -1,5 +1,8 @@
 // Crea el miembro (con su evento `joined`) en la sala; devuelve el existente si ya estaba.
 const addMember = (app, room, userId) => {
+  if (room.getString("mode") === "solo" && room.getString("owner") !== userId) {
+    throw new ForbiddenError("El reto individual solo admite a su propietario");
+  }
   try {
     return app.findFirstRecordByFilter("members", "room = {:r} && user = {:u}", { r: room.id, u: userId });
   } catch (_) { /* no existe: se crea */ }

@@ -181,6 +181,14 @@ Estos proyectos se prepararon en `piloto/coherencia-visual` antes de integrarlos
 - Los emuladores externos usan sus propios guardados. La sincronización de progreso y la entrega de premios siguen funcionando desde el emulador interno.
 - Pasaron 240 pruebas de `:app:testDebugUnitTest` y `:core-gen3:test`. Se omitieron 2 que requieren `LOCKEMON_TEST_SAVE`. Robolectric cubrió la elección en Opciones, el lanzamiento desde Jugar y el acceso de solo lectura a la ROM. Queda probar en un móvil con un emulador externo instalado.
 
+## Identidad de sala, mundo público y reto individual
+
+- Al crear una partida se eligen el nombre, el emblema y la modalidad. El propietario puede editar nombre y emblema desde Admin. La modalidad queda fija y las salas previas conservan su código privado.
+- **Explorar el mundo** abre el mapa de salas públicas activas. Al elegir una, se confirma la unión. Las privadas se abren con su código. El reto individual pertenece a su propietario, conserva su diario y carece de invitaciones.
+- El catálogo autentica al jugador y publica solo nombre, emblema e identificador. Los datos del diario y las partidas guardadas siguen sujetos a las reglas de membresía. [Decisión de arquitectura](adr/2026-12-03-modalidades-de-sala.md).
+- Se probaron 67 casos de PocketBase 0.43.0 en una instancia desechable y el ciclo de aplicar, revertir y reaplicar la migración 13 con salas sintéticas. Se conservó el código privado preexistente. Para publicar el APK, primero se debe aplicar la migración 13 y actualizar los hooks del servidor.
+- Pasaron 244 pruebas de Android y core. Se omitieron 2 por falta de `LOCKEMON_TEST_SAVE`. Robolectric cubrió la elección del emblema y la modalidad, la confirmación y entrada desde el mundo y el diario individual sin invitación. Queda la revisión visual en un dispositivo.
+
 ## Contratos para las siguientes tareas
 
 - Reglamento (`rooms.rules`, versión 1): lo resuelve `server/pb_hooks/lib/rules.js` a partir de `{ preset, overrides }`. Reglamentos de serie `tranquila`, `clasico` (por defecto) y `altomando`. Claves: `lives {mode none|player|group, count}`, `levelCap {mode free|leader|fixed, level}`, `ending hall_of_fame|admin`, `afterBadge`, `eggEvery`, `randomMonEvery`, `noLegendaries`, `coins`, `shop`, `roulette`. Un override desconocido o fuera de rango da 400 con `rules.<campo>`.

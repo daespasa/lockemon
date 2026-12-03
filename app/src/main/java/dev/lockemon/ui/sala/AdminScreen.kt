@@ -19,7 +19,7 @@ import dev.lockemon.ui.theme.ItemSprite
 
 @Composable
 internal fun AdminScreen(state: RoomState, data: GameData, busy: Boolean, onRules: () -> Unit,
-                         onGift: (String, SaveEdit) -> Unit, onCloseLocke: () -> Unit) {
+                         onGift: (String, SaveEdit) -> Unit, onCloseLocke: () -> Unit, onIdentity: (() -> Unit)? = null) {
     var recipient by rememberSaveable(state.room.id) { mutableStateOf<String?>(null) }
     var closing by rememberSaveable(state.room.id) { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -32,6 +32,9 @@ internal fun AdminScreen(state: RoomState, data: GameData, busy: Boolean, onRule
                     RoomAction("CERRAR EL LOCKE", "admin-close", { closing = true }, Modifier.fillMaxWidth())
                 }
             }
+        }
+        if (onIdentity != null) item("identity") {
+            RoomAction("EDITAR IDENTIDAD", "admin-identity", onIdentity, Modifier.fillMaxWidth())
         }
         item("recipients") { Text("DAR RECOMPENSA", style = gbaText(), modifier = Modifier.padding(horizontal = 4.dp)) }
         items(state.members, key = { it.memberId }) { member ->

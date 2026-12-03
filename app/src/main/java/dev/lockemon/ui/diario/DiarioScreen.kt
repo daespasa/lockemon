@@ -13,6 +13,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.lockemon.data.RoomMode
+import dev.lockemon.data.access
 import dev.lockemon.data.*
 import dev.lockemon.gen3.SaveEdit
 import dev.lockemon.gen3.GameData
@@ -82,14 +84,16 @@ fun DiarioScreen(
     var fullFeed by rememberSaveable(state.room.id) { mutableStateOf<String?>(null) }
     val day = start?.let { "Día ${ChronoUnit.DAYS.between(it, today).coerceAtLeast(0) + 1}" }
     Column(Modifier.fillMaxSize().background(GbaMenuSky)) {
-        RoomTopBar(state.room.name, avatar, onRooms, onOptions, onMyProfile,
+        RoomTopBar(state.room, avatar, onRooms, onOptions, onMyProfile,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), detail = day) {
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RoomAction("JUGAR", "menu-play", onPlay, Modifier.weight(1f).fillMaxHeight(), tone = Color(0xFFA8D68E),
                     icon = { PixelArrow(GbaInk, down = false, Modifier.size(10.dp, 12.dp)) })
-                RoomAction("COMPARTIR", "tag-code", onShareCode, Modifier.weight(1f).fillMaxHeight(),
-                    tone = Color(0xFFF8D030), detail = state.room.inviteCode.ifBlank { null },
-                    icon = { ShareGlyph() })
+                if (state.room.access == RoomMode.PRIVATE && state.room.inviteCode.isNotBlank()) {
+                    RoomAction("COMPARTIR", "tag-code", onShareCode, Modifier.weight(1f).fillMaxHeight(),
+                        tone = Color(0xFFF8D030), detail = state.room.inviteCode,
+                        icon = { ShareGlyph() })
+                }
             }
         }
         LazyColumn(Modifier.fillMaxSize().testTag("diario-content"), contentPadding = PaddingValues(10.dp),
