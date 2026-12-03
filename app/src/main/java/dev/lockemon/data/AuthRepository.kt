@@ -6,6 +6,8 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -30,6 +32,10 @@ class AuthRepository internal constructor(
     })
 
     private val lock = Mutex()
+    private val _termsVersion = MutableStateFlow<String?>(null)
+
+    /** Condiciones aceptadas según el último login o renovación; `null` si aún no se sabe. */
+    val termsVersion: StateFlow<String?> = _termsVersion
     private val preferences by lazy(preferences)
 
     /** Carga la sesión guardada y la renueva ([stored] y después [refresh]). */
@@ -57,6 +63,7 @@ class AuthRepository internal constructor(
             if (pb.session == null) return@withLock null
             try {
                 save(pb.authRefresh())
+                _termsVersion.value = pb.termsVersion
             } catch (e: PocketBaseException) {
                 if (e.status != 401) return@withLock pb.session
                 clear()
@@ -96,9 +103,10 @@ class AuthRepository internal constructor(
                 pb.session = previous
                 throw e
             }
+            _termsVersion.value = pb.termsVersion
             session
         }
     }
 
-    suspend fun logout() = withContext(Dispatchers.IO) { lock.withLock { clear() } }
+    suspend fun logout() = withContext(Dispatchers.IO) { lock.withLock { clear(); _termsVersion.value = null } }
 }

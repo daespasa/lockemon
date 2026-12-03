@@ -45,6 +45,8 @@ import dev.lockemon.gen3.EditResult
 import dev.lockemon.game.*
 import dev.lockemon.gen3.GrowthRate
 import dev.lockemon.ui.ajustes.CreditsScreen
+import dev.lockemon.ui.ajustes.LegalScreen
+import dev.lockemon.ui.ajustes.TermsGate
 import dev.lockemon.ui.ajustes.OptionsScreen
 import dev.lockemon.ui.ajustes.ProvideGameOptions
 import dev.lockemon.ui.diario.DiarioScreen
@@ -120,6 +122,9 @@ private fun AppBody(
     var editedEmblem by rememberSaveable(roomId) { mutableStateOf(RoomEmblem.LEAF) }
     var tab by rememberSaveable(roomId) { mutableIntStateOf(0) }
     var credits by rememberSaveable { mutableStateOf(false) }
+    var legal by rememberSaveable { mutableStateOf(false) }
+    // Condiciones aceptadas por la cuenta; null mientras no se sabe (sin red no se pide nada).
+    var terms by remember(pb) { mutableStateOf<String?>(null) }
     // Partida en curso (SHA-1 de la ROM, miembro). Se guarda para seguir en el juego al girar el móvil.
     var playing by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     var reload by remember { mutableIntStateOf(0) }
@@ -205,7 +210,7 @@ private fun AppBody(
             session = auth.stored()
             if (session != null && roomId == null) roomId = prefs.getString("last/${pb.endpoint}/${session!!.userId}", null)
         } catch (e: Exception) { fail(e) } finally { initialized = true }
-        if (session != null) try { auth.refresh() } catch (e: Exception) { fail(e) }
+        if (session != null) try { auth.refresh(); terms = auth.termsVersion.value } catch (e: Exception) { fail(e) }
     }
     LaunchedEffect(pb, session) {
         if (session != null) try { SnapshotUploader.resume(context, pb, db) } catch (e: Exception) { fail(e) }
@@ -280,7 +285,7 @@ private fun AppBody(
     // Cierra la sesión; con otra dirección, cambia también de servidor.
     fun signOut(url: String) = act {
         auth.logout()
-        session = null; playing = null; settings = false; credits = false; roomId = null
+        session = null; terms = null; playing = null; settings = false; credits = false; legal = false; roomId = null
         profileId = null; rulesOpen = false
         if (url != pb.endpoint) {
             prefs.edit().putString("server", url).apply()
@@ -295,6 +300,7 @@ private fun AppBody(
         leavingTo = url
         settings = false
         credits = false
+        legal = false
     }
     // Sin partida (salió tras guardar o caducó la sesión) se hace lo pendiente.
     LaunchedEffect(playing, leavingTo) {
@@ -319,6 +325,7 @@ private fun AppBody(
             login = { url, email, password ->
                 withServer(url) { client, accounts ->
                     welcomed = accounts.login(email, password)
+                    terms = accounts.termsVersion.value
                     prefs.edit().putString("server", url).apply()
                     pb = client
                 }
@@ -326,9 +333,13 @@ private fun AppBody(
             onDone = { session = welcomed; roomId = null; playing = null },
             onExit = exit,
         )
-    }) { AppPage(busy, bars = when {
+    }) { if (session != null && terms != null && terms != Legal.TERMS_VERSION) {
+        AppPage(busy, GbaMenuSky) {
+            TermsGate(onAccept = { act { pb.acceptTerms(); terms = Legal.TERMS_VERSION } }, onLogout = { leave(pb.endpoint) })
+        }
+    } else AppPage(busy, bars = when {
         credits -> Color.Black
-        settings -> GbaMenuSky
+        legal || settings -> GbaMenuSky
         playing != null && gameData != null -> ConsoleBody
         else -> GbaMenuSky
     }) {
@@ -368,6 +379,7 @@ private fun AppBody(
             if (game == null || credits || settings) {
                 val page = when {
                     credits -> "credits"
+                    legal -> "legal"
                     profileId != null -> "profile"
                     rulesOpen -> "rules"
                     identityOpen && current != null -> "identity"
@@ -381,6 +393,8 @@ private fun AppBody(
                 Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
                     FadeTransition(page) { when (it) {
                         "credits" -> CreditsScreen { credits = false }
+                        "legal" -> LegalScreen(onDelete = { pb.deleteAccount(it) }, onDeleted = { leave(pb.endpoint) },
+                            onBack = { legal = false })
                         "profile" -> key(profileId) {
                             TrainerScreen(trainer, gameData, editable = session?.userId == profileId,
                                 busy = busy, failed = profileFailed, onRetry = { retryTrainer++ },
@@ -443,7 +457,7 @@ private fun AppBody(
                                 accountId?.let { store.emulator(endpoint, it) }
                             }
                             OptionsScreen(options, ::saveOptions, endpoint, ::leave, { credits = true },
-                                { leave(endpoint) }, onBack = { settings = false },
+                                { leave(endpoint) }, onBack = { settings = false }, onLegal = { legal = true },
                                 onClose = current?.takeIf { st -> game != null && !st.room.finished && session?.userId in st.room.admins }
                                     ?.let { st -> { act { repo.close(st.room.id); reload++ } } },
                                 onRules = current?.let { { rulesEdit = game != null; rulesOpen = true } },

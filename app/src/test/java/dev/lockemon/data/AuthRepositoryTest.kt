@@ -50,6 +50,19 @@ class AuthRepositoryTest {
     }
 
     @Test
+    fun restoreExposesTermsVersion() = runBlocking {
+        stored("old")
+        assertNull(auth.termsVersion.value)
+        reply = { HttpStatusCode.OK to """{"token":"new","record":{"id":"user1","terms_version":"2026-12-03"}}""" }
+        auth.restore()
+        assertEquals("2026-12-03", auth.termsVersion.value)
+        // Un usuario del piloto no tiene ninguna.
+        reply = { HttpStatusCode.OK to """{"token":"new","record":{"id":"user1"}}""" }
+        auth.refresh()
+        assertEquals("", auth.termsVersion.value)
+    }
+
+    @Test
     fun expiredSessionIsClearedAndReported() = runBlocking {
         stored("old")
         reply = { HttpStatusCode.Unauthorized to "{}" }

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dev.lockemon.data.AuthRepository
+import dev.lockemon.data.Legal
 import dev.lockemon.data.PocketBaseClient
 import dev.lockemon.game.LocalGameView
 import dev.lockemon.game.pendingSaves
@@ -49,6 +50,8 @@ class AppNavTest {
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
     private val realtime = ByteChannel(autoFlush = true)
     private var joinOk = true
+    private var userTerms = Legal.TERMS_VERSION
+    @Volatile private var acceptedTerms = 0
     private var roomAdmin = "user1"
     private var roomMode = ""
     private var worldOnly = false
@@ -62,7 +65,12 @@ class AppNavTest {
     private val engine = {
         MockEngine { request ->
             when (request.url.encodedPath) {
-                "/api/collections/users/auth-refresh" -> respond("""{"token":"nuevo","record":{"id":"user1"}}""", headers = json)
+                "/api/collections/users/auth-refresh" -> respond(
+                    """{"token":"nuevo","record":{"id":"user1","terms_version":"$userTerms"}}""", headers = json)
+                "/api/lockemon/account/terms" -> {
+                    acceptedTerms++
+                    respond("""{"terms_version":"${Legal.TERMS_VERSION}"}""", headers = json)
+                }
                 "/api/collections/rooms/records" -> {
                     val room = """{"id":"room1","name":"Los Cracks","game":"emerald-es","owner":"user1","admins":["$roomAdmin"],"rom_sha1":"$sha1","graveyard_box":14,"invite_code":"ABC123","mode":"$roomMode"}"""
                     respond(if (worldOnly && !joinedWorld) page() else page(room), headers = json)
@@ -234,6 +242,26 @@ class AppNavTest {
         openRoom(expectedTag = "menu-play")
         compose.onNodeWithText("Reto individual", substring = true).assertExists()
         compose.onNodeWithTag("tag-code").assertDoesNotExist()
+    }
+
+    @Test
+    fun pilotUserWithoutTermsSeesGate() {
+        userTerms = ""
+        compose.setContent(content())
+        compose.onNodeWithTag("title").performClick()
+        waitFor(hasTestTag("terms-accept"))
+        compose.onNodeWithTag("room-room1").assertDoesNotExist()
+    }
+
+    @Test
+    fun acceptingGateCallsServerAndContinues() {
+        userTerms = ""
+        compose.setContent(content())
+        compose.onNodeWithTag("title").performClick()
+        waitFor(hasTestTag("terms-accept"))
+        compose.onNodeWithTag("terms-accept").performClick()
+        waitFor(hasTestTag("room-room1"))
+        assertEquals(1, acceptedTerms)
     }
 
     private fun openRoom(expectedTag: String = "tag-code") {

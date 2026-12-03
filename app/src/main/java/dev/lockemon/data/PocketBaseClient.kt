@@ -80,13 +80,17 @@ class PocketBaseClient internal constructor(
     @Volatile
     var session: Session? = null
 
+    /** `terms_version` del usuario en la última autenticación; vacío si aún no aceptó ninguna. */
+    @Volatile
+    var termsVersion: String? = null
+
     suspend fun authWithPassword(email: String, password: String): Session = withContext(Dispatchers.IO) {
         val response = http.post("$endpoint/api/collections/users/auth-with-password") {
             jsonBody(buildJsonObject { put("identity", email); put("password", password) })
         }.objectBody()
         Session(response.getValue("token").jsonPrimitive.content,
             response.getValue("record").jsonObject.getValue("id").jsonPrimitive.content)
-            .also { session = it }
+            .also { session = it; termsVersion = response.termsOfRecord() }
     }
 
     /** Renueva el token de [session] (PocketBase `auth-refresh`); 401 si ha caducado o se revocó. */
@@ -94,7 +98,7 @@ class PocketBaseClient internal constructor(
         val response = http.post("$endpoint/api/collections/users/auth-refresh") { authenticate() }.objectBody()
         Session(response.getValue("token").jsonPrimitive.content,
             response.getValue("record").jsonObject.getValue("id").jsonPrimitive.content)
-            .also { session = it }
+            .also { session = it; termsVersion = response.termsOfRecord() }
     }
 
     /** Alta pública en users; [avatar] es "boy" o "girl" (4_users_avatar.js). */
@@ -158,6 +162,19 @@ class PocketBaseClient internal constructor(
                 })
             }))
         }.objectBody()
+    }
+
+    private fun JsonObject.termsOfRecord() =
+        getValue("record").jsonObject["terms_version"]?.jsonPrimitive?.contentOrNull.orEmpty()
+
+    /** Acepta las condiciones vigentes ([Legal.TERMS_VERSION]). */
+    suspend fun acceptTerms() {
+        post("/api/lockemon/account/terms", buildJsonObject { put("terms_version", Legal.TERMS_VERSION) })
+    }
+
+    /** Borra la cuenta; 400 si la contraseña no es la suya, 429 tras demasiados intentos. */
+    suspend fun deleteAccount(password: String) {
+        post("/api/lockemon/account/delete", buildJsonObject { put("password", password) })
     }
 
     suspend fun post(path: String, body: JsonObject): JsonObject = withContext(Dispatchers.IO) {

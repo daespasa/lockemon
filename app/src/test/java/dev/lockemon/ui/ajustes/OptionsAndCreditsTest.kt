@@ -123,4 +123,54 @@ class OptionsAndCreditsTest {
         compose.onNodeWithTag("choice-0").performClick()
         assertEquals(1, closed)
     }
+
+    @Test
+    fun optionsHasLegalRow() {
+        var legal = 0
+        compose.setContent { OptionsScreen(GameOptions(), {}, "http://x", {}, {}, {}, {}, onLegal = { legal++ }) }
+        compose.onNodeWithTag("option-legal").performScrollTo().performClick()
+        assertEquals(1, legal)
+    }
+
+    @Test
+    fun deleteAccountAsksPasswordThenConfirm() {
+        val sent = mutableListOf<String>()
+        compose.setContent { LegalScreen(onDelete = { sent += it }, onDeleted = {}, onBack = {}) }
+        compose.onNodeWithTag("choice-4").performClick() // BORRAR CUENTA
+        compose.onNodeWithTag("keyboardValue").assertExists()
+        compose.onNodeWithTag("key-A").performClick()
+        compose.onNodeWithTag("key-B").performClick()
+        assertEquals(emptyList(), sent)
+        compose.onNodeWithTag("cmd-2").performScrollTo().performClick() // FIN
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Se borrarán tu cuenta", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(emptyList(), sent)
+        compose.onNodeWithTag("choice-1").performClick() // NO: vuelve al menú sin borrar
+        assertEquals(emptyList(), sent)
+        compose.onNodeWithTag("choice-4").assertExists()
+    }
+
+    @Test
+    fun deleteAccountLogsOut() {
+        val sent = mutableListOf<String>()
+        var deleted = 0
+        compose.setContent { LegalScreen(onDelete = { sent += it }, onDeleted = { deleted++ }, onBack = {}) }
+        compose.onNodeWithTag("choice-4").performClick()
+        compose.onNodeWithTag("key-A").performClick()
+        compose.onNodeWithTag("cmd-2").performScrollTo().performClick()
+        compose.onNodeWithTag("choice-0").performClick() // SÍ
+        compose.waitUntil(5_000) { deleted == 1 }
+        assertEquals(listOf("A"), sent)
+    }
+
+    @Test
+    fun wrongPasswordExplainsAndStaysOnKeyboard() {
+        compose.setContent {
+            LegalScreen(onDelete = { throw dev.lockemon.data.PocketBaseException(400) }, onDeleted = {}, onBack = {})
+        }
+        compose.onNodeWithTag("choice-4").performClick()
+        compose.onNodeWithTag("key-A").performClick()
+        compose.onNodeWithTag("cmd-2").performScrollTo().performClick()
+        compose.onNodeWithTag("choice-0").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("contraseña no es correcta", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    }
 }

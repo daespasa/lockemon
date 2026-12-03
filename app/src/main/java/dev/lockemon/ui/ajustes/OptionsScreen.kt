@@ -73,6 +73,7 @@ fun OptionsScreen(
     onRules: (() -> Unit)? = null,
     emulatorPackage: String? = null,
     onEmulatorChange: ((String?, () -> Unit) -> Unit)? = null,
+    onLegal: () -> Unit = {},
 ) {
     var mode by rememberSaveable { mutableIntStateOf(LIST) }
     var cursor by rememberSaveable { mutableIntStateOf(0) }
@@ -95,6 +96,7 @@ fun OptionsScreen(
             toggle = options.vibration, step = { onChange { o -> o.copy(vibration = !o.vibration) } }, act = {}),
         OptionRow("server", "SERVIDOR") { mode = SERVER },
         OptionRow("credits", "CRÉDITOS", act = onCredits),
+        OptionRow("legal", "LEGAL", act = onLegal),
         OptionRow("logout", "CERRAR SESIÓN") { mode = CONFIRM },
     ) + listOfNotNull(
         onEmulatorChange?.let { OptionRow("emulator", "EMULADOR") { mode = EMULATOR } },

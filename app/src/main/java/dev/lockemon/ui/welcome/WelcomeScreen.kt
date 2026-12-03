@@ -289,8 +289,7 @@ private fun GbaButton(label: String, tag: String, modifier: Modifier = Modifier,
 @Composable
 private fun TermsRow(accepted: Boolean, onAccept: (Boolean) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    fun open(url: String) = context.startActivity(
-        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+    fun open(url: String) = dev.lockemon.ui.ajustes.openLegalUrl(context, url)
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("terms")
         .onKeyEvent { e ->
             (e.type == KeyEventType.KeyDown && e.key == Key.ButtonA && e.nativeKeyEvent.repeatCount == 0).also { if (it) onAccept(!accepted) }
