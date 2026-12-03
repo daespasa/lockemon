@@ -46,6 +46,17 @@ const requireOpen = (s) => {
   return s;
 };
 
+// Purga de privacidad. Las descargas canjeadas se quedan sin hash de IP pero siguen contando plazas;
+// borrarlas reabriría plazas pasados 30 días.
+const purge = (app, now) => {
+  const day = 24 * 60 * 60 * 1000;
+  const run = (sql, ms) => app.db().newQuery(sql).bind({ before: pbDate(now - ms) }).execute();
+  run("DELETE FROM beta_downloads WHERE created < {:before} AND redeemed = ''", 30 * day);
+  run("UPDATE beta_downloads SET ip_hash = '' WHERE created < {:before} AND redeemed != ''", 30 * day);
+  run("DELETE FROM beta_nonces WHERE created < {:before}", day);
+  run("DELETE FROM signup_ips WHERE created < {:before}", day);
+};
+
 module.exports = {
-  leadingZeroBits, signChallenge, verifyChallenge, limit, apkPath, pbDate, redeemedCount, status, requireOpen,
+  leadingZeroBits, signChallenge, verifyChallenge, limit, apkPath, pbDate, redeemedCount, status, requireOpen, purge,
 };

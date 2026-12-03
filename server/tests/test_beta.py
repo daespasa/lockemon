@@ -171,6 +171,28 @@ class BetaTest(unittest.TestCase):
         s, r = beta("POST", "/challenge", {})
         self.assertEqual(s, 410, r)
 
+    def test_purge_keeps_redeemed_slots(self):
+        kept, dropped = self.ticket(self.ip()), self.ticket(self.ip())
+        self.assertEqual(self.apk(kept)[0], 200)
+        before = self.redeemed()
+        month_later = int(time.time() * 1000) + 31 * 24 * 60 * 60 * 1000
+        s, r = call("POST", "/api/lockemon/beta/purge", {"now": month_later}, self.admin)
+        self.assertEqual(s, 204, r)
+        rows = {}
+        for url in (kept, dropped):
+            token_hash = hashlib.sha256(url.rsplit("/", 1)[1].encode()).hexdigest()
+            _, r = call("GET", f"/api/collections/beta_downloads/records?filter=token_hash='{token_hash}'",
+                        token=self.admin)
+            rows[url] = r["items"]
+        self.assertEqual(rows[dropped], [])
+        self.assertEqual([row["ip_hash"] for row in rows[kept]], [""])
+        self.assertEqual(self.redeemed(), before)
+
+    def test_purge_requires_superuser(self):
+        _, tok = self.user()
+        s, _ = call("POST", "/api/lockemon/beta/purge", {}, tok)
+        self.assertIn(s, (401, 403))
+
     def test_missing_apk_is_closed(self):
         os.rename(APK, APK + ".bak")
         try:

@@ -77,9 +77,12 @@ routerAdd("GET", "/api/lockemon/beta/apk/{token}", (e) => {
 });
 
 cronAdd("beta_purge", "15 4 * * *", () => {
-  const { pbDate } = require(`${__hooks}/lib/beta.js`);
-  const day = 24 * 60 * 60 * 1000;
-  for (const [table, ms] of [["beta_downloads", 30 * day], ["beta_nonces", day], ["signup_ips", day]]) {
-    $app.db().newQuery(`DELETE FROM ${table} WHERE created < {:before}`).bind({ before: pbDate(Date.now() - ms) }).execute();
-  }
+  require(`${__hooks}/lib/beta.js`).purge($app, Date.now());
 });
+
+// Solo superusuario: lanza la purga a mano; `now` (ms) simula otra fecha en las pruebas.
+routerAdd("POST", "/api/lockemon/beta/purge", (e) => {
+  const { now } = e.requestInfo().body || {};
+  require(`${__hooks}/lib/beta.js`).purge(e.app, Number.isInteger(now) ? now : Date.now());
+  return e.noContent(204);
+}, $apis.requireSuperuserAuth());
