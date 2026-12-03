@@ -34,19 +34,20 @@ const chapters = [
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <h1>Juega tus lockes <span>con tus amigos.</span></h1>
-        <p>Cada uno juega en su móvil. El Diario reúne las capturas, los muertos y las medallas del grupo.</p>
+        <p>Jugad en paralelo. El Diario apunta las capturas, los muertos y las medallas.</p>
         <div class="hero-actions">
           <a class="start-button" href="#beta">PULSA START <span class="visually-hidden">para ir a la beta</span></a>
           <p data-beta-count hidden></p>
         </div>
-        <p class="compatibility">Android · Pokémon Esmeralda en español</p>
+        <p class="compatibility">Android · Esmeralda en español</p>
       </div>
       <div class="hero-stage">
-        <Phone poster="/media/diario.webp" mp4="/media/diario.mp4" webm="/media/diario.webm" alt={features[0].alt} priority />
-        <p class="dispatch">
-          <span>Diario de ejemplo</span>
-          <strong>Lucía capturó a Zigzagoon.</strong>
-        </p>
+        <Phone poster="/media/diario.webp" mp4="/media/diario.mp4" webm="/media/diario.webm" alt={features[0].alt} priority>
+          <span class="dispatch" slot="caption">
+            <span>Diario de ejemplo</span>
+            <strong>Lucía capturó a Zigzagoon.</strong>
+          </span>
+        </Phone>
       </div>
     </div>
   </section>
@@ -77,8 +78,8 @@ const chapters = [
               </dl>
             </div>
             <div class="chapter-screens">
-              {screens.map(({ media, alt }) =>
-                <Phone poster={`/media/${media}.webp`} alt={alt}
+              {screens.map(({ media, alt, title }) =>
+                <Phone poster={`/media/${media}.webp`} alt={alt} caption={title}
                   mp4={media === "ruleta" ? "/media/ruleta.mp4" : undefined}
                   webm={media === "ruleta" ? "/media/ruleta.webm" : undefined} />)}
             </div>

@@ -85,6 +85,7 @@ test("chapters support keyboard navigation", async ({ page }) => {
   await expect(game).toBeFocused();
   await expect(game).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tabpanel")).toContainText("Reglamento y vidas");
+  await expect(page.getByRole("tabpanel")).toHaveAttribute("data-entered", "");
   await page.keyboard.press("End");
   await expect(page.getByRole("tab", { name: "Admin" })).toBeFocused();
   await expect(page.getByRole("tabpanel")).toContainText("Recompensas del admin");

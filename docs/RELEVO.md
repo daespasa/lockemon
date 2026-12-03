@@ -215,6 +215,12 @@ Verificación local con Astro, 19 pruebas de Playwright contra Caddy y PocketBas
 
 Stitch pide inicio de sesión y la conexión API configurada no tiene credenciales disponibles en esta sesión. El brief visual y las capturas para importarlo quedan en el registro local de Superpowers. Siguiente paso: conectar Stitch, revisar su propuesta contra las capturas y aplicar los ajustes que procedan. El despliegue y la apertura de la beta esperan esa revisión. El repositorio se mantiene privado.
 
+### Acabado GBA de la landing
+
+Las capturas del Diario se montan sobre la ruta con un marco más fino y un pie unido a la imagen. Las pestañas reúnen sus capturas como láminas sobre el papel. La portada y sus controles usan Emerald también en el texto corrido. El menú móvil adopta un icono de píxeles, una ventana desplegable y el cursor del sistema de menús.
+
+La pantalla del Diario se abre por bandas, el cursor de START parpadea de forma limitada y el cambio de pestaña, la ventana móvil y los pasos del itinerario tienen transiciones discretas. El modo de movimiento reducido conserva las imágenes quietas. Pasaron 18 pruebas de Playwright sobre la compilación estática, junto con la revisión de 320, 360, 768 y 1280 px y la comprobación manual de las animaciones y del menú. El escenario de descarga real conserva su verificación anterior en PocketBase. La vista local sigue en el puerto 4321.
+
 ## Contratos para las siguientes tareas
 
 - Reglamento (`rooms.rules`, versión 1): lo resuelve `server/pb_hooks/lib/rules.js` a partir de `{ preset, overrides }`. Reglamentos de serie `tranquila`, `clasico` (por defecto) y `altomando`. Claves: `lives {mode none|player|group, count}`, `levelCap {mode free|leader|fixed, level}`, `ending hall_of_fame|admin`, `afterBadge`, `eggEvery`, `randomMonEvery`, `noLegendaries`, `coins`, `shop`, `roulette`. Un override desconocido o fuera de rango da 400 con `rules.<campo>`.

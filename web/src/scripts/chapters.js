@@ -3,13 +3,17 @@ for (const explorer of document.querySelectorAll("[data-explorer]")) {
   const tabs = Array.from(menu.querySelectorAll("button"));
   const panels = Array.from(explorer.querySelectorAll("[data-chapter]"));
 
+  let selected;
+
   function select(index, focus = false) {
     tabs.forEach((tab, position) => {
       const current = position === index;
       tab.setAttribute("aria-selected", String(current));
       tab.tabIndex = current ? 0 : -1;
       panels[position].hidden = !current;
+      panels[position].toggleAttribute("data-entered", current && selected !== undefined && selected !== index);
     });
+    selected = index;
     if (focus) tabs[index].focus();
   }
 

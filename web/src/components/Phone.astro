@@ -5,8 +5,9 @@ interface Props {
   mp4?: string;
   webm?: string;
   priority?: boolean;
+  caption?: string;
 }
-const { poster, alt, mp4, webm, priority = false } = Astro.props;
+const { poster, alt, mp4, webm, priority = false, caption } = Astro.props;
 ---
 <figure class="phone" data-phone data-video={mp4 && webm ? "" : undefined}>
   <div class="screen">
@@ -18,6 +19,7 @@ const { poster, alt, mp4, webm, priority = false } = Astro.props;
       </video>
     </template>}
   </div>
+  {(caption || Astro.slots.has("caption")) && <figcaption><slot name="caption">{caption}</slot></figcaption>}
   {mp4 && webm && <button class="video-toggle" type="button" hidden>Pausar vídeo</button>}
 </figure>
 
@@ -91,13 +93,14 @@ const { poster, alt, mp4, webm, priority = false } = Astro.props;
   }
   img, video { width: 100%; height: auto; image-rendering: auto; }
   video { position: absolute; inset: var(--screen-frame, 6px); width: calc(100% - var(--screen-frame, 6px) * 2); }
+  figcaption { text-align: center; font: 23px / 1.1 var(--pixel); }
   .video-toggle {
     min-height: 44px;
     padding-inline: 12px;
     color: var(--ink);
     background: var(--paper);
     border: 2px solid var(--ink);
-    font: 14px / 1.2 var(--body);
+    font: 24px / 1.1 var(--pixel);
     cursor: pointer;
   }
 </style>

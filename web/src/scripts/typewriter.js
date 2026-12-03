@@ -5,6 +5,7 @@ if (!motion.matches && "IntersectionObserver" in window) {
     for (const { target, isIntersecting } of entries) {
       if (!isIntersecting) continue;
       observer.unobserve(target);
+      target.closest(".steps li")?.setAttribute("data-visited", "");
       if (motion.matches) continue;
 
       const visual = target.querySelector("[aria-hidden]");
