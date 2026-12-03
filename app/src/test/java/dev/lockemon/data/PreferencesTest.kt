@@ -31,6 +31,27 @@ class PreferencesTest {
     }
 
     @Test
+    fun emulatorChoiceIsScopedByUserAndServerAndPersists() = runBlocking {
+        val scope = CoroutineScope(Job())
+        val store = open(scope)
+        val server = "https://lockemon.test"
+        store.setEmulator(server, "trainer-one", "dev.example.gba")
+        assertEquals(null, store.emulator(server, "trainer-two").first())
+        assertEquals(null, store.emulator("https://another.test", "trainer-one").first())
+        scope.coroutineContext[Job]!!.cancelAndJoin()
+
+        val restarted = CoroutineScope(Job())
+        try {
+            val reopened = open(restarted)
+            assertEquals("dev.example.gba", reopened.emulator("$server/", "trainer-one").first())
+            reopened.setEmulator(server, "trainer-one", null)
+            assertEquals(null, reopened.emulator(server, "trainer-one").first())
+        } finally {
+            restarted.cancel()
+        }
+    }
+
+    @Test
     fun speedCycles() {
         assertEquals(listOf(2, 4, 1, 1), listOf(1, 2, 4, 3).map(::nextSpeed))
     }

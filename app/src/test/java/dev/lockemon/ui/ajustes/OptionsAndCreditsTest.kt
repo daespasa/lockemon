@@ -93,6 +93,23 @@ class OptionsAndCreditsTest {
     }
 
     @Test
+    fun emulatorPickerKeepsTheInternalOptionAvailable() {
+        var chosen: String? = "unset"
+        compose.setContent {
+            OptionsScreen(GameOptions(), {}, "http://x", {}, {}, {}, {},
+                emulatorPackage = "external.missing", onEmulatorChange = { packageName, done ->
+                    chosen = packageName
+                    done()
+                })
+        }
+        compose.onNodeWithTag("option-emulator").performScrollTo().performClick()
+        compose.onNodeWithText("EMULADOR").assertExists()
+        compose.onNodeWithTag("emulator-internal").performClick()
+        assertEquals(null, chosen)
+        compose.onNodeWithTag("option-emulator").assertExists()
+    }
+
+    @Test
     fun closeOnlyForAdmins() {
         var closed = 0
         var admin by mutableStateOf(false)

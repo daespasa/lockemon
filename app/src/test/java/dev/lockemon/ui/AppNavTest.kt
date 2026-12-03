@@ -1,6 +1,11 @@
 package dev.lockemon.ui
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
+import android.content.pm.ResolveInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -27,6 +32,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 import dev.lockemon.share.PendingInvite
@@ -155,6 +161,46 @@ class AppNavTest {
         waitFor(hasTestTag("reglamento"))
         compose.onNodeWithText("EDITAR REGLAS").assertDoesNotExist()
         compose.onNodeWithText("REGLAMENTO DEL LOCKE").assertExists()
+    }
+
+    @Test
+    fun jugarOpensTheEmulatorChosenInOptionsWithoutAnImportedRom() {
+        val packageName = "dev.example.gba"
+        val component = ComponentName(packageName, "$packageName.Player")
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val app = ApplicationInfo().apply {
+            this.packageName = packageName
+            nonLocalizedLabel = "Emulador GBA"
+        }
+        val info = ResolveInfo().apply {
+            activityInfo = ActivityInfo().apply {
+                this.packageName = packageName
+                name = component.className
+                applicationInfo = app
+                exported = true
+            }
+        }
+        val packages = shadowOf(context.packageManager)
+        packages.addResolveInfoForIntent(launcher, info)
+        packages.addResolveInfoForIntent(Intent(launcher).setPackage(packageName), info)
+        File(context.filesDir, "roms/$sha1.gba").delete()
+
+        openRoom()
+        compose.onNodeWithTag("menu-options").performClick()
+        compose.onNodeWithTag("option-emulator").performScrollTo().performClick()
+        waitFor(hasTestTag("emulator-other"))
+        compose.onNodeWithTag("emulator-other").performClick()
+        compose.onNodeWithTag("emulator-$packageName").performClick()
+        waitFor(hasTestTag("option-back"))
+        compose.onNodeWithTag("option-back").performScrollTo().performClick()
+        compose.onNodeWithTag("menu-play").performClick()
+
+        val application = shadowOf(compose.activity.application)
+        compose.waitUntil(10_000) { application.peekNextStartedActivity()?.component == component }
+        val started = application.nextStartedActivity
+        assertEquals(Intent.ACTION_MAIN, started.action)
+        assertNull(started.data)
+        compose.onNodeWithTag("dpad").assertDoesNotExist()
     }
 
     private fun openRoom() {

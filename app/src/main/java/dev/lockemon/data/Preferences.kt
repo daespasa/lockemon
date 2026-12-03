@@ -7,6 +7,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import dev.lockemon.ui.gba.FrameStyle
 import dev.lockemon.ui.gba.TextSpeed
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 enum class ButtonSize { S, M, L }
@@ -36,6 +37,20 @@ class OptionsStore(private val store: DataStore<Preferences>) {
     private val gameSpeed = intPreferencesKey("game_speed")
 
     val options: Flow<GameOptions> = store.data.map(::read)
+
+    /** El emulador es una preferencia del usuario en este dispositivo y servidor. */
+    fun emulator(endpoint: String, userId: String): Flow<String?> {
+        val key = emulatorKey(endpoint, userId)
+        return store.data.map { it[key] }.distinctUntilChanged()
+    }
+
+    suspend fun setEmulator(endpoint: String, userId: String, packageName: String?) {
+        val key = emulatorKey(endpoint, userId)
+        store.edit { if (packageName == null) it.remove(key) else it[key] = packageName }
+    }
+
+    private fun emulatorKey(endpoint: String, userId: String) =
+        stringPreferencesKey("emulator/${endpoint.trimEnd('/')}/$userId")
 
     /** Lee, transforma y guarda de forma atómica: `update { it.copy(sound = false) }`. */
     suspend fun update(change: (GameOptions) -> GameOptions) {

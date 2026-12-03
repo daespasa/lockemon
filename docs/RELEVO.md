@@ -174,6 +174,13 @@ Estos proyectos se prepararon en `piloto/coherencia-visual` antes de integrarlos
 - Pasaron 65 pruebas locales. En la copia aislada de producción los dos SAV existentes coincidieron con los resúmenes guardados. La API principal volvió a responder por HTTPS tras aplicar la migración con una copia de restauración verificada.
 - Un SAV editado que siga siendo coherente puede superar el control. Las capturas, el equipo y las bajas todavía se procesan desde el resumen del cliente.
 
+## Emulador elegido al pulsar Jugar
+
+- En **Opciones → Emulador**, cada cuenta puede elegir el emulador interno de Lockemon o una app instalada. La elección se guarda para esa cuenta y servidor en el dispositivo. El emulador interno se usa por defecto.
+- **Jugar** entrega la ROM de la sala con acceso temporal de lectura si Android detecta que la app elegida puede abrirla. **Otra app instalada** permite elegir destinos que solo anuncian un lanzador. En ese caso, el jugador abre la ROM desde el emulador externo.
+- Los emuladores externos usan sus propios guardados. La sincronización de progreso y la entrega de premios siguen funcionando desde el emulador interno.
+- Pasaron 240 pruebas de `:app:testDebugUnitTest` y `:core-gen3:test`. Se omitieron 2 que requieren `LOCKEMON_TEST_SAVE`. Robolectric cubrió la elección en Opciones, el lanzamiento desde Jugar y el acceso de solo lectura a la ROM. Queda probar en un móvil con un emulador externo instalado.
+
 ## Contratos para las siguientes tareas
 
 - Reglamento (`rooms.rules`, versión 1): lo resuelve `server/pb_hooks/lib/rules.js` a partir de `{ preset, overrides }`. Reglamentos de serie `tranquila`, `clasico` (por defecto) y `altomando`. Claves: `lives {mode none|player|group, count}`, `levelCap {mode free|leader|fixed, level}`, `ending hall_of_fame|admin`, `afterBadge`, `eggEvery`, `randomMonEvery`, `noLegendaries`, `coins`, `shop`, `roulette`. Un override desconocido o fuera de rango da 400 con `rules.<campo>`.

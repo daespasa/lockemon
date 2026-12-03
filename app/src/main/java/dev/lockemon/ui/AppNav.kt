@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
@@ -67,6 +68,7 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.File
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 
 /** [engine] y [accounts] se sustituyen en las pruebas por un servidor y unas credenciales falsos. */
 @Composable
@@ -77,8 +79,7 @@ fun AppNav(
     val context = LocalContext.current.applicationContext
     val store = remember { OptionsStore(context.optionsDataStore) }
     val options by store.options.collectAsState(GameOptions())
-    val scope = rememberCoroutineScope()
-    ProvideGameOptions(options) { AppBody(options, { change -> scope.launch { store.update(change) } }, engine, accounts) }
+    ProvideGameOptions(options) { AppBody(options, store, engine, accounts) }
 }
 
 /** Servidor de Lockemon por defecto (Caddy en el VPS, HTTPS de Let's Encrypt). Uno local se pone en OPCIONES → SERVIDOR. */
@@ -86,7 +87,7 @@ const val PUBLIC_SERVER = "https://api.lockemon.es"
 
 @Composable
 private fun AppBody(
-    options: GameOptions, saveOptions: ((GameOptions) -> GameOptions) -> Unit,
+    options: GameOptions, store: OptionsStore,
     engine: () -> HttpClientEngine, accounts: (PocketBaseClient, Context) -> AuthRepository,
 ) {
     val context = LocalContext.current.applicationContext
@@ -97,7 +98,9 @@ private fun AppBody(
     val db = remember { LocalDb.open(context) }
     val repo = remember(pb) { RoomRepository(pb, db) }
     val scope = rememberCoroutineScope()
+    fun saveOptions(change: (GameOptions) -> GameOptions) { scope.launch { store.update(change) } }
     var session by remember { mutableStateOf<Session?>(null) }
+    val externalEmulators = remember(context) { ExternalEmulators(context) }
     // Sesión iniciada en la bienvenida; pasa a `session` al acabar la despedida del profesor.
     var welcomed by remember { mutableStateOf<Session?>(null) }
     var initialized by remember { mutableStateOf(false) }
@@ -223,10 +226,33 @@ private fun AppBody(
             fail(e)
         }
     }
+    suspend fun externalTarget(): ExternalEmulators.Target? {
+        val user = checkNotNull(session)
+        val packageName = store.emulator(pb.endpoint, user.userId).first() ?: return null
+        return externalEmulators.target(packageName)
+            ?: throw IllegalStateException("El emulador elegido ya no está disponible. Cámbialo en Opciones.")
+    }
+    fun openExternal(target: ExternalEmulators.Target, rom: File? = null) {
+        try {
+            context.startActivity(externalEmulators.intent(target, rom))
+        } catch (_: ActivityNotFoundException) {
+            throw IllegalStateException("El emulador elegido ya no está disponible. Cámbialo en Opciones.")
+        } catch (_: SecurityException) {
+            throw IllegalStateException("Android no permitió abrir el emulador elegido. Prueba otra app en Opciones.")
+        }
+    }
+    fun startWithRom(rom: File, memberId: String, target: ExternalEmulators.Target?) {
+        if (target == null) playing = rom.nameWithoutExtension to memberId
+        else openExternal(target, if (target.opensRom) rom else null)
+    }
     val roomPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val sha1 = state?.room?.romSha1
         val me = state?.members?.firstOrNull { it.isMe }
-        if (uri != null && sha1 != null && me != null) act { checkedFile(importer.import(uri, sha1)); playing = sha1 to me.memberId }
+        if (uri != null && sha1 != null && me != null) act {
+            val target = externalTarget()
+            val rom = checkedFile(importer.import(uri, sha1))
+            startWithRom(rom, me.memberId, target)
+        }
     }
     BackHandler(enabled = playing == null && (credits || settings || rulesOpen || profileId != null || roomId != null)) {
         when {
@@ -368,11 +394,27 @@ private fun AppBody(
                             }, onBack = { rulesOpen = false }, initial = st.room.rules ?: Rules(),
                                 editable = rulesEdit && session?.userId in st.room.admins, busy = busy)
                         }
-                        "settings" -> OptionsScreen(options, saveOptions, pb.endpoint, ::leave, { credits = true },
-                            { leave(pb.endpoint) }, onBack = { settings = false },
-                            onClose = current?.takeIf { st -> game != null && !st.room.finished && session?.userId in st.room.admins }
-                                ?.let { st -> { act { repo.close(st.room.id); reload++ } } },
-                            onRules = current?.let { { rulesEdit = game != null; rulesOpen = true } })
+                        "settings" -> {
+                            val accountId = session?.userId
+                            val endpoint = pb.endpoint
+                            val emulator = remember(endpoint, accountId) {
+                                accountId?.let { store.emulator(endpoint, it) }
+                            }
+                            OptionsScreen(options, ::saveOptions, endpoint, ::leave, { credits = true },
+                                { leave(endpoint) }, onBack = { settings = false },
+                                onClose = current?.takeIf { st -> game != null && !st.room.finished && session?.userId in st.room.admins }
+                                    ?.let { st -> { act { repo.close(st.room.id); reload++ } } },
+                                onRules = current?.let { { rulesEdit = game != null; rulesOpen = true } },
+                                emulatorPackage = emulator?.collectAsState(initial = null)?.value,
+                                onEmulatorChange = accountId?.let { id ->
+                                    { packageName, done ->
+                                        act {
+                                            store.setEmulator(endpoint, id, packageName)
+                                            done()
+                                        }
+                                    }
+                                })
+                        }
                         "picker" -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
                             { name, uri, rules -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension, rules) } },
                             { settings = true },
@@ -431,8 +473,14 @@ private fun AppBody(
                                         if (me == null) {
                                             error = "Actualiza la sala para cargar tu jugador"
                                             reload++
-                                        } else if (rom.isFile) playing = current.room.romSha1 to me.memberId
-                                        else roomPicker.launch(arrayOf("*/*"))
+                                        } else act {
+                                            val target = externalTarget()
+                                            when {
+                                                target != null && !target.opensRom -> openExternal(target)
+                                                rom.isFile -> startWithRom(rom, me.memberId, target)
+                                                else -> roomPicker.launch(arrayOf("*/*"))
+                                            }
+                                        }
                                     }
                                     Section.PARTIDA -> PartidaScreen(current, gameData) { rulesEdit = false; rulesOpen = true }
                                     Section.PREMIOS -> RewardsScreen(current, gameData, busy, lastSpin) { id ->

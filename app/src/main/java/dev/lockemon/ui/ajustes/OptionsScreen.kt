@@ -58,6 +58,7 @@ private const val LIST = 0
 private const val SERVER = 1
 private const val CONFIRM = 2
 private const val CLOSE_LOCKE = 3
+private const val EMULATOR = 4
 
 /**
  * OPCIONES como en Esmeralda: etiqueta a la izquierda, valor a la derecha y cursor ▶. Cruceta
@@ -70,9 +71,15 @@ fun OptionsScreen(
     /** Solo para el admin de una sala en curso: cierra el locke tras confirmar. */
     onClose: (() -> Unit)? = null,
     onRules: (() -> Unit)? = null,
+    emulatorPackage: String? = null,
+    onEmulatorChange: ((String?, () -> Unit) -> Unit)? = null,
 ) {
     var mode by rememberSaveable { mutableIntStateOf(LIST) }
     var cursor by rememberSaveable { mutableIntStateOf(0) }
+    if (mode == EMULATOR && onEmulatorChange != null) {
+        EmulatorPicker(emulatorPackage, onSelect = { onEmulatorChange(it) { mode = LIST } }, onBack = { mode = LIST })
+        return
+    }
     fun yesNo(v: Boolean) = if (v) "SÍ" else "NO"
     val rows = listOf(
         OptionRow("speed", "VELOCIDAD TEXTO", listOf("LENTA", "MEDIA", "RÁPIDA")[options.textSpeed.ordinal],
@@ -90,6 +97,7 @@ fun OptionsScreen(
         OptionRow("credits", "CRÉDITOS", act = onCredits),
         OptionRow("logout", "CERRAR SESIÓN") { mode = CONFIRM },
     ) + listOfNotNull(
+        onEmulatorChange?.let { OptionRow("emulator", "EMULADOR") { mode = EMULATOR } },
         onRules?.let { OptionRow("rules", "REGLAMENTO DEL LOCKE", act = it) },
         onClose?.let { OptionRow("close", "CERRAR EL LOCKE") { mode = CLOSE_LOCKE } },
         OptionRow("back", "SALIR", act = onBack),

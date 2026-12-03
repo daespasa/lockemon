@@ -1,9 +1,12 @@
 package dev.lockemon.ui.gba
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,11 +23,12 @@ import androidx.compose.ui.unit.dp
  * Menú vertical con cursor ▶: cruceta mueve, A elige, B llama a [onB]; tocar una opción la elige.
  * Con un `DialogBox` en pantalla, solo el componente activo pasa `requestFocusOnStart = true`.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ChoiceMenu(
     options: List<String>, onChoose: (Int) -> Unit, initial: Int = 0,
     requestFocusOnStart: Boolean = true, onB: () -> Unit = {},
-    modifier: Modifier = Modifier, tags: List<String>? = null,
+    modifier: Modifier = Modifier, tags: List<String>? = null, followCursor: Boolean = false,
 ) {
     var cursor by remember { mutableIntStateOf(initial.coerceIn(0, (options.size - 1).coerceAtLeast(0))) }
     val focus = remember { FocusRequester() }
@@ -36,8 +40,11 @@ fun ChoiceMenu(
     )) {
         Column {
             options.forEachIndexed { i, label ->
+                val bring = if (followCursor) remember { BringIntoViewRequester() } else null
+                if (bring != null && i == cursor) LaunchedEffect(bring) { bring.bringIntoView() }
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag(tags?.getOrNull(i) ?: "choice-$i")
+                        .then(if (bring != null) Modifier.bringIntoViewRequester(bring) else Modifier)
                         .semantics { selected = i == cursor }
                         .clickable(role = Role.Button, indication = null,
                             interactionSource = remember { MutableInteractionSource() }) {
