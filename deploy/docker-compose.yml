@@ -11,6 +11,8 @@ services:
       # Solo lectura: si no, PocketBase escribe aquí migraciones automáticas al tocar el esquema desde el panel o la API.
       - ../server/pb_migrations:/pb/pb_migrations:ro
       - ../server/pb_hooks:/pb/pb_hooks
+      # APK de la beta, fuera de pb_public. Solo lectura.
+      - ${LOCKEMON_RELEASE_HOST_DIR:-./release}:/pb/release:ro
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped

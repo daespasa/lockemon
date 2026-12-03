@@ -13,6 +13,8 @@ services:
       - pb_data:/pb/pb_data
       - ../server/pb_migrations:/pb/pb_migrations:ro
       - ../server/pb_hooks:/pb/pb_hooks:ro
+      # APK de la beta, fuera de pb_public. Solo lectura.
+      - ${LOCKEMON_RELEASE_HOST_DIR:-./release}:/pb/release:ro
     networks:
       proxy:
         aliases:

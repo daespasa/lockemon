@@ -15,6 +15,7 @@ tools/assets/.cache/
 
 # Servidor
 deploy/.env
+deploy/release/
 __pycache__/
 !deploy/.env.example
 

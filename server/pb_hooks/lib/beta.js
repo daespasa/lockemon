@@ -4,11 +4,12 @@ const secret = () => {
   return value;
 };
 
-// Bits a cero al inicio de un hash en hexadecimal.
+// Bits a cero al inicio de un hash en hexadecimal. Un carácter no hexadecimal corta la cuenta.
 const leadingZeroBits = (hex) => {
   let bits = 0;
   for (const ch of String(hex)) {
     const nibble = parseInt(ch, 16);
+    if (Number.isNaN(nibble)) return bits;
     if (nibble !== 0) return bits + Math.clz32(nibble) - 28;
     bits += 4;
   }
@@ -20,4 +21,31 @@ const signChallenge = (nonce, bits, expires) => $security.hs256(`${nonce}|${bits
 const verifyChallenge = ({ nonce, bits, expires, sig }) =>
   typeof sig === "string" && $security.equal(signChallenge(nonce, bits, expires), sig);
 
-module.exports = { leadingZeroBits, signChallenge, verifyChallenge };
+const intEnv = (name, fallback) => {
+  const value = parseInt($os.getenv(name), 10);
+  return Number.isInteger(value) && value >= 0 ? value : fallback;
+};
+const limit = () => intEnv("LOCKEMON_BETA_LIMIT", 100);
+const apkPath = () => `${$os.getenv("LOCKEMON_RELEASE_DIR") || "/pb/release"}/lockemon.apk`;
+
+// Fecha en el formato en que PocketBase guarda los campos date, para comparar en filtros.
+const pbDate = (ms) => new Date(ms).toISOString().replace("T", " ");
+
+const redeemedCount = (app) => app.countRecords("beta_downloads", $dbx.exp("redeemed != ''"));
+
+const status = (app) => {
+  let apk = true;
+  try { $os.stat(apkPath()); } catch (_) { apk = false; }
+  const remaining = Math.max(0, limit() - redeemedCount(app));
+  return { apk, open: apk && remaining > 0, remaining, limit: limit(), bits: intEnv("LOCKEMON_BETA_BITS", 20) };
+};
+
+const requireOpen = (s) => {
+  if (!s.apk) throw new ApiError(503, "La beta aún no está abierta");
+  if (!s.open) throw new ApiError(410, "Ya no quedan plazas en la beta");
+  return s;
+};
+
+module.exports = {
+  leadingZeroBits, signChallenge, verifyChallenge, limit, apkPath, pbDate, redeemedCount, status, requireOpen,
+};

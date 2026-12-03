@@ -15,6 +15,7 @@ python3 -m unittest discover -s ../server/tests -v
 - PocketBase solo escucha en `127.0.0.1:8090` por defecto. Para probar desde el movil en tu red local pon `PB_BIND=0.0.0.0` en `.env` y usa `http://IP-DE-TU-PC:8090`; nunca lo hagas en el VPS.
 - El servidor se niega a arrancar si `PB_ADMIN_PASSWORD` esta vacia o es la de `.env.example`.
 - Caddy sirve `https://localhost` con certificado interno. Si 80/443 estan ocupados, descomenta `CADDY_HTTP_PORT` / `CADDY_HTTPS_PORT` en `.env`.
+- Beta: el APK se sirve desde `deploy/release/lockemon.apk` (fuera de Git), montado en `/pb/release` en solo lectura. Cambia la carpeta del host con `LOCKEMON_RELEASE_HOST_DIR`. Sin ese fichero la beta sale cerrada. Para las pruebas pon `LOCKEMON_BETA_LIMIT=3` y `LOCKEMON_BETA_BITS=8` en `.env`; las pruebas crean un APK falso de 1 KB si no hay ninguno.
 - Parar sin perder datos: `docker compose down` (el volumen `pb_data` se conserva; `down -v` lo borra).
 
 ## Exponerlo a amigos sin VPS
