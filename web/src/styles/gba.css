@@ -10,7 +10,12 @@
 
 :root {
   --sky: #58a8b8;
-  --ink: #383838;
+  --ink: #2f2a22;
+  --field: #112d29;
+  --field-ink: #edf2e8;
+  --gold: #f4d45c;
+  --pixel: "Emerald", ui-monospace, monospace;
+  --body: system-ui, sans-serif;
   --shadow: #b8b8c0;
   --paper: #f2f4ee;
   --tag: #f8d030;
@@ -22,7 +27,7 @@
   --px: 3px;
   --t: 32px; /* texto: 2 px por píxel de la letra */
   --t-big: 48px; /* titulares */
-  --wrap: 1120px;
+  --wrap: 1220px;
   --gutter: calc(var(--px) * 6);
 
   /* Marcos generados a partir de los anillos de GbaWindow.kt y Windows.kt. */
@@ -43,15 +48,12 @@ html { background: var(--paper); color: var(--ink); }
 
 body {
   margin: 0;
-  font: var(--t) / 1.25 "Emerald", ui-monospace, monospace;
-  text-shadow: 2px 2px 0 var(--shadow);
-  -webkit-font-smoothing: none;
-  font-smooth: never;
+  font: 17px / 1.55 var(--body);
 }
 
 h1, h2, h3, p, ul, ol { margin: 0; }
-h1, h2 { font-size: var(--t-big); font-weight: normal; line-height: 1.1; text-shadow: calc(var(--t-big) / 16) calc(var(--t-big) / 16) 0 var(--shadow); }
-h3 { font-size: var(--t); font-weight: normal; }
+h1, h2 { font: var(--t-big) / 1 var(--pixel); }
+h3 { font: var(--t) / 1.1 var(--pixel); }
 
 img, svg, video { display: block; max-width: 100%; image-rendering: pixelated; }
 

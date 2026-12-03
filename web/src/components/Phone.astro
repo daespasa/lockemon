@@ -8,7 +8,7 @@ interface Props {
 }
 const { poster, alt, mp4, webm, priority = false } = Astro.props;
 ---
-<figure class="phone" data-phone>
+<figure class="phone" data-phone data-video={mp4 && webm ? "" : undefined}>
   <div class="screen">
     <img src={poster} alt={alt} width="344" height="720" loading={priority ? "eager" : "lazy"} fetchpriority={priority ? "high" : "auto"} />
     {mp4 && webm && <template>
@@ -30,6 +30,7 @@ const { poster, alt, mp4, webm, priority = false } = Astro.props;
     if (!template || !toggle || !screen) continue;
 
     let entered = !("IntersectionObserver" in window);
+    let pausedByReader = false;
     const sync = () => {
       if (motion.matches) {
         screen.querySelector("video")?.remove();
@@ -37,7 +38,13 @@ const { poster, alt, mp4, webm, priority = false } = Astro.props;
         return;
       }
 
-      if (!entered || screen.querySelector("video")) return;
+      const current = screen.querySelector("video");
+      if (current) {
+        if (!entered) current.pause();
+        else if (!pausedByReader && current.paused) void current.play().catch(() => {});
+        return;
+      }
+      if (!entered) return;
 
       const video = template.content.querySelector("video")!.cloneNode(true) as HTMLVideoElement;
       video.muted = true;
@@ -47,16 +54,17 @@ const { poster, alt, mp4, webm, priority = false } = Astro.props;
       });
       video.addEventListener("pause", () => { toggle.textContent = "Reproducir vídeo"; });
       toggle.onclick = () => {
-        if (video.paused) void video.play().catch(() => {});
-        else video.pause();
+        pausedByReader = !video.paused;
+        if (pausedByReader) video.pause();
+        else void video.play().catch(() => {});
       };
       screen.append(video);
     };
     if (!entered) {
       const observer = new IntersectionObserver(([entry]) => {
-        if (entry.intersectionRatio < 0.5) return;
-        entered = true;
-        observer.disconnect();
+        const visible = entry.intersectionRatio >= 0.5;
+        if (visible === entered) return;
+        entered = visible;
         sync();
       }, { threshold: 0.5 });
       observer.observe(phone);
@@ -69,7 +77,7 @@ const { poster, alt, mp4, webm, priority = false } = Astro.props;
 <style>
   .phone {
     margin: 0;
-    width: min(100%, 272px);
+    width: var(--phone-width, min(100%, 272px));
     display: grid;
     gap: 8px;
     justify-items: center;
@@ -77,20 +85,19 @@ const { poster, alt, mp4, webm, priority = false } = Astro.props;
   .screen {
     position: relative;
     width: 100%;
-    padding: calc(var(--px) * 2);
-    background: var(--ink);
-    box-shadow: var(--px) var(--px) #252d2f, calc(var(--px) * 2) calc(var(--px) * 2) rgb(38 57 56 / .25);
+    padding: var(--screen-frame, 6px);
+    background: var(--phone-frame, var(--ink));
+    box-shadow: var(--phone-shadow, var(--px) var(--px) #252d2f);
   }
   img, video { width: 100%; height: auto; image-rendering: auto; }
-  video { position: absolute; inset: calc(var(--px) * 2); width: calc(100% - var(--px) * 4); }
+  video { position: absolute; inset: var(--screen-frame, 6px); width: calc(100% - var(--screen-frame, 6px) * 2); }
   .video-toggle {
     min-height: 44px;
     padding-inline: 12px;
     color: var(--ink);
     background: var(--paper);
     border: 2px solid var(--ink);
-    font: inherit;
-    font-size: 24px;
+    font: 14px / 1.2 var(--body);
     cursor: pointer;
   }
 </style>

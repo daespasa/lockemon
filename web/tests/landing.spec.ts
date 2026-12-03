@@ -42,7 +42,7 @@ test("sections present", async ({ page }) => {
 
 test("roadmap features are not advertised as available", async ({ page }) => {
   await page.goto("/");
-  const claims = await page.locator("main > section:not(#lo-que-viene):not(#preguntas)").allTextContents();
+  const claims = await page.locator("main section:not(#lo-que-viene):not(#preguntas)").allTextContents();
   expect(claims.join(" ")).not.toMatch(/\b(?:torneo\w*|combate\w*|randomiz\w*|iOS|Google Play)\b/i);
 });
 
@@ -61,8 +61,42 @@ test("copy has no exclamation runs", async ({ page }) => {
 test("all posters load", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  for (const poster of await page.locator(".phone img").all()) {
-    await poster.scrollIntoViewIfNeeded();
-    await expect.poll(() => poster.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  const hero = page.locator("#inicio .phone img");
+  await expect.poll(() => hero.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+
+  const tabs = page.getByRole("tab");
+  for (const tab of await tabs.all()) {
+    await tab.click();
+    const panel = page.getByRole("tabpanel");
+    for (const poster of await panel.locator("img").all()) {
+      await poster.scrollIntoViewIfNeeded();
+      await expect.poll(() => poster.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    }
+  }
+});
+
+test("chapters support keyboard navigation", async ({ page }) => {
+  await page.goto("/#que-hace");
+  const journal = page.getByRole("tab", { name: "Diario" });
+  await expect(journal).toHaveAttribute("aria-selected", "true");
+  await journal.focus();
+  await page.keyboard.press("ArrowRight");
+  const game = page.getByRole("tab", { name: "Partida" });
+  await expect(game).toBeFocused();
+  await expect(game).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel")).toContainText("Reglamento y vidas");
+  await page.keyboard.press("End");
+  await expect(page.getByRole("tab", { name: "Admin" })).toBeFocused();
+  await expect(page.getByRole("tabpanel")).toContainText("Recompensas del admin");
+});
+
+test("chapters remain readable without JavaScript", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  try {
+    await page.goto(baseURL + "/#que-hace");
+    await expect(page.getByRole("heading", { name: "Cada guardado cuenta." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Organiza tu sala." })).toBeVisible();
+  } finally {
+    await page.close();
   }
 });

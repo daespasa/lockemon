@@ -1,16 +1,13 @@
 ---
 import Base from "../layouts/Base.astro";
-import Window from "../components/Window.astro";
-import TextBox from "../components/TextBox.astro";
-import Sign from "../components/Sign.astro";
-import TabCard from "../components/TabCard.astro";
+import "../styles/home.css";
 import Phone from "../components/Phone.astro";
 import BetaPanel from "../components/BetaPanel.astro";
 
 const steps = [
-  "Crea la sala, pon las reglas y pasa el código.",
-  "Cada uno juega en su móvil con su copia de Esmeralda en español.",
-  "Guarda en el juego. El Diario avisa al grupo de tus capturas, bajas y medallas.",
+  { title: "Crea la sala", text: "Poned las reglas y pasa el código a tus amigos." },
+  { title: "Jugad en paralelo", text: "Cada uno juega en su móvil con su copia de Esmeralda en español." },
+  { title: "Guarda en el juego", text: "El Diario avisa al grupo de tus capturas, muertos y medallas." },
 ];
 const features = [
   { title: "Diario en directo", color: "diario", media: "diario", alt: "Diario de Los de Hoenn con sus entrenadores y los últimos eventos.", text: "Lucía acaba de capturar un Zigzagoon. El grupo lo ve en el Diario en cuanto ella guarda." },
@@ -21,6 +18,12 @@ const features = [
   { title: "Mundo Locke", color: "diario", media: "mundo", alt: "Mundo Locke con la sala de ejemplo.", text: "Únete a una sala pública, guarda un código para tu grupo o empieza un reto individual." },
   { title: "Tu emulador", color: "partida", media: "emulador", alt: "Menú de opciones para elegir emulador.", text: "Juega con el emulador integrado o usa el tuyo e importa tu guardado para actualizar el Diario." },
 ] as const;
+const chapters = [
+  { id: "diario", label: "Diario", title: "Cada guardado cuenta.", screens: [features[0], features[4]] },
+  { id: "partida", label: "Partida", title: "Jugad con vuestras reglas.", screens: [features[1], features[6]] },
+  { id: "premios", label: "Premios", title: "Una medalla, una tirada.", screens: [features[2]] },
+  { id: "admin", label: "Admin", title: "Organiza tu sala.", screens: [features[3], features[5]] },
+];
 ---
 <Base
   title="Lockemon: juega tus lockes con tus amigos"
@@ -30,71 +33,94 @@ const features = [
   <section class="hero" id="inicio">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <h1>Juega tus lockes con tus amigos.</h1>
-        <TextBox>
-          <p>Cada uno juega en su móvil. El Diario reúne las capturas, los muertos y las medallas del grupo.</p>
-        </TextBox>
-        <Window cursor class="hero-menu">
-          <ul><li><a href="#beta">PULSA START <span class="visually-hidden">para ir a la beta</span></a></li></ul>
+        <h1>Juega tus lockes <span>con tus amigos.</span></h1>
+        <p>Cada uno juega en su móvil. El Diario reúne las capturas, los muertos y las medallas del grupo.</p>
+        <div class="hero-actions">
+          <a class="start-button" href="#beta">PULSA START <span class="visually-hidden">para ir a la beta</span></a>
           <p data-beta-count hidden></p>
-        </Window>
+        </div>
+        <p class="compatibility">Android · Pokémon Esmeralda en español</p>
       </div>
-      <Phone poster="/media/diario.webp" mp4="/media/diario.mp4" webm="/media/diario.webm" alt={features[0].alt} priority />
+      <div class="hero-stage">
+        <Phone poster="/media/diario.webp" mp4="/media/diario.mp4" webm="/media/diario.webm" alt={features[0].alt} priority />
+        <p class="dispatch">
+          <span>Diario de ejemplo</span>
+          <strong>Lucía capturó a Zigzagoon.</strong>
+        </p>
+      </div>
     </div>
   </section>
 
-  <section class="wrap section" id="como-va" aria-labelledby="como-va-title">
-    <Sign><h2 id="como-va-title">Cómo va</h2></Sign>
+  <section class="wrap section route" id="como-va" aria-labelledby="como-va-title">
+    <h2 id="como-va-title">Cómo va</h2>
     <ol class="steps">
-      {steps.map((step) => <li><TextBox><p class="step" data-type>
-        <span>{step}</span><span aria-hidden="true">{step}</span>
-      </p></TextBox></li>)}
+      {steps.map(({ title, text }) => <li><div>
+        <h3>{title}</h3>
+        <p class="step-copy" data-type><span>{text}</span><span aria-hidden="true">{text}</span></p>
+      </div></li>)}
     </ol>
   </section>
 
-  <section class="wrap section" id="que-hace" aria-labelledby="que-hace-title">
-    <Sign><h2 id="que-hace-title">Qué hace</h2></Sign>
-    <div class="features">
-      {features.map(({ title, color, media, alt, text }) =>
-        <article class="feature">
-          <TabCard color={color} title={title}><p>{text}</p></TabCard>
-          <Phone poster={`/media/${media}.webp`} alt={alt}
-            mp4={media === "ruleta" ? "/media/ruleta.mp4" : undefined}
-            webm={media === "ruleta" ? "/media/ruleta.webm" : undefined} />
-        </article>
-      )}
+  <section class="showcase" id="que-hace" aria-labelledby="que-hace-title">
+    <div class="wrap section">
+      <h2 id="que-hace-title">El locke, a la vista.</h2>
+      <div class="explorer" data-explorer>
+        <div class="chapter-menu" aria-label="Pantallas de Lockemon" hidden data-chapters>
+          {chapters.map(({ id, label }) => <button type="button" class={`chapter-tab chapter-${id}`} id={`tab-${id}`} aria-controls={`capitulo-${id}`}>{label}</button>)}
+        </div>
+        {chapters.map(({ id, title, screens }) =>
+          <div id={`capitulo-${id}`} data-chapter class={`chapter chapter-${id}`}>
+            <div class="chapter-copy">
+              <h3>{title}</h3>
+              <dl class="chapter-notes">
+                {screens.map(({ title, text }) => <div><dt>{title}</dt><dd>{text}</dd></div>)}
+              </dl>
+            </div>
+            <div class="chapter-screens">
+              {screens.map(({ media, alt }) =>
+                <Phone poster={`/media/${media}.webp`} alt={alt}
+                  mp4={media === "ruleta" ? "/media/ruleta.mp4" : undefined}
+                  webm={media === "ruleta" ? "/media/ruleta.webm" : undefined} />)}
+            </div>
+          </div>)}
+      </div>
     </div>
   </section>
 
-  <section class="wrap section" id="proyecto" aria-labelledby="proyecto-title">
-    <Sign><h2 id="proyecto-title">El proyecto</h2></Sign>
-    <p>Un locke entre amigos acaba repartido entre una hoja de cálculo y las capturas del grupo de WhatsApp. Lockemon junta las reglas y lo que pasa en cada partida en un Diario.</p>
-    <p>Lo hacemos por afición. Es gratis, sin anuncios ni pagos. Cada jugador pone su copia del juego.</p>
+  <div class="wrap backstory">
+    <section class="section supporting" id="proyecto" aria-labelledby="proyecto-title">
+      <h2 id="proyecto-title">El proyecto</h2>
+      <p>Un locke entre amigos acaba repartido entre una hoja de cálculo y las capturas del grupo de WhatsApp. Lockemon junta las reglas y lo que pasa en cada partida en un Diario.</p>
+      <p>Lo hacemos por afición. Es gratis, sin anuncios ni pagos. Cada jugador pone su copia del juego.</p>
+    </section>
+
+    <section class="section supporting" id="lo-que-viene" aria-labelledby="lo-que-viene-title">
+      <h2 id="lo-que-viene-title">Lo que viene</h2>
+      <ul class="roadmap">
+        <li>Torneos y combates entre los Pokémon que sobrevivan al locke.</li>
+        <li>ROM randomizada con una semilla común para la sala.</li>
+        <li>Más juegos de GBA y, después, de DS.</li>
+        <li>Publicación en Google Play.</li>
+      </ul>
+    </section>
+
+    <section class="section supporting" id="equipo" aria-labelledby="equipo-title">
+      <h2 id="equipo-title">Equipo</h2>
+      <p><a href="https://github.com/daespasa">Daniel Espasa</a> mantiene Lockemon. El código está en el <a href="https://github.com/daespasa/lockemon">repositorio de GitHub</a>.</p>
+      <p>Si quieres echar una mano, <a href="mailto:daespasa@gmail.com">escríbeme</a>.</p>
+    </section>
+
+  </div>
+
+  <section class="beta-section" id="beta" aria-labelledby="beta-title">
+    <div class="wrap beta-grid">
+      <h2 id="beta-title">Beta para Android</h2>
+      <BetaPanel />
+    </div>
   </section>
 
-  <section class="wrap section" id="lo-que-viene" aria-labelledby="lo-que-viene-title">
-    <Sign><h2 id="lo-que-viene-title">Lo que viene</h2></Sign>
-    <ul class="roadmap">
-      <li>Torneos y combates entre los Pokémon que sobrevivan al locke.</li>
-      <li>ROM randomizada con una semilla común para la sala.</li>
-      <li>Más juegos de GBA y, después, de DS.</li>
-      <li>Publicación en Google Play.</li>
-    </ul>
-  </section>
-
-  <section class="wrap section" id="equipo" aria-labelledby="equipo-title">
-    <Sign><h2 id="equipo-title">Equipo</h2></Sign>
-    <p><a href="https://github.com/daespasa">Daniel Espasa</a> mantiene Lockemon. El código está en el <a href="https://github.com/daespasa/lockemon">repositorio de GitHub</a>.</p>
-    <p>Si quieres echar una mano, <a href="mailto:daespasa@gmail.com">escríbeme</a>.</p>
-  </section>
-
-  <section class="wrap section" id="beta" aria-labelledby="beta-title">
-    <Sign><h2 id="beta-title">Beta para Android</h2></Sign>
-    <BetaPanel />
-  </section>
-
-  <section class="wrap section" id="preguntas" aria-labelledby="preguntas-title">
-    <Sign><h2 id="preguntas-title">Preguntas</h2></Sign>
+  <section class="wrap section common-questions" id="preguntas" aria-labelledby="preguntas-title">
+    <h2 id="preguntas-title">Preguntas</h2>
     <dl class="questions">
       <div><dt>¿Incluye el juego?</dt><dd>Necesitas tu propia ROM de Pokémon Esmeralda en español (BPES).</dd></div>
       <div><dt>¿Hay versión para iOS?</dt><dd>Lockemon está disponible para Android.</dd></div>
@@ -106,41 +132,6 @@ const features = [
 </Base>
 
 <script>
+  import "../scripts/chapters.js";
   import "../scripts/typewriter.js";
 </script>
-
-<style>
-  .hero { background: var(--sky); padding-block: 36px 24px; border-bottom: calc(var(--px) * 2) solid var(--ink); }
-  .hero-grid, .hero-copy { display: grid; align-items: center; gap: calc(var(--px) * 7); }
-  .hero h1 { text-wrap: balance; color: #242927; text-shadow: calc(var(--t-big) / 16) calc(var(--t-big) / 16) 0 #89c5cf; }
-  .hero :global(.hero-menu) { justify-self: start; }
-  .hero :global(.hero-menu a) { animation: start-in .28s steps(3) both; }
-  @keyframes start-in { from { transform: translateY(3px); } to { transform: none; } }
-  .hero-grid > :global(.phone) { justify-self: center; }
-  .section { display: grid; gap: calc(var(--px) * 6); padding-top: calc(var(--px) * 12); }
-  .section > :global(.sign) { justify-self: start; }
-  .steps { display: grid; gap: calc(var(--px) * 4); list-style: none; padding: 0; }
-  .step { display: grid; }
-  .step > span { grid-area: 1 / 1; }
-  .step > span:first-child { opacity: 0; }
-  .features { display: grid; gap: calc(var(--px) * 10); }
-  .feature { display: grid; align-items: center; gap: calc(var(--px) * 6); padding-bottom: calc(var(--px) * 10); border-bottom: 2px solid #b9c9b9; }
-  .feature > :global(.phone) { justify-self: center; width: min(100%, 220px); }
-  .roadmap { padding-left: 1.15em; }
-  .roadmap li + li { margin-top: 8px; }
-  .section > p, .roadmap, .questions { max-width: 46rem; }
-  .questions { margin: 0; }
-  .questions div { padding-block: 10px 16px; border-bottom: 2px solid #aeb9a8; }
-  .questions dt { color: #233d2c; }
-  .questions dd { margin: 4px 0 0; }
-  @media (min-width: 720px) {
-    .hero-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-    .hero { padding-block: 48px 66px; }
-    .feature { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-    .feature:nth-child(even) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
-    .feature:nth-child(even) > :global(.phone) { grid-area: 1 / 1; }
-  }
-  @media (min-width: 900px) {
-    .steps { grid-template-columns: repeat(3, 1fr); align-items: start; }
-  }
-</style>
