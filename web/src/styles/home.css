@@ -297,10 +297,10 @@ body:has(.hero) .site-footer { margin-top: 0; }
 
 @media (max-width: 719px) {
   .hero-route { object-position: 70% bottom; }
-  .section { padding-block: 38px; }
-  .backstory { padding-block: 36px; }
+  .section { padding-block: 30px; }
+  .backstory { padding-block: 24px; }
   .backstory .supporting { padding-block: 16px; }
-  .beta-section { padding-block: 38px; }
+  .beta-section { padding-block: 30px; }
   body:has(.hero) .site-footer { padding-block: 28px 34px; }
   .hero-stage { --phone-width: min(84%, 245px); padding-inline: min(6vw, 24px); }
 }
