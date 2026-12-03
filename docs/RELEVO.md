@@ -189,6 +189,14 @@ Estos proyectos se prepararon en `piloto/coherencia-visual` antes de integrarlos
 - Se probaron 67 casos de PocketBase 0.43.0 en una instancia desechable y el ciclo de aplicar, revertir y reaplicar la migración 13 con salas sintéticas. Se conservó el código privado preexistente. Para publicar el APK, primero se debe aplicar la migración 13 y actualizar los hooks del servidor.
 - Pasaron 244 pruebas de Android y core. Se omitieron 2 por falta de `LOCKEMON_TEST_SAVE`. Robolectric cubrió la elección del emblema y la modalidad, la confirmación y entrada desde el mundo y el diario individual sin invitación. Queda la revisión visual en un dispositivo.
 
+## Piloto 0.1.1 · 3 de diciembre de 2026
+
+- La versión 0.1.1, código 2, reúne las implementaciones del piloto, el selector de emulador y el mundo de salas con identidad, partidas públicas, privadas y retos individuales.
+- El servidor principal aplica las migraciones 1 a 13 en PocketBase 0.43.0. El ensayo y el despliegue conservaron los registros, los códigos de invitación y los dos guardados existentes. Se verificaron la integridad SQLite y el SHA-256 de la copia de restauración, que queda en `/var/backups/lockemon/` con acceso restringido.
+- La API principal y Android App Links responden por HTTPS. Las rutas de descubrimiento, creación y unión del mundo exigen sesión.
+- El APK release firmado actualizó `dev.lockemon` en el CPH2797 sobre la instalación existente. Se verificaron la firma, los dos núcleos mGBA y el arranque. En el móvil se abrieron Mundo Locke con la sesión guardada, el selector de emulador y el asistente de partida con emblemas y las tres modalidades. El asistente se cerró antes de crear registros.
+- Pasaron el ensamblado release, 244 pruebas de Android y core y 67 pruebas de PocketBase en una instancia aislada con los mismos hooks. Se omitieron 2 pruebas que requieren `LOCKEMON_TEST_SAVE`.
+
 ## Contratos para las siguientes tareas
 
 - Reglamento (`rooms.rules`, versión 1): lo resuelve `server/pb_hooks/lib/rules.js` a partir de `{ preset, overrides }`. Reglamentos de serie `tranquila`, `clasico` (por defecto) y `altomando`. Claves: `lives {mode none|player|group, count}`, `levelCap {mode free|leader|fixed, level}`, `ending hall_of_fame|admin`, `afterBadge`, `eggEvery`, `randomMonEvery`, `noLegendaries`, `coins`, `shop`, `roulette`. Un override desconocido o fuera de rango da 400 con `rules.<campo>`.
