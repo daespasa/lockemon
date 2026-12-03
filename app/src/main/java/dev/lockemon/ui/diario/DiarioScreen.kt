@@ -20,6 +20,7 @@ import dev.lockemon.gen3.GameData
 import dev.lockemon.ui.partida.DeathLine
 import dev.lockemon.ui.partida.PokemonLine
 import dev.lockemon.ui.partida.typeLabel
+import dev.lockemon.ui.sala.prizeNames
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -48,6 +49,8 @@ fun DiarioScreen(
     onRooms: () -> Unit = {}, onOptions: () -> Unit = {}, onShareCode: () -> Unit = {},
     /** Solo para admins: manda una recompensa a la partida de un jugador. */
     onGift: ((memberId: String, edit: SaveEdit) -> Unit)? = null,
+    onProfile: ((String) -> Unit)? = null,
+    onRoulette: (() -> Unit)? = null,
     onPlay: () -> Unit,
 ) {
     val mine = state.members.firstOrNull { it.isMe }
@@ -93,6 +96,10 @@ fun DiarioScreen(
                 MenuWindow(buildList {
                     add(MenuOption("JUGAR", "play", onPlay))
                     if (mine != null) add(MenuOption("VER RUTAS", "routes") { routesFor = mine.memberId })
+                    if (onRoulette != null) {
+                        val count = state.roulette.count { it.result == null }
+                        add(MenuOption(if (count > 0) "RULETA · $count" else "RULETA", "roulette", onRoulette))
+                    }
                     add(MenuOption("MIS SALAS", "rooms", onRooms))
                     add(MenuOption("OPCIONES", "options", onOptions))
                 }, m)
@@ -133,10 +140,18 @@ fun DiarioScreen(
                     }
                 }
                 item("routes") {
-                    MenuWindow(listOf(MenuOption("VER RUTAS", "member-routes") {
-                        selected = null
-                        routesFor = member.memberId
-                    }))
+                    MenuWindow(buildList {
+                        add(MenuOption("VER RUTAS", "member-routes") {
+                            selected = null
+                            routesFor = member.memberId
+                        })
+                        if (onProfile != null && member.userId.isNotBlank()) {
+                            add(MenuOption("VER FICHA DE ENTRENADOR", "trainer-profile") {
+                                selected = null
+                                onProfile(member.userId)
+                            })
+                        }
+                    })
                 }
                 if (onGift != null) item("gift") {
                     MenuWindow(listOf(MenuOption("DAR RECOMPENSA", "gift") { givingTo = member.memberId }),
@@ -175,6 +190,7 @@ private fun EventLine(event: EventDto, members: List<MemberView>, data: GameData
         "badge" -> PixelIcons.star to "$name consiguió la medalla ${event.payload["badge"]?.jsonPrimitive?.intOrNull ?: "?"}."
         "death" -> PixelIcons.grave to "$name perdió a $nickname ($speciesName)."
         "capture" -> PixelIcons.team to "$name capturó a $speciesName."
+        "roulette" -> PixelIcons.star to "$name giró la ruleta: ${prizeNames[event.payload["prize"]?.jsonPrimitive?.contentOrNull] ?: "premio resuelto"}."
         "joined" -> PixelIcons.sala to "$name se unió a la sala."
         "life_lost" -> PixelIcons.minus to "$name pierde una vida. Le quedan ${event.payload["lives"]?.jsonPrimitive?.intOrNull ?: 0}."
         "eliminated" -> PixelIcons.close to "$name está fuera del locke."

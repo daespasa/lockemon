@@ -50,6 +50,7 @@ const finishRoom = (app, room, winnerId, reason) => {
     h.set("play_seconds", r.playSeconds);
     h.set("team", r.team);
     h.set("usage", json(r.member.get("usage")) || {});
+    h.set("move_usage", json(r.member.get("move_usage")) || {});
     h.set("rules_preset", preset);
     h.set("finished", now);
     app.save(h);
@@ -67,4 +68,4 @@ const finishRoom = (app, room, winnerId, reason) => {
 
 const isFinished = (room) => room.getString("status") === "finished";
 
-module.exports = { finishRoom, isFinished };
+module.exports = { finishRoom, isFinished, lastSummary };

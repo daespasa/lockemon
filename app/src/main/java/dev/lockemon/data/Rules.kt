@@ -1,11 +1,12 @@
 package dev.lockemon.data
 
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.Json
 
 /** Vidas: `none`, `player` (cada jugador) o `group` (compartidas). */
 @Serializable
@@ -16,8 +17,7 @@ data class LivesRule(val mode: String = "none", val count: Int = 0)
 data class LevelCapRule(val mode: String = "leader", val level: Int = 0)
 
 /**
- * Reglamento resuelto por el servidor (`rooms.rules`). La app solo lee lo que ya usa; el resto del
- * JSON (ruleta, tienda, Pokédólares) lo ignora hasta que llegue su subproyecto.
+ * Reglamento resuelto por el servidor (`rooms.rules`).
  */
 @Serializable
 data class Rules(
@@ -26,7 +26,12 @@ data class Rules(
     val lives: LivesRule = LivesRule(),
     val levelCap: LevelCapRule = LevelCapRule(),
     val ending: String = "hall_of_fame",
+    val afterBadge: String = "roulette",
+    val roulette: List<RouletteSlot> = emptyList(),
 )
+
+@Serializable
+data class RouletteSlot(val prize: String, val weight: Int)
 
 @Serializable
 data class RankEntry(val member: String, val place: Int, val badges: Int = 0, val deaths: Int = 0, val playSeconds: Long = 0)
@@ -48,13 +53,19 @@ data class RulesChoice(
     val lives: LivesRule? = null,
     val levelCap: LevelCapRule? = null,
     val ending: String? = null,
+    val afterBadge: String? = null,
+    val roulette: List<RouletteSlot>? = null,
+    val resetPreset: Boolean = false,
 ) {
     fun toJson(): JsonObject = buildJsonObject {
         put("preset", preset.id)
+        if (resetPreset) put("resetPreset", true)
         putJsonObject("overrides") {
             lives?.let { putJsonObject("lives") { put("mode", it.mode); put("count", it.count) } }
             levelCap?.let { putJsonObject("levelCap") { put("mode", it.mode); put("level", it.level) } }
             ending?.let { put("ending", it) }
+            afterBadge?.let { put("afterBadge", it) }
+            roulette?.let { put("roulette", Json.encodeToJsonElement(it)) }
         }
     }
 }

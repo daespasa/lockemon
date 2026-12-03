@@ -11,6 +11,9 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import dev.lockemon.ui.sala.InviteWindow
+import dev.lockemon.ui.sala.ReglamentoScreen
+import dev.lockemon.ui.sala.RouletteDialog
+import dev.lockemon.ui.entrenador.TrainerScreen
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 
@@ -97,6 +100,9 @@ private fun AppBody(
     var welcomed by remember { mutableStateOf<Session?>(null) }
     var initialized by remember { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
+    var rulesOpen by rememberSaveable { mutableStateOf(false) }
+    var rouletteOpen by rememberSaveable { mutableStateOf(false) }
+    var profileId by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var roomId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -108,14 +114,23 @@ private fun AppBody(
     var listFailed by remember(pb, session, roomId) { mutableStateOf(false) }
     var rooms by remember(pb, session) { mutableStateOf(emptyList<RoomCard>()) }
     var state by remember(roomId, pb, session) { mutableStateOf<RoomState?>(null) }
-    val data by produceState<AssetGameData?>(null, roomId != null) {
-        if (roomId != null && value == null) value = withContext(Dispatchers.IO) { AssetGameData(context) }
+    val needData = roomId != null || profileId != null
+    val data by produceState<AssetGameData?>(null, needData) {
+        if (needData && value == null) value = withContext(Dispatchers.IO) { AssetGameData(context) }
     }
+    val pilot = remember(pb) { PilotRepository(pb) }
+    var trainer by remember(pb, profileId, session) { mutableStateOf<TrainerProfile?>(null) }
+    var profileFailed by remember(pb, profileId, session) { mutableStateOf(false) }
+    var retryTrainer by remember { mutableIntStateOf(0) }
+    var lastSpin by remember(roomId, pb, session) { mutableStateOf<Pair<String, RouletteResult>?>(null) }
     val importer = remember { RomImporter(context) }
 
     fun expire() {
         session = null
         playing = null
+        profileId = null
+        rulesOpen = false
+        rouletteOpen = false
         scope.launch { runCatching { auth.logout() } }
     }
     fun fail(e: Exception) {
@@ -138,6 +153,17 @@ private fun AppBody(
         busy = true
         scope.launch {
             try { block() } catch (e: Exception) { fail(e) } finally { busy = false }
+        }
+    }
+    LaunchedEffect(profileId, session, pilot, retryTrainer) {
+        val id = profileId ?: return@LaunchedEffect
+        if (session == null) return@LaunchedEffect
+        profileFailed = false
+        try {
+            trainer = pilot.trainer(id)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            if (e is SessionExpiredException) fail(e) else profileFailed = true
         }
     }
     // Enlace o QR de invitación: se pregunta en cuanto hay sesión y no hay partida abierta (no se corta el juego).
@@ -192,13 +218,20 @@ private fun AppBody(
         val me = state?.members?.firstOrNull { it.isMe }
         if (uri != null && sha1 != null && me != null) act { checkedFile(importer.import(uri, sha1)); playing = sha1 to me.memberId }
     }
-    BackHandler(enabled = playing == null && (credits || settings || roomId != null)) {
-        if (credits) credits = false else if (settings) settings = false else roomId = null
+    BackHandler(enabled = playing == null && (credits || settings || rulesOpen || profileId != null || roomId != null)) {
+        when {
+            profileId != null -> profileId = null
+            rulesOpen -> rulesOpen = false
+            credits -> credits = false
+            settings -> settings = false
+            else -> roomId = null
+        }
     }
     // Cierra la sesión; con otra dirección, cambia también de servidor.
     fun signOut(url: String) = act {
         auth.logout()
         session = null; playing = null; settings = false; credits = false; roomId = null
+        profileId = null; rulesOpen = false; rouletteOpen = false
         if (url != pb.endpoint) {
             prefs.edit().putString("server", url).apply()
             pb = PocketBaseClient(url, engine())
@@ -285,6 +318,8 @@ private fun AppBody(
             if (game == null || credits || settings) {
                 val page = when {
                     credits -> "credits"
+                    profileId != null -> "profile"
+                    rulesOpen -> "rules"
                     settings -> "settings"
                     roomId == null -> "picker"
                     current == null || gameData == null -> "loading"
@@ -294,14 +329,44 @@ private fun AppBody(
                 Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
                     FadeTransition(page) { when (it) {
                         "credits" -> CreditsScreen { credits = false }
+                        "profile" -> key(profileId) {
+                            TrainerScreen(trainer, gameData, editable = session?.userId == profileId,
+                                busy = busy, failed = profileFailed, onRetry = { retryTrainer++ },
+                                onSave = { avatar, banner, title, done ->
+                                    profileId?.let { id ->
+                                        act {
+                                            pilot.customize(id, avatar, banner, title)
+                                            if (profileId == id) {
+                                                trainer = trainer?.copy(avatar = avatar, banner = banner, title = title)
+                                                done()
+                                            }
+                                        }
+                                    }
+                                }, onClose = { profileId = null })
+                        }
+                        "rules" -> current?.let { st ->
+                            ReglamentoScreen(onChoose = { rules ->
+                                act {
+                                    val saved = repo.changeRules(st.room.id, rules)
+                                    state?.takeIf { it.room.id == st.room.id }?.let {
+                                        state = it.copy(room = it.room.copy(rules = saved))
+                                    }
+                                    rulesOpen = false
+                                    reload++
+                                }
+                            }, onBack = { rulesOpen = false }, initial = st.room.rules ?: Rules(),
+                                editable = session?.userId in st.room.admins, busy = busy)
+                        }
                         "settings" -> OptionsScreen(options, saveOptions, pb.endpoint, ::leave, { credits = true },
                             { leave(pb.endpoint) }, onBack = { settings = false },
                             onClose = current?.takeIf { st -> !st.room.finished && session?.userId in st.room.admins }
-                                ?.let { st -> { act { repo.close(st.room.id); reload++ } } })
+                                ?.let { st -> { act { repo.close(st.room.id); reload++ } } },
+                            onRules = current?.let { { rulesOpen = true } })
                         "picker" -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
                             { name, uri, rules -> act { roomId = repo.create(name, checkedFile(importer.import(uri, null)).nameWithoutExtension, rules) } },
                             { settings = true },
                             onRetry = if (listFailed) ({ reload++ }) else null,
+                            onProfile = { profileId = session?.userId },
                             onScan = if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) != ConnectionResult.SUCCESS) null
                             else ({
                                 GmsBarcodeScanning.getClient(context, GmsBarcodeScannerOptions.Builder()
@@ -336,12 +401,21 @@ private fun AppBody(
                                 if (tab == 0) DiarioScreen(current, gameData, onRooms = { roomId = null }, onOptions = { settings = true },
                                     onShareCode = { inviting = true }, onGift = if (!isAdmin) null else { memberId, edit ->
                                     act { PendingEditsRepository(pb).send(current.room.id, memberId, edit) }
-                                }) {
+                                }, onProfile = { profileId = it },
+                                    onRoulette = me?.takeIf {
+                                        current.roulette.isNotEmpty() || (!current.room.finished &&
+                                            (current.room.rules?.afterBadge ?: "roulette") == "roulette")
+                                    }
+                                        ?.let { { rouletteOpen = true } }) {
                                     if (me == null) {
                                         error = "Actualiza la sala para cargar tu jugador"
                                         reload++
                                     } else if (rom.isFile) playing = current.room.romSha1 to me.memberId else roomPicker.launch(arrayOf("*/*"))
                                 } else PartidaScreen(current, gameData)
+                                if (rouletteOpen && me != null) RouletteDialog(current.roulette, me.pokedollars, gameData, busy,
+                                    lastResult = lastSpin, onSpin = { id ->
+                                        act { lastSpin = id to pilot.spin(id); reload++ }
+                                    }, onClose = { rouletteOpen = false })
                             }
                             SectionTabs(listOf(Section.DIARIO, Section.PARTIDA), Section.entries[tab],
                                 { tab = it.ordinal })

@@ -124,14 +124,43 @@ onRecordCreateExecute((e) => {
       const rules = json(room.get("rules")) || {};
       const lives = rules.lives || { mode: "none" };
       const playing = room.getString("status") !== "finished";
+      if (playing && !member.getBool("full_box") && boxes(cur).some((box) => Array.isArray(box) && box.length === 30 && box.every(Boolean))) {
+        member.set("full_box", true);
+      }
       if (!baseline) {
         const usage = json(member.get("usage")) || {};
         party(cur).forEach((p) => { if (p && !p.isEgg) usage[String(p.species)] = (usage[String(p.species)] || 0) + 1; });
         member.set("usage", usage);
+        const moves = json(member.get("move_usage")) || {};
+        party(cur).forEach((mon) => {
+          if (!mon || mon.isEgg || !Array.isArray(mon.moves)) return;
+          mon.moves.slice(0, 4).forEach((id) => {
+            if (Number.isInteger(id) && id > 0 && id <= 354) moves[id] = (moves[id] || 0) + 1;
+          });
+        });
+        member.set("move_usage", moves);
       }
       let winner = null;
       let groupOut = false;
       if (playing && !member.getBool("eliminated")) {
+        const { PRESETS } = require(`${__hooks}/lib/rules.js`);
+        const { grantSpin, randomSpecies } = require(`${__hooks}/lib/roulette.js`);
+        const { createEdit } = require(`${__hooks}/lib/edits.js`);
+        const rewards = Object.assign({}, PRESETS.clasico, rules);
+        const awarded = new Set(json(member.get("rewarded_badges")) || []);
+        let coins = 0;
+        events.forEach(([kind, payload]) => {
+          if (kind === "capture") coins += rewards.coins.capture;
+          if (kind !== "badge" || awarded.has(payload.badge)) return;
+          awarded.add(payload.badge);
+          coins += rewards.coins.badge;
+          if (rewards.afterBadge === "roulette") grantSpin(app, room, member, payload.badge, rewards);
+          if (rewards.afterBadge === "egg") {
+            createEdit(app, room, member, { op: "give_egg", species: randomSpecies(rewards.noLegendaries) }, "badge");
+          }
+        });
+        if (awarded.size) member.set("rewarded_badges", Array.from(awarded));
+        if (coins) member.set("pokedollars", member.getInt("pokedollars") + coins);
         const deaths = events.filter((ev) => ev[0] === "death");
         const spend = (left) => {
           deaths.forEach((d) => {

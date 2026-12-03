@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import dev.lockemon.data.LivesRule
 import dev.lockemon.data.RulesChoice
 import dev.lockemon.data.RulesPreset
+import dev.lockemon.data.Rules
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,6 +27,10 @@ class ReglamentoScreenTest {
         var chosen: RulesChoice? = null
         compose.setContent { ReglamentoScreen({ chosen = it }, {}) }
         tap("preset-altomando")
+        compose.onNodeWithText("Alto Mando").assertExists()
+        compose.onNodeWithText("Vidas · 3 · por jugador").assertExists()
+        assertEquals(null, chosen)
+        tap("create")
         assertEquals(RulesChoice(RulesPreset.ALTOMANDO), chosen)
     }
 
@@ -33,12 +38,15 @@ class ReglamentoScreenTest {
     fun advancedOptionsBuildOverrides() {
         var chosen: RulesChoice? = null
         compose.setContent { ReglamentoScreen({ chosen = it }, {}) }
+        tap("preset-clasico")
         tap("advanced")
         compose.onNodeWithText("NINGUNA").assertExists()
         tap("lives") // NINGUNA -> POR JUGADOR, empieza en 3
         compose.onNodeWithText("POR JUGADOR").assertExists()
         tap("livescount"); tap("livescount")
         compose.onNodeWithText("5").assertExists()
+        tap("review")
+        compose.onNodeWithText("Vidas · 5 · por jugador").assertExists()
         tap("create")
         assertEquals(RulesChoice(RulesPreset.CLASICO, lives = LivesRule("player", 5)), chosen)
     }
@@ -46,6 +54,7 @@ class ReglamentoScreenTest {
     @Test
     fun livesCountHiddenWithoutLives() {
         compose.setContent { ReglamentoScreen({}, {}) }
+        tap("preset-clasico")
         tap("advanced")
         compose.onNodeWithTag("option-livescount").assertDoesNotExist()
         tap("lives")
@@ -56,9 +65,26 @@ class ReglamentoScreenTest {
     fun unchangedAdvancedSendsPresetOnly() {
         var chosen: RulesChoice? = null
         compose.setContent { ReglamentoScreen({ chosen = it }, {}) }
+        tap("preset-clasico")
         tap("advanced")
+        tap("review")
         tap("create")
         assertEquals(RulesChoice(RulesPreset.CLASICO), chosen)
+    }
+
+    @Test
+    fun storedRulesCanBeReviewedAndEditedAfterCreation() {
+        var chosen: RulesChoice? = null
+        val saved = Rules(lives = LivesRule("group", 6), afterBadge = "egg")
+        compose.setContent { ReglamentoScreen({ chosen = it }, {}, initial = saved) }
+        compose.onNodeWithText("Vidas · 6 · del grupo").assertExists()
+        tap("advanced")
+        tap("after-badge")
+        tap("review")
+        compose.onNodeWithText("Tras cada medalla · nada").assertExists()
+        tap("create")
+        assertEquals("none", chosen?.afterBadge)
+        assertEquals(saved.lives, chosen?.lives)
     }
 
     @Test

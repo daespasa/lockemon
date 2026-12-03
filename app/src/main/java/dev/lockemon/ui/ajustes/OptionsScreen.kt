@@ -69,6 +69,7 @@ fun OptionsScreen(
     onCredits: () -> Unit, onLogout: () -> Unit, onBack: () -> Unit,
     /** Solo para el admin de una sala en curso: cierra el locke tras confirmar. */
     onClose: (() -> Unit)? = null,
+    onRules: (() -> Unit)? = null,
 ) {
     var mode by rememberSaveable { mutableIntStateOf(LIST) }
     var cursor by rememberSaveable { mutableIntStateOf(0) }
@@ -89,6 +90,7 @@ fun OptionsScreen(
         OptionRow("credits", "CRÉDITOS", act = onCredits),
         OptionRow("logout", "CERRAR SESIÓN") { mode = CONFIRM },
     ) + listOfNotNull(
+        onRules?.let { OptionRow("rules", "REGLAMENTO DEL LOCKE", act = it) },
         onClose?.let { OptionRow("close", "CERRAR EL LOCKE") { mode = CLOSE_LOCKE } },
         OptionRow("back", "SALIR", act = onBack),
     )

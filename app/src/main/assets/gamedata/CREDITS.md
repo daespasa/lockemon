@@ -7,7 +7,7 @@ Generado por `tools/assets/build_assets.py`.
   Se usan sin ánimo de lucro en un proyecto fan-made; todos los derechos pertenecen a Nintendo, Game Freak y The Pokémon Company.
 - **pret/pokeemerald** (https://github.com/pret/pokeemerald): tablas de especies, objetos, habilidades y mapas de Esmeralda, y el mapa de región del PokéNav.
 - **Pokémon Showdown / Smogon** (https://play.pokemonshowdown.com/sprites/trainers/): sprites de entrenador de Gen 3
-  (profesores Oak y Abedul, Bruno y Aura). Propiedad de Nintendo, Game Freak y The Pokémon Company; uso fan-made sin ánimo de lucro.
+  (profesores Oak y Abedul, Bruno y Aura, y avatares de la ficha). Propiedad de Nintendo, Game Freak y The Pokémon Company; uso fan-made sin ánimo de lucro.
 - **Pixelarticons** (https://github.com/halfmage/pixelarticons): iconos de interfaz. Licencia MIT.
 - **Emerald Pixel Vector** (https://github.com/pizzacatz/pokemon-custom-emerald-font, pizzacatz): fuente de los textos de juego, reconstrucción de la fuente de diálogo de Pokémon Esmeralda. La reconstrucción es de dominio público (Unlicense, `licenses/EmeraldPixelVector-Unlicense.txt`); Lockemon ensancha un píxel la tilde aguda para que no se confunda con el circunflejo bajo la sombra del texto (`tools/assets/fix_emerald_acute.py`); el diseño original de los glifos pertenece a Nintendo, Game Freak y Creatures, y se usa como fan-made sin ánimo de lucro.
 - **WikiDex** (https://www.wikidex.net): efectos de movimientos y habilidades en español. Licencia CC BY-SA 3.0; cada ficha enlaza a su página de origen.

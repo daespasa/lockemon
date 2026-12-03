@@ -65,13 +65,18 @@ data class MemberView(
     /** Recompensas sin aplicar a mi partida (solo se cuentan las mías). */
     val pendingEdits: Int = 0,
     val catchHistory: CatchHistory? = null,
+    val userId: String = "",
+    val pokedollars: Int = 0,
 )
 
 @Serializable
 data class CatchHistory(val trainer: Long, val locations: List<Int>)
 
 @Serializable
-data class RoomState(val room: RoomDto, val members: List<MemberView>, val events: List<EventDto>)
+data class RoomState(
+    val room: RoomDto, val members: List<MemberView>, val events: List<EventDto>,
+    val roulette: List<RouletteSpin> = emptyList(),
+)
 
 @Serializable
 private data class UserProfile(val name: String, val color: String = "")
@@ -86,6 +91,7 @@ private data class MemberRecord(
     val badges: Int = 0,
     @SerialName("dead_pids") val deadPids: List<Long>? = null,
     @SerialName("caught_locations") val catchHistory: CatchHistory? = null,
+    val pokedollars: Int? = null,
     val lives: Int? = null,
     val eliminated: Boolean = false,
     @SerialName("hall_of_fame") val hallOfFame: Boolean = false,
@@ -111,10 +117,10 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
         return result.getValue("room").jsonPrimitive.content
     }
 
-    /** Solo el admin y antes de que empiece el locke (si no, el servidor responde 403 o 409). */
-    suspend fun changeRules(roomId: String, rules: RulesChoice) {
-        pb.post("/api/lockemon/rooms/${recordId(roomId)}/rules", rules.toJson())
-    }
+    /** Solo el admin. El servidor aplica la nueva configuración a partir de ese momento. */
+    suspend fun changeRules(roomId: String, rules: RulesChoice): Rules = json.decodeFromJsonElement(
+        Rules.serializer(), pb.post("/api/lockemon/rooms/${recordId(roomId)}/rules", rules.toJson()).getValue("rules"),
+    )
 
     /** Cierra el locke con la clasificación de ahora. Solo el admin. */
     suspend fun close(roomId: String) {
@@ -190,10 +196,14 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
             MemberView(member.id, profile?.name.orEmpty(), profile?.color.orEmpty(),
                 member.user == userId, member.badges, summary, member.deadPids.orEmpty(),
                 lives = member.lives, eliminated = member.eliminated, hallOfFame = member.hallOfFame,
-                pendingEdits = pending, catchHistory = member.catchHistory)
+                pendingEdits = pending, catchHistory = member.catchHistory, userId = member.user,
+                pokedollars = member.pokedollars ?: 0)
         }
         val events = pb.list("events", roomFilter, EventDto.serializer(), sort = "-created,-id")
-        return RoomState(if (room.graveyardBox == 0) room.copy(graveyardBox = 14) else room, views, events)
+        val mine = members.firstOrNull { it.user == userId && it.pokedollars != null }
+        val roulette = if (mine == null) emptyList() else pb.list("roulette_spins",
+            "member = '${recordId(mine.id)}'", RouletteSpin.serializer(), sort = "badge")
+        return RoomState(if (room.graveyardBox == 0) room.copy(graveyardBox = 14) else room, views, events, roulette)
     }
 
     private fun roomTopic(collection: String, filter: String): String {

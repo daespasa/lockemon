@@ -64,6 +64,7 @@ fun SalaPickerScreen(
     onCreate: (String, Uri, RulesChoice) -> Unit, onOptions: () -> Unit, onRetry: (() -> Unit)? = null,
     /** Lector de QR del sistema; null si el móvil no tiene Google Play. */
     onScan: (() -> Unit)? = null,
+    onProfile: (() -> Unit)? = null,
 ) {
     var mode by rememberSaveable { mutableIntStateOf(NONE) }
     var code by rememberSaveable { mutableStateOf("") }
@@ -75,8 +76,8 @@ fun SalaPickerScreen(
     }
     // Último paso de «CREAR SALA»: nombre, ROM y reglamento.
     if (mode == RULES) {
-        ReglamentoScreen(onChoose = { onCreate(name.trim(), Uri.parse(rom), it); mode = NONE; name = ""; rom = "" },
-            onBack = { mode = NONE })
+        ReglamentoScreen(onChoose = { onCreate(name.trim(), Uri.parse(rom), it) },
+            onBack = { mode = NAME }, onChangeRom = { picker.launch(arrayOf("*/*")) }, busy = busy)
         return
     }
     val actions = buildList {
@@ -85,6 +86,7 @@ fun SalaPickerScreen(
         if (onScan != null) add("ESCANEAR UN QR" to onScan)
         add("CREAR SALA" to { mode = NAME })
         add("OPCIONES" to onOptions)
+        if (onProfile != null) add("MI FICHA" to onProfile)
     }
     val total = rooms.size + actions.size
     // El cursor se guarda, pero la lista puede encoger (carga vacía, desaparece «VOLVER A CARGAR»).

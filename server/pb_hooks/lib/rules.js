@@ -41,7 +41,7 @@ const PRESETS = {
   tranquila: Object.assign(copy(CLASICO), {
     preset: "tranquila",
     levelCap: { mode: "free", level: 0 },
-    roulette: withWeights(CLASICO, { "lose-item": 0 }),
+    roulette: withWeights(CLASICO, { "lose-item": 0, nothing: 0 }),
   }),
   altomando: Object.assign(copy(CLASICO), {
     preset: "altomando",
@@ -92,12 +92,15 @@ const CHECKS = {
 };
 
 // { preset, overrides } -> reglamento resuelto. Lanza BadRequestError("rules.<campo>: ...").
-const resolveRules = (input) => {
+const resolveRules = (input, saved) => {
   const body = input == null ? {} : input;
   if (!isObj(body)) fail("", "objeto con preset y overrides");
-  const name = body.preset == null ? "clasico" : body.preset;
+  const name = body.preset == null ? (saved?.preset || "clasico") : body.preset;
   if (!Object.prototype.hasOwnProperty.call(PRESETS, name)) fail("preset", "desconocido");
   const rules = copy(PRESETS[name]);
+  if (saved && saved.preset === name && body.resetPreset !== true) {
+    Object.keys(CHECKS).forEach((k) => { if (saved[k] != null) rules[k] = copy(saved[k]); });
+  }
   const overrides = body.overrides == null ? {} : body.overrides;
   if (!isObj(overrides)) fail("overrides", "objeto");
   Object.keys(overrides).forEach((key) => {

@@ -164,6 +164,14 @@ class PocketBaseClient internal constructor(
         }.objectBody()
     }
 
+    suspend fun get(path: String): JsonObject = withContext(Dispatchers.IO) {
+        http.get(endpoint + path) { authenticate() }.objectBody()
+    }
+
+    suspend fun patch(path: String, body: JsonObject): JsonObject = withContext(Dispatchers.IO) {
+        http.patch(endpoint + path) { authenticate(); jsonBody(body) }.objectBody()
+    }
+
     fun subscribe(topics: List<String>): Flow<RealtimeEvent> = flow {
         val backoff = Backoff(sleep)
         emitAll(connect(topics, backoff).retryWithBackoff(backoff))

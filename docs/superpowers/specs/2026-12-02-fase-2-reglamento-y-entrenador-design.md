@@ -80,7 +80,7 @@ Opciones avanzadas, agrupadas como el menú de un juego (cada una con su valor d
 
 El JSON tiene `version`, `preset` y `overrides`. El servidor guarda el reglamento ya resuelto (`preset` + `overrides`) para que cambiar un reglamento de serie en una versión futura no altere salas en curso.
 
-Mientras el locke no ha empezado (nadie ha subido una partida que no sea la base) el admin puede cambiar el reglamento. Después, solo lo que no cambia el resultado (precios de la tienda, catálogo).
+Al crear la sala se elige un reglamento, se revisan sus valores y se confirma tras los ajustes. El admin puede editarlo en cualquier momento. Las nuevas reglas se aplican desde el guardado del reglamento. Cambiar la modalidad o el número de vidas reinicia los contadores de quienes siguen en juego. Se conservan las bajas, eliminaciones, tiradas ya concedidas y clasificaciones registradas.
 
 ### 5.2 Final del locke y ganador
 

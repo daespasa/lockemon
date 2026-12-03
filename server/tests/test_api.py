@@ -292,13 +292,66 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.get("rooms", r["room"])["rules"]["preset"], "altomando")
         self.assertEqual(self.get("members", r["member"])["lives"], 3)
 
-    def test_rules_locked_after_start(self):
+    def test_rules_can_change_after_start(self):
         _, tok, r = self.room_with_rules()
         self.upload(tok, r["member"], self.summary(party=[self.mon(1)]))
         self.upload(tok, r["member"], self.summary(party=[self.mon(1), self.mon(2)]))
         self.assertEqual(len(self.events(r["room"], "capture")), 1)
         s, out = call("POST", f"/api/lockemon/rooms/{r['room']}/rules", {"preset": "altomando"}, tok)
-        self.assertEqual(s, 409, out)
+        self.assertEqual(s, 200, out)
+        self.assertEqual(out["rules"]["preset"], "altomando")
+        self.assertEqual(self.get("members", r["member"])["lives"], 3)
+        self.assertEqual(len(self.events(r["room"], "capture")), 1)
+
+    def test_editing_unrelated_rules_preserves_lives(self):
+        _, tok, r = self.room_with_rules({"preset": "altomando"})
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1)]))
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1, hp=0)]))
+        s, _ = call("POST", f"/api/lockemon/rooms/{r['room']}/rules",
+                    {"preset": "altomando", "overrides": {"afterBadge": "none"}}, tok)
+        self.assertEqual(s, 200)
+        self.assertEqual(self.get("members", r["member"])["lives"], 2)
+
+    def test_medal_spin_is_private_and_replay_returns_same_prize(self):
+        _, tok, r = self.room_with_rules({"overrides": {"roulette": [
+            {"prize": "rare-candy", "weight": 1}, {"prize": "nothing", "weight": 0},
+        ]}})
+        _, other, _ = self.join_room(r["room"])
+        self.upload(tok, r["member"], self.summary(badges=0))
+        self.upload(tok, r["member"], self.summary(badges=1))
+        path = "/api/collections/roulette_spins/records"
+        _, listing = call("GET", path, token=tok)
+        self.assertEqual(len(listing["items"]), 1)
+        spin = listing["items"][0]
+        _, listing = call("GET", path, token=other)
+        self.assertEqual(listing["items"], [])
+        path = f"/api/lockemon/roulette/{spin['id']}/spin"
+        self.assertEqual(call("POST", path, {}, other)[0], 404)
+        status, result = call("POST", path, {}, tok)
+        self.assertEqual(status, 200, result)
+        self.assertEqual(result["op"], {"op": "give_item", "item": 68, "qty": 1})
+        self.assertEqual(call("POST", path, {}, tok), (200, result))
+        self.assertEqual(len(self.events(r["room"], "roulette")), 1)
+        _, listing = call("GET", "/api/collections/pending_edits/records", token=tok)
+        self.assertEqual(len(listing["items"]), 1)
+        self.assertEqual(listing["items"][0]["source"], "roulette")
+
+    def test_trainer_card_has_history_and_respects_shared_rooms(self):
+        user, tok, r = self.room_with_rules()
+        _, friend, _ = self.join_room(r["room"])
+        _, stranger = self.user()
+        user_path = f"/api/collections/users/records/{user['id']}"
+        self.assertEqual(call("PATCH", user_path, {"trainer_banner": "night", "trainer_avatar": "hiker"}, tok)[0], 200)
+        self.upload(tok, r["member"], self.summary(badges=0))
+        self.upload(tok, r["member"], self.summary(badges=2))
+        self.assertEqual(call("POST", f"/api/lockemon/rooms/{r['room']}/close", {}, tok)[0], 200)
+        path = f"/api/lockemon/trainers/{user['id']}"
+        self.assertEqual(call("GET", path, token=stranger)[0], 404)
+        code, card = call("GET", path, token=friend)
+        self.assertEqual(code, 200, card)
+        self.assertEqual((card["banner"], card["avatar"], card["badges"]), ("night", "hiker", 2))
+        self.assertEqual(card["points"], 1050)
+        self.assertEqual(len(card["history"]), 1)
 
     def test_admin_close_ranks_and_writes_history(self):
         a, tok, r = self.room_with_rules()
