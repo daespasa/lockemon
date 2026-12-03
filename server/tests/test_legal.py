@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -152,6 +153,14 @@ class AccountTest(unittest.TestCase):
         self.assertEqual(r["owner"], other["id"])
         self.assertIn(other["id"], r["admins"])
         self.assertNotIn(u["id"], r["admins"])
+
+    def test_zz_delete_password_is_rate_limited(self):
+        # Agota el cupo (5 cada 10 s; otros tests ya gastan parte) y espera a que se libere la ventana.
+        _, tok, _ = self.pw_user()
+        codes = [call("POST", "/api/lockemon/account/delete", {"password": "nope"}, tok)[0] for _ in range(7)]
+        self.assertIn(400, codes)
+        self.assertEqual(codes[-1], 429)
+        time.sleep(11)
 
     def test_pilot_user_without_terms_can_still_use_api(self):
         u, tok = self.user()

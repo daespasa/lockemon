@@ -3,6 +3,7 @@
 const RATES = [
   { label: "/api/lockemon/beta/", maxRequests: 10, duration: 60, audience: "" },
   { label: "/api/lockemon/app/", maxRequests: 30, duration: 60, audience: "" },
+  { label: "POST /api/lockemon/account/delete", maxRequests: 5, duration: 10, audience: "" },
 ];
 const PRIVATE = { listRule: null, viewRule: null, createRule: null, updateRule: null, deleteRule: null };
 const created = { type: "autodate", name: "created", onCreate: true, onUpdate: false };
