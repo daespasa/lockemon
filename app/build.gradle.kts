@@ -18,8 +18,8 @@ android {
         ndk.abiFilters += listOf("arm64-v8a", "x86_64")
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.2.3"
+        versionCode = 7
+        versionName = "0.2.4"
     }
 
     // Release key lives outside the repo; its LOCKEMON_* values come from ~/.gradle/gradle.properties.
@@ -80,6 +80,7 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.kotlin.test)
     implementation(project(":core-gen3"))
+    implementation(project(":randomizer-zx"))
     implementation(platform(libs.compose.bom))
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)

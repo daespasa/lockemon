@@ -2,6 +2,12 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.2.4] - 2026-12-04
+
+- Tienda por sala con ofertas que rotan cada 24 horas, misiones por medallas, reto diario de captura, rasca y gana y gachapón.
+- Reglamento avanzado para configurar capturas, combate, monedas, tienda y premios.
+- Randomizado de Pokémon Esmeralda con el motor ZX 4.6.1, presets editables, intercambio de archivos .rnqs y semillas compartidas o individuales.
+
 ## [0.1.0] - 2026-12-02
 
 Primera versión: la sala en directo con Pokémon Esmeralda en español.

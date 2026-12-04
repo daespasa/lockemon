@@ -2,6 +2,8 @@ package dev.lockemon.game
 
 import android.content.Context
 import android.net.Uri
+import dev.lockemon.data.RoomRandomizer
+import dev.lockemon.gen3.EmeraldRandomizer
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.file.Files
@@ -52,4 +54,60 @@ class RomImporter(private val context: Context) {
             tmp.delete()
         }
     }
+    /** Writes a separate content-addressed ROM. Personal rooms pin the recipe instead of one output. */
+    suspend fun randomize(
+        base: File, options: RoomRandomizer, expected: String? = null, playerKey: String? = null,
+    ): File = withContext(Dispatchers.IO) {
+        require(base.length() == 0x1000000L && sha1(base.readBytes()) == EmeraldRandomizer.BASE_SHA1) {
+            "Usa una ROM original de Esmeralda en español."
+        }
+        val tmp = File.createTempFile("random-", ".gba", base.parentFile)
+        try {
+            when (options.version) {
+                1 -> {
+                    val bytes = base.readBytes()
+                    EmeraldRandomizer.patch(bytes, options.seed, options.wild, options.starters)
+                    tmp.writeBytes(bytes)
+                }
+                2 -> {
+                    val encoded = requireNotNull(options.settings)
+                    ZxSettings.patch(base, tmp, encoded, options.seedFor(playerKey))
+                }
+                else -> throw IllegalArgumentException("Actualiza Lockemon para jugar esta sala randomizada.")
+            }
+            val hash = sha1(tmp.readBytes())
+            require(expected == null || expected == hash) { "La ROM generada difiere de la ROM de la sala." }
+            val file = File(base.parentFile, "$hash.gba")
+            Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            file
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    suspend fun preparePersonalRecipe(base: File, options: RoomRandomizer): String = withContext(Dispatchers.IO) {
+        require(options.personal)
+        val trial = File.createTempFile("zx-check-", ".gba", base.parentFile)
+        try {
+            ZxSettings.patch(base, trial, requireNotNull(options.settings), options.seed.toLong())
+            options.recipeHash()
+        } finally {
+            trial.delete()
+        }
+    }
+
+    private fun sha1(bytes: ByteArray) =
+        MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
+}
+
+/** Fixed across devices for the same room and player. Older APKs cannot open the recipe as a ROM. */
+internal fun RoomRandomizer.recipeHash(): String =
+    MessageDigest.getInstance("SHA-1").digest("lockemon-zx:$version:$seed:$seedMode:$settings".toByteArray())
+        .joinToString("") { "%02x".format(it) }
+
+internal fun RoomRandomizer.seedFor(playerKey: String?): Long {
+    if (!personal) return seed.toLong()
+    require(!playerKey.isNullOrBlank()) { "Falta identificar el jugador de esta sala." }
+    val digest = MessageDigest.getInstance("SHA-256").digest("${recipeHash()}:$playerKey".toByteArray())
+    return java.nio.ByteBuffer.wrap(digest).long
 }

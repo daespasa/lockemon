@@ -88,6 +88,48 @@ class ReglamentoScreenTest {
     }
 
     @Test
+    fun adminEditsCaptureRulesAndRemovesShopStock() {
+        var chosen: RulesChoice? = null
+        compose.setContent { ReglamentoScreen({ chosen = it }, {}, initial = Rules()) }
+        tap("advanced")
+        tap("capture-rules")
+        tap("duplicates")
+        compose.onNode(hasSetTextAction()).performTextInput("Sin repetir MTs.")
+        tap("done-captures")
+        tap("economy-rules")
+        tap("stock-potion")
+        tap("done-economy")
+        tap("review")
+        tap("create")
+        assertEquals(false, chosen?.captureRules?.duplicates)
+        assertEquals("Sin repetir MTs.", chosen?.captureRules?.notes)
+        assertEquals(listOf("rare-candy", "revive", "mystery-egg"), chosen?.shop?.items?.map { it.item })
+    }
+
+    @Test
+    fun randomPresetCanBeEditedWithIndividualSeeds() {
+        var chosen: RulesChoice? = null
+        compose.setContent { ReglamentoScreen({ chosen = it }, {}) }
+        tap("preset-clasico")
+        tap("advanced")
+        tap("randomizer")
+        tap("random-preset-routes")
+        tap("random-seed-mode")
+        tap("random-group-1")
+        tap("zx-Excluir legendarios salvajes")
+        tap("done-random-section")
+        tap("done-randomizer")
+        tap("review")
+        tap("create")
+        val options = requireNotNull(chosen?.randomizer)
+        val settings = dev.lockemon.game.ZxSettings.decode(requireNotNull(options.settings))
+        assertEquals(2, options.version)
+        assertEquals(true, options.personal)
+        assertEquals(false, settings.isBlockWildLegendaries)
+        assertEquals(com.dabomstew.pkrandom.Settings.StartersMod.RANDOM_WITH_TWO_EVOLUTIONS, settings.startersMod)
+    }
+
+    @Test
     fun backReturns() {
         var back = 0
         compose.setContent { ReglamentoScreen({}, { back++ }) }

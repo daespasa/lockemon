@@ -8,6 +8,8 @@ const CLASICO = {
   levelCap: { mode: "leader", level: 0 },
   ending: "hall_of_fame",
   afterBadge: "roulette",
+  captureRules: { firstOnly: true, duplicates: true, shiny: true, nicknames: true, battleItems: true, setMode: false, notes: "" },
+  sideRewards: { missions: true, daily: true, scratch: true, gacha: true, gachaPrice: 400 },
   eggEvery: 2,
   randomMonEvery: 10,
   noLegendaries: true,
@@ -69,6 +71,19 @@ const CHECKS = {
   },
   ending: (v) => oneOf("ending", v, ["hall_of_fame", "admin"]),
   afterBadge: (v) => oneOf("afterBadge", v, ["roulette", "egg", "none"]),
+  captureRules: (v) => {
+    ["firstOnly", "duplicates", "shiny", "nicknames", "battleItems", "setMode"].forEach((key) => {
+      if (typeof v[key] !== "boolean") fail(`captureRules.${key}`, "true o false");
+    });
+    if (typeof v.notes !== "string" || v.notes.length > 2000) fail("captureRules.notes", "hasta 2000 caracteres");
+    v.notes = v.notes.trim();
+  },
+  sideRewards: (v) => {
+    ["missions", "daily", "scratch", "gacha"].forEach((key) => {
+      if (typeof v[key] !== "boolean") fail(`sideRewards.${key}`, "true o false");
+    });
+    intIn("sideRewards.gachaPrice", v.gachaPrice, 0, 100000);
+  },
   eggEvery: (v) => intIn("eggEvery", v, 1, 50),
   randomMonEvery: (v) => intIn("randomMonEvery", v, 1, 50),
   noLegendaries: (v) => { if (typeof v !== "boolean") fail("noLegendaries", "true o false"); },
@@ -99,7 +114,7 @@ const resolveRules = (input, saved) => {
   if (!Object.prototype.hasOwnProperty.call(PRESETS, name)) fail("preset", "desconocido");
   const rules = copy(PRESETS[name]);
   if (saved && saved.preset === name && body.resetPreset !== true) {
-    Object.keys(CHECKS).forEach((k) => { if (saved[k] != null) rules[k] = copy(saved[k]); });
+    Object.keys(CHECKS).forEach((k) => { if (saved[k] != null) rules[k] = isObj(rules[k]) && isObj(saved[k]) ? Object.assign(rules[k], copy(saved[k])) : copy(saved[k]); });
   }
   const overrides = body.overrides == null ? {} : body.overrides;
   if (!isObj(overrides)) fail("overrides", "objeto");
@@ -112,6 +127,27 @@ const resolveRules = (input, saved) => {
     if (isObj(CLASICO[key]) && !isObj(rules[key])) fail(key, "objeto");
     CHECKS[key](rules[key]);
   });
+  if (saved?.randomizer) rules.randomizer = saved.randomizer;
+  if (body.randomizer != null) {
+    if (saved) fail("randomizer", "se elige al crear la sala");
+    if (!isObj(body.randomizer)) fail("randomizer", "objeto");
+    const { version, seed, wild, starters, settings, seedMode = "shared" } = body.randomizer;
+    intIn("randomizer.seed", seed, 1, 2147483647);
+    oneOf("randomizer.version", version, [1, 2]);
+    oneOf("randomizer.seedMode", seedMode, ["shared", "personal"]);
+    if (version === 1) {
+      if (seedMode !== "shared" || settings != null ||
+          typeof wild !== "boolean" || typeof starters !== "boolean" || (!wild && !starters)) {
+        fail("randomizer", "elige iniciales, encuentros o ambos con semilla común");
+      }
+      rules.randomizer = { version, seed, wild, starters };
+    } else {
+      if (typeof settings !== "string" || !/^[A-Za-z0-9+/]{76,1024}={0,2}$/.test(settings) || settings.length % 4 !== 0) {
+        fail("randomizer.settings", "ajustes válidos de ZX 4.6.1");
+      }
+      rules.randomizer = { version, seed, seedMode, settings };
+    }
+  }
   rules.version = 1;
   rules.preset = name;
   return rules;

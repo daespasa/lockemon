@@ -7,6 +7,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
+import dev.lockemon.data.EconomyStatus
+import dev.lockemon.data.MemberView
+import dev.lockemon.data.ShopOffer
+import dev.lockemon.data.ShopRotation
 import dev.lockemon.data.RouletteResult
 import dev.lockemon.data.RouletteSlot
 import dev.lockemon.data.RouletteSpin
@@ -53,12 +57,42 @@ class PilotScreensTest {
             var result by remember { mutableStateOf<Pair<String, RouletteResult>?>(null) }
             val room = RoomState(RoomDto("r1", "Sala"), emptyList(), emptyList(), listOf(turn))
             RewardsScreen(room, TestGameData, busy = false, lastResult = result,
-                onSpin = { id -> requested = id; result = id to RouletteResult("nothing", 0) })
+                onSpin = { id -> requested = id; result = id to RouletteResult("nothing", 0) },
+                loadEconomy = { error("La ruleta no carga la economía") }, refresh = 0,
+                economyResult = null, onClaim = { _, _, _ -> })
         }
-        compose.onNodeWithTag("menu-spin").performClick()
-        compose.mainClock.advanceTimeBy(2000)
+        compose.onNodeWithTag("menu-spin").performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals("turn1", requested) }
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("wheel")
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Nada").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("Nada").assertExists()
-        assertEquals("turn1", requested)
         compose.onNodeWithTag("menu-spin").assertDoesNotExist()
     }
+    @Test
+    fun shopShowsDailyDiscountAndConfirmsTheOfferId() {
+        val offer = ShopOffer("2026-12-04-2", item = 2, regularPrice = 1200, price = 900, purchased = false)
+        val status = EconomyStatus("2026-12-04", emptyList(), false, false, false, false,
+            ShopRotation(43_200_000, listOf(offer)))
+        val mine = MemberView("m1", "Lucía", "", true, 0, null, emptyList(), pokedollars = 2000)
+        val room = RoomState(RoomDto("r1", "Sala"), listOf(mine), emptyList())
+        var request: Pair<String, String>? = null
+        compose.setContent {
+            RewardsScreen(room, TestGameData, busy = false, lastResult = null, onSpin = {},
+                loadEconomy = { status }, refresh = 0, economyResult = null,
+                onClaim = { action, id, _ -> request = action to id })
+        }
+        compose.onNodeWithTag("shop").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("economy")
+        compose.onNodeWithText("OFERTAS DEL DÍA").assertExists()
+        compose.onNodeWithText("1200 ₽").assertExists()
+        compose.onNodeWithText("900 ₽").assertExists()
+        compose.onNodeWithTag("shop-offer-2").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(null, request) }
+        compose.onNodeWithText("CONFIRMAR · 900 ₽").assertExists()
+        compose.onNodeWithTag("shop-offer-2").performClick()
+        compose.runOnIdle { assertEquals("shop_offer" to offer.id, request) }
+    }
+
 }

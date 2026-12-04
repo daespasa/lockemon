@@ -277,6 +277,109 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(s, 200, r)
         return r
 
+    def test_economy_grants_and_charges_once_per_action(self):
+        _, tok, r = self.room_via_api()
+        _, other = self.user()
+        path = f"/api/lockemon/rooms/{r['room']}/economy"
+
+        self.assertEqual(call("GET", path, token=other)[0], 404)
+        self.assertEqual(call("POST", path, {"action": "mission", "item": "first-badge"}, tok)[0], 400)
+        self.upload(tok, r["member"], self.summary(party=[self.mon(1)]))
+        self.upload(tok, r["member"], self.summary(badges=4, party=[self.mon(1), self.mon(2, species=300)]))
+        _, status = call("GET", path, token=tok)
+        self.assertTrue(status["dailyReady"], status)
+        self.assertEqual([m["ready"] for m in status["missions"]], [True, True, False])
+        before = self.get("members", r["member"])["pokedollars"]
+        charges = 0
+        for action, item in (("mission", "first-badge"), ("daily", ""), ("scratch", ""), ("gacha", ""), ("shop", "potion")):
+            body = {"action": action, "item": item, "nonce": str(uuid.uuid4())}
+            code, result = call("POST", path, body, tok)
+            self.assertEqual(code, 200, result)
+            retry = call("POST", path, body, tok)
+            self.assertEqual(retry, (200, result))
+            charges += result["coins"] - result["price"]
+        self.assertEqual(self.get("members", r["member"])["pokedollars"], before + charges)
+        _, pending = call("GET", "/api/collections/pending_edits/records", token=tok)
+        self.assertCountEqual([e["source"] for e in pending["items"]], ["shop", "gacha"])
+
+    def test_daily_shop_offers_are_shared_but_purchases_are_personal(self):
+        _, owner, room = self.room_via_api()
+        _, guest = self.user()
+        _, joined = call("POST", "/api/lockemon/join", {"invite_code": room["invite_code"]}, guest)
+        path = f"/api/lockemon/rooms/{room['room']}/economy"
+
+        _, status = call("GET", path, token=owner)
+        _, guest_status = call("GET", path, token=guest)
+        rotation = status["shopRotation"]
+        self.assertEqual(len(rotation["offers"]), 2)
+        self.assertEqual(rotation["offers"], guest_status["shopRotation"]["offers"])
+        self.assertGreater(rotation["endsInMs"], 0)
+        self.assertLessEqual(rotation["endsInMs"], 86400000)
+
+        offer = rotation["offers"][0]
+        self.assertLess(offer["price"], offer["regularPrice"])
+        body = {"action": "shop_offer", "item": offer["id"], "nonce": str(uuid.uuid4()), "price": 0}
+        self.assertEqual(call("POST", path, body, owner)[0], 400)
+        member_path = f"/api/collections/members/records/{room['member']}"
+        self.assertEqual(call("PATCH", member_path, {"pokedollars": 5000}, self.admin)[0], 200)
+
+        expired = {**body, "item": f"2000-01-01-{offer['item']}"}
+        self.assertEqual(call("POST", path, expired, owner)[0], 409)
+        self.assertEqual(call("POST", path, {**body, "action": "shop", "item": str(offer["item"])}, owner)[0], 400)
+        code, result = call("POST", path, body, owner)
+        self.assertEqual(code, 200, result)
+        self.assertEqual(result["op"], {"op": "give_item", "item": offer["item"], "qty": 1})
+        self.assertEqual(result["price"], offer["price"])
+        self.assertEqual(call("POST", path, body, owner), (200, result))
+        self.assertEqual(call("POST", path, {**body, "nonce": str(uuid.uuid4())}, owner)[0], 409)
+        self.assertEqual(self.get("members", room["member"])["pokedollars"], 5000 - offer["price"])
+        self.assertEqual(self.get("members", joined["member"])["pokedollars"], 0)
+        self.assertTrue(call("GET", path, token=owner)[1]["shopRotation"]["offers"][0]["purchased"])
+        self.assertFalse(call("GET", path, token=guest)[1]["shopRotation"]["offers"][0]["purchased"])
+
+        rule_path = f"/api/lockemon/rooms/{room['room']}/rules"
+        self.assertEqual(call("POST", rule_path, {"overrides": {"shop": {"open": False}}}, owner)[0], 200)
+        self.assertIsNone(call("GET", path, token=owner)[1]["shopRotation"])
+        second = {**body, "item": rotation["offers"][1]["id"], "nonce": str(uuid.uuid4())}
+        self.assertEqual(call("POST", path, second, owner)[0], 409)
+
+    def test_advanced_rules_validate_and_preserve_randomized_room(self):
+        randomizer = {"version": 1, "seed": 245, "wild": True, "starters": False}
+        _, tok, r = self.room_with_rules({"randomizer": randomizer})
+        path = f"/api/lockemon/rooms/{r['room']}/rules"
+        code, result = call("POST", path, {"preset": "altomando", "overrides": {
+            "captureRules": {"notes": " Sin legendarios en el equipo. ", "duplicates": False},
+            "sideRewards": {"gachaPrice": 500}, "coins": {"badge": 10},
+        }}, tok)
+        self.assertEqual(code, 200, result)
+        rules = result["rules"]
+        self.assertEqual(rules["randomizer"], randomizer)
+        self.assertEqual(rules["captureRules"]["notes"], "Sin legendarios en el equipo.")
+        self.assertFalse(rules["captureRules"]["duplicates"])
+        self.assertEqual(rules["coins"]["badge"], 10)
+        self.assertEqual(rules["coins"]["capture"], 20)
+        self.assertEqual(call("POST", path, {"randomizer": {**randomizer, "seed": 2}}, tok)[0], 400)
+        self.assertEqual(call("POST", path, {"overrides": {"sideRewards": {"gachaPrice": -1}}}, tok)[0], 400)
+
+    def test_zx_room_preserves_profile_and_individual_seed_mode(self):
+        randomizer = {"version": 2, "seed": 245, "seedMode": "personal", "settings": "a" * 96}
+        _, tok, r = self.room_with_rules({"randomizer": randomizer})
+        rules_path = f"/api/lockemon/rooms/{r['room']}/rules"
+        code, result = call("POST", rules_path, {"preset": "altomando"}, tok)
+        self.assertEqual(code, 200, result)
+        self.assertEqual(result["rules"]["randomizer"], randomizer)
+        _, guest = self.user()
+        code, _ = call("POST", "/api/lockemon/join", {"invite_code": r["invite_code"]}, guest)
+        self.assertEqual(code, 200)
+        code, room = call("GET", f"/api/collections/rooms/records/{r['room']}", token=guest)
+        self.assertEqual(code, 200, room)
+        self.assertEqual(room["rules"]["randomizer"], randomizer)
+        for changes in ({"seedMode": "free"}, {"settings": "invalid"}, {"version": 1}):
+            code, _ = call("POST", "/api/lockemon/rooms", {
+                "name": "Sala", "rom_sha1": "a" * 40, "rules": {"randomizer": {**randomizer, **changes}},
+            }, tok)
+            self.assertEqual(code, 400, changes)
+
     def test_room_default_rules(self):
         _, _, r = self.room_with_rules()
         room = self.get("rooms", r["room"])

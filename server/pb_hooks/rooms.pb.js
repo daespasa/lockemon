@@ -12,7 +12,7 @@ routerAdd("POST", "/api/lockemon/rooms/{id}/rules", (e) => {
     if (!room.getStringSlice("admins").includes(e.auth.id)) throw new ForbiddenError("Solo el admin cambia el reglamento");
     const stored = JSON.parse(String(room.get("rules") || "null"));
     const previous = stored || resolveRules({});
-    rules = resolveRules(body, stored);
+    rules = resolveRules(body, previous);
     const resetLives = !isFinished(room) &&
       (previous.lives.mode !== rules.lives.mode || previous.lives.count !== rules.lives.count);
     room.set("rules", rules);

@@ -14,6 +14,9 @@ const createRoom = (e) => {
   const rules = resolveRules(body.rules);
   const sha1 = typeof body.rom_sha1 === "string" ? body.rom_sha1 : "";
   if (!/^[0-9a-fA-F]{40}$/.test(sha1)) throw new BadRequestError("rom_sha1: 40 caracteres hexadecimales");
+  if (rules.randomizer && sha1.toLowerCase() === "fe1558a3dcb0360ab558969e09b690888b846dd9") {
+    throw new BadRequestError("La sala randomizada necesita el hash de la ROM generada.");
+  }
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let out;
   e.app.runInTransaction((tx) => {

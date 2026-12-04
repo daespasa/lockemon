@@ -41,6 +41,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import dev.lockemon.data.*
+import dev.lockemon.gen3.EmeraldRandomizer
+import dev.lockemon.gen3.GameData
+import dev.lockemon.game.ZxGameData
 import dev.lockemon.gen3.EditResult
 import dev.lockemon.game.*
 import dev.lockemon.gen3.GrowthRate
@@ -140,6 +143,7 @@ private fun AppBody(
     var terms by remember { mutableStateOf<String?>(null) }
     // Partida en curso (SHA-1 de la ROM, miembro). Se guarda para seguir en el juego al girar el móvil.
     var playing by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    var playingZx by rememberSaveable { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var listFailed by remember(pb, session, roomId) { mutableStateOf(false) }
     var rooms by remember(pb, session) { mutableStateOf(emptyList<RoomCard>()) }
@@ -153,6 +157,8 @@ private fun AppBody(
     var trainer by remember(pb, profileId, session) { mutableStateOf<TrainerProfile?>(null) }
     var profileFailed by remember(pb, profileId, session) { mutableStateOf(false) }
     var retryTrainer by remember { mutableIntStateOf(0) }
+    val economy = remember(pb) { EconomyRepository(pb) }
+    var lastEconomy by remember(roomId, pb, session) { mutableStateOf<EconomyResult?>(null) }
     var lastSpin by remember(roomId, pb, session) { mutableStateOf<Pair<String, RouletteResult>?>(null) }
     val importer = remember { RomImporter(context) }
 
@@ -279,15 +285,25 @@ private fun AppBody(
         }
     }
     fun startWithRom(rom: File, memberId: String, target: ExternalEmulators.Target?) {
-        if (target == null) playing = rom.nameWithoutExtension to memberId
-        else openExternal(target, if (target.opensRom) rom else null)
+        if (target == null) {
+            playingZx = state?.room?.rules?.randomizer?.version == 2
+            playing = rom.nameWithoutExtension to memberId
+        } else openExternal(target, if (target.opensRom) rom else null)
+    }
+    suspend fun prepareRoomRom(base: File, room: dev.lockemon.data.RoomDto, memberId: String): File {
+        val options = room.rules?.randomizer ?: return base
+        if (!options.personal) return importer.randomize(base, options, room.romSha1)
+        require(room.romSha1 == options.recipeHash()) { "Los ajustes del randomizado difieren de los de la sala." }
+        return importer.randomize(base, options, playerKey = "${room.id}:$memberId")
     }
     val roomPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        val sha1 = state?.room?.romSha1
+        val room = state?.room
         val me = state?.members?.firstOrNull { it.isMe }
-        if (uri != null && sha1 != null && me != null) act {
+        if (uri != null && room != null && me != null) act {
             val target = externalTarget()
-            val rom = checkedFile(importer.import(uri, sha1))
+            val options = room.rules?.randomizer
+            val base = checkedFile(importer.import(uri, if (options == null) room.romSha1 else EmeraldRandomizer.BASE_SHA1))
+            val rom = prepareRoomRom(base, room, me.memberId)
             startWithRom(rom, me.memberId, target)
         }
     }
@@ -370,22 +386,36 @@ private fun AppBody(
             // Al volver a crear la pantalla (girar el móvil) el emulador espera a los datos del juego, no a la sala.
             if (game != null && gameData != null) {
                 val (romSha1, memberId) = game
+                val romFile = File(context.filesDir, "roms/$romSha1.gba")
+                val randomData by produceState<GameData?>(null, game, gameData, playingZx) {
+                    if (playingZx) {
+                        try {
+                            value = withContext(Dispatchers.IO) { ZxGameData.read(romFile, gameData) }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            playing = null
+                            fail(e)
+                        }
+                    }
+                }
+                val saveData = if (playingZx) randomData else gameData
                 // El remolino se abre sobre el emulador, que arranca a la vez.
-                Box(Modifier.fillMaxSize()) {
-                    val uploader = remember(pb, memberId) {
-                        SnapshotUploader.forMember(context, pb, db, memberId) { gameData.species(it)?.growthRate ?: GrowthRate.MEDIUM_FAST }
+                if (saveData != null) Box(Modifier.fillMaxSize()) {
+                    val uploader = remember(pb, memberId, saveData) {
+                        SnapshotUploader.forMember(context, pb, db, memberId) { saveData.species(it)?.growthRate ?: GrowthRate.MEDIUM_FAST }
                     }
                     val serverKey = java.util.UUID.nameUUIDFromBytes(pb.endpoint.toByteArray())
                     // La sala no se escucha en partida: se cuenta lo que sigue pendiente tras aplicar al arrancar.
                     var pendingRewards by remember(memberId) { mutableStateOf(0) }
-                    EmulatorScreen(File(context.filesDir, "roms/$romSha1.gba"),
+                    EmulatorScreen(romFile,
                         File(context.filesDir, "saves/$serverKey/$memberId.sav"), { playing = null }, uploader::enqueue,
                         onSettings = { settings = true }, covered = settings || credits, leaveNow = leavingTo != null,
                         prepareSave = { sav ->
                             val edits = PendingEditsRepository(pb)
                             syncPending(sav, { edits.pending(memberId) },
                                 { id, result -> edits.ack(id, result == EditResult.Applied, (result as? EditResult.Failed)?.reason) },
-                                gameData) { writeSave(sav, it) }
+                                saveData) { writeSave(sav, it) }
                             pendingRewards = edits.pending(memberId).size
                         },
                         pendingRewards = pendingRewards,
@@ -495,7 +525,16 @@ private fun AppBody(
                                 })
                         }
                         "picker" -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
-                            { setup, uri, rules -> act { roomId = repo.create(setup, checkedFile(importer.import(uri, null)).nameWithoutExtension, rules) } },
+                            { setup, uri, rules -> act {
+                                val options = rules.randomizer
+                                val base = checkedFile(importer.import(uri, if (options == null) null else EmeraldRandomizer.BASE_SHA1))
+                                val romHash = when {
+                                    options == null -> base.nameWithoutExtension
+                                    options.personal -> importer.preparePersonalRecipe(base, options)
+                                    else -> importer.randomize(base, options).nameWithoutExtension
+                                }
+                                roomId = repo.create(setup, romHash, rules)
+                            } },
                             { settings = true },
                             onRetry = if (listFailed) ({ reload++ }) else null,
                             onProfile = { profileId = session?.userId },
@@ -560,17 +599,35 @@ private fun AppBody(
                                             reload++
                                         } else act {
                                             val target = externalTarget()
+                                            val options = current.room.rules?.randomizer
+                                            val base = File(rom.parentFile, "${EmeraldRandomizer.BASE_SHA1}.gba")
                                             when {
+                                                target != null && !target.opensRom && options != null ->
+                                                    throw IllegalStateException("Elige el emulador integrado para abrir la ROM randomizada de esta sala.")
                                                 target != null && !target.opensRom -> openExternal(target)
-                                                rom.isFile -> startWithRom(rom, me.memberId, target)
+                                                options?.personal != true && rom.isFile -> startWithRom(rom, me.memberId, target)
+                                                options != null && base.isFile -> startWithRom(
+                                                    prepareRoomRom(base, current.room, me.memberId), me.memberId, target,
+                                                )
                                                 else -> roomPicker.launch(arrayOf("*/*"))
                                             }
                                         }
                                     }
                                     Section.PARTIDA -> PartidaScreen(current, gameData) { rulesEdit = false; rulesOpen = true }
-                                    Section.PREMIOS -> RewardsScreen(current, gameData, busy, lastSpin) { id ->
-                                        act { lastSpin = id to pilot.spin(id); reload++ }
-                                    }
+                                    Section.PREMIOS -> RewardsScreen(
+                                        current, gameData, busy, lastSpin,
+                                        onSpin = { id -> act { lastSpin = id to pilot.spin(id); reload++ } },
+                                        loadEconomy = { economy.status(current.room.id) }, refresh = reload, economyResult = lastEconomy,
+                                        onClaim = { action, item, nonce -> act {
+                                            try {
+                                                lastEconomy = economy.claim(current.room.id, action, item, nonce)
+                                            } catch (e: PocketBaseException) {
+                                                if (action != "shop_offer" || e.status != 409) throw e
+                                                error = e.serverMessage ?: "La oferta ya no está disponible."
+                                            }
+                                            reload++
+                                        } },
+                                    )
                                     Section.ADMIN -> AdminScreen(current, gameData, busy,
                                         onRules = { rulesEdit = true; rulesOpen = true },
                                         onIdentity = if (current.room.owner != session?.userId) null else ({

@@ -13,3 +13,4 @@ Generado por `tools/assets/build_assets.py`.
 - **WikiDex** (https://www.wikidex.net): efectos de movimientos y habilidades en español. Licencia CC BY-SA 3.0; cada ficha enlaza a su página de origen.
 - **mGBA** (https://mgba.io, endrift y colaboradores): emulador de Game Boy Advance. Licencia MPL 2.0.
 - **LibretroDroid** (https://github.com/Swordfish90/LibretroDroid, Swordfish90): interfaz libretro para Android. Licencia GPL-3.0.
+- **Universal Pokémon Randomizer ZX 4.6.1** (https://github.com/Ajarmar/universal-pokemon-randomizer-zx, Dabomstew y equipo UPR ZX): motor de randomizado de Esmeralda. Licencia GPL v3.

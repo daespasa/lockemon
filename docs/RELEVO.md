@@ -244,6 +244,37 @@ Desde fuera se verificaron la portada y sus pestañas a 360 px, CSP, las cuatro 
 - **Publicación:** [v0.2.3 en GitHub](https://github.com/daespasa/lockemon/releases/tag/v0.2.3), código 6. El APK descargado desde GitHub coincide byte a byte con el local. La beta de `lockemon.es` y el actualizador comparten el APK, verificado por SHA-256 dentro de PocketBase. El manifiesto por HTTPS devuelve 0.2.3 y la beta seguía abierta con 100 plazas. La comprobación de producción no canjeó una descarga ni usó una cuenta del piloto.
 - **Copia previa:** `/var/backups/lockemon/release-0.2.2-ugiaszfe`.
 
+## Economía, randomizado y reglamento avanzado · 4 de diciembre de 2026
+
+Trabajo local en `beta/economia-random-reglamento` (`../lockemon-beta-funciones`).
+
+- **Economía:** Premios incorpora tienda, hitos de 1, 4 y 8 medallas, una captura como reto diario, rasca gratis y gachapón de huevos. Las actividades diarias empiezan de nuevo a medianoche UTC. El backend resuelve, guarda un recibo por operación y aplica el saldo y la edición en la misma transacción. La migración 15 añade los recibos privados. La app aplica objetos y huevos al volver a entrar al emulador integrado.
+- **Reglamento:** Admin puede editar cláusulas de captura, combate y apodos, añadir normas escritas y ajustar el saldo por captura y medalla, la tienda, el gachapón y las actividades. Las cláusulas nuevas de captura y combate son acuerdos que cumple el grupo. La sala sigue mostrando las reglas vigentes también a los jugadores.
+- **Randomizado:** al crear una sala BPES revisión 0 se pueden mezclar iniciales y encuentros por separado con semilla común. Se conserva la compatibilidad con los movimientos de campo en los encuentros. Lockemon valida el SHA-1 de la ROM original, genera una copia local y cada jugador verifica el hash resultante contra el de la sala. El servidor conserva la configuración al cambiar de reglamento. [Ficha de cartucho BPES](https://gbhwdb.gekkio.fi/cartridges/AGB-BPES-0/fexcollects-1.html) · [Referencia de tablas](https://github.com/Ajarmar/universal-pokemon-randomizer-zx/blob/master/src/com/dabomstew/pkrandom/config/gen3_offsets.ini).
+- **Servidor:** 100 pruebas con PocketBase desechable y el entorno de beta configurado. La prueba de canje comprueba saldo, repetición idempotente, privacidad, requisitos y ediciones pendientes. El límite de creación de salas se elevó solo en una copia de las migraciones para la suite local.
+- **ROM:** la prueba JVM pasó con una copia original de Esmeralda. Verificó que la misma semilla produce los mismos bytes, dos semillas difieren y la modalidad de encuentros conserva los iniciales. La ROM de prueba quedó fuera de Git.
+- **Android y core-gen3:** 204 pruebas de Android y 66 del núcleo correctas. Se omitió una prueba de cada módulo por falta de un SAV real de prueba. Compose comprobó la edición de las cláusulas y del surtido y la tirada de la ruleta con las nuevas pestañas.
+- **APK local:** paquete debug firmado y verificado, con los núcleos mGBA ARM64 y x86_64 cotejados con los hashes del repo. El Android virtual arrancó la app, pero System UI dejó de responder durante el inicio de sesión.
+- **Siguiente paso:** probar en un móvil la compra y su aplicación al guardado, y que dos jugadores puedan iniciar la misma sala randomizada. Preparar una versión firmada y aplicar la migración en el VPS cuando se autorice la publicación.
+
+### Ofertas del día por sala
+
+- **Implementación:** Premios → Tienda muestra dos artículos especiales por sala. La rotación se calcula en PocketBase y cambia a las 00:00 UTC. Los miembros comparten selección y precios de referencia y oferta. Cada jugador puede comprar una unidad de cada artículo por rotación. El catálogo fijo sigue disponible debajo y el interruptor de tienda del admin cierra ambos. Android muestra la cuenta atrás y renueva las ofertas si la pestaña sigue abierta.
+- **Persistencia:** se reutilizan los recibos de la migración 15 y las ediciones pendientes de la partida. Un reintento con el mismo identificador devuelve el mismo recibo. Una oferta vencida sin compra previa se rechaza.
+- **Servidor:** pasaron 101 pruebas en PocketBase desechable. Se comprobaron la selección compartida, el cargo del precio del servidor, el rechazo al intentar repetir la compra, la caducidad y el cierre de la tienda. También se verificó la transición de la rotación a medianoche con fechas fijas.
+- **Android:** 205 pruebas correctas y 1 omitida por falta de un SAV real de prueba. Compose comprobó el precio rebajado y la confirmación de una oferta. El APK debug compiló y se verificó su firma.
+- **Randomizado:** con iniciales activados todos los jugadores de la sala reciben las mismas tres opciones de inicial. Pueden elegir opciones distintas al jugar. La semilla y el hash de la ROM son comunes.
+- **Estado:** cambios locales en la misma rama. Queda el recorrido manual y la publicación de la beta.
+
+### Randomizado avanzado con ZX
+
+- La configuración de sala admite presets Original, Rutas e iniciales, Entrenadores y Liga y Caos. Puede editar los ajustes de Esmeralda por categoría, importar un preset BPES de ZX 4.6.1 y exportar el ajuste como `.rnqs`.
+- El motor Gen 3 de ZX 4.6.1 queda integrado en `randomizer-zx/` con su licencia y atribución. El APK genera la ROM localmente desde BPES revisión 0. La integración usa el diccionario de nombres incluido en ZX. [Código original fijado](https://github.com/Ajarmar/universal-pokemon-randomizer-zx/tree/7f00eb866ed35c8fe3963f078b6a2e0979dc2b8c).
+- Las salas de semilla común conservan el hash del resultado. Para una sala de semillas individuales, se conserva la huella de los ajustes y cada semilla se deriva de la sala y del miembro. El mismo miembro recupera una ROM idéntica en otro dispositivo. Ambos modos fijan los ajustes al crear la sala y conservan la compatibilidad con las salas anteriores. El emulador integrado usa las curvas, estadísticas y movimientos de la ROM generada al leer y editar el guardado.
+- Pasaron 102 pruebas de PocketBase. Se generó dos veces la misma ROM de Esmeralda con el mismo preset y la misma semilla, y se comprobó que otra semilla daba iniciales distintos. Se verificó el intercambio de presets `.rnqs`.
+- Pasaron 209 pruebas de Android y 66 de core-gen3. Se omitió una prueba de cada módulo por falta de un SAV real. Compose comprobó el preset, la modificación de una regla y la elección de semillas individuales.
+- Los cambios quedan en la rama local. Falta el recorrido manual en un móvil y la publicación de la beta.
+
 ## Contratos para las siguientes tareas
 
 - Reglamento (`rooms.rules`, versión 1): lo resuelve `server/pb_hooks/lib/rules.js` a partir de `{ preset, overrides }`. Reglamentos de serie `tranquila`, `clasico` (por defecto) y `altomando`. Claves: `lives {mode none|player|group, count}`, `levelCap {mode free|leader|fixed, level}`, `ending hall_of_fame|admin`, `afterBadge`, `eggEvery`, `randomMonEvery`, `noLegendaries`, `coins`, `shop`, `roulette`. Un override desconocido o fuera de rango da 400 con `rules.<campo>`.

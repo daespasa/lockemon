@@ -7,6 +7,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -52,7 +54,9 @@ private val Colors = listOf(
 
 @Composable
 internal fun RewardsScreen(state: RoomState, data: GameData, busy: Boolean,
-                           lastResult: Pair<String, RouletteResult>?, onSpin: (String) -> Unit) {
+                           lastResult: Pair<String, RouletteResult>?, onSpin: (String) -> Unit,
+                           loadEconomy: suspend () -> EconomyStatus, refresh: Int, economyResult: EconomyResult?,
+                           onClaim: (String, String, String) -> Unit) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val mine = state.members.firstOrNull { it.isMe }
@@ -61,6 +65,28 @@ internal fun RewardsScreen(state: RoomState, data: GameData, busy: Boolean,
     var requested by rememberSaveable(state.room.id) { mutableStateOf<String?>(null) }
     var showOdds by rememberSaveable(state.room.id) { mutableStateOf(false) }
     var showHistory by rememberSaveable(state.room.id) { mutableStateOf(false) }
+    var page by rememberSaveable(state.room.id) { mutableStateOf("wheel") }
+    var economyStatus by remember(state.room.id) { mutableStateOf<EconomyStatus?>(null) }
+    var economyFailed by remember(state.room.id) { mutableStateOf(false) }
+    var retryEconomy by remember { mutableIntStateOf(0) }
+    LaunchedEffect(state.room.id, page, refresh, retryEconomy) {
+        if (page == "wheel") return@LaunchedEffect
+        economyFailed = false
+        try {
+            do {
+                val latest = loadEconomy()
+                economyStatus = latest
+                val rotation = latest.shopRotation
+                if (page != "shop" || rotation == null) break
+                kotlinx.coroutines.delay(rotation.endsInMs.coerceAtLeast(1))
+                economyStatus = latest.copy(shopRotation = null)
+            } while (true)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            economyFailed = true
+        }
+    }
     fun resolved(turn: RouletteSpin) = lastResult?.takeIf { it.first == turn.id }?.second ?: turn.result
     val pending = turns.filter { resolved(it) == null }
     val completed = turns.filter { resolved(it) != null }.asReversed()
@@ -102,7 +128,21 @@ internal fun RewardsScreen(state: RoomState, data: GameData, busy: Boolean,
                     style = MaterialTheme.typography.bodyMedium)
             }
         }
-        if (canShowWheel) {
+        item("reward-sections") {
+            val pages = listOf("wheel" to "RULETA", "shop" to "TIENDA", "objectives" to "RETOS", "games" to "JUEGOS")
+            Box(Modifier.horizontalScroll(rememberScrollState())) {
+                SmallTabs(pages.map { it.second }, pages.indexOfFirst { it.first == page }, CaseBlue, { pages[it].first }) { index ->
+                    page = pages[index].first
+                }
+            }
+        }
+        if (page != "wheel") {
+            item("economy") {
+                EconomyPanel(state, data, page, economyStatus, economyResult, economyFailed, busy,
+                    onRetry = { retryEconomy++ }, onClaim = onClaim)
+            }
+        }
+        if (page == "wheel" && canShowWheel) {
             item("wheel") {
                 Column(Modifier.fillMaxWidth().background(CaseBlue).border(3.dp, CaseInk).padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -151,7 +191,7 @@ internal fun RewardsScreen(state: RoomState, data: GameData, busy: Boolean,
                     }
                 }
             }
-        } else item("wheel-unavailable") {
+        } else if (page == "wheel") item("wheel-unavailable") {
             TextBox(Modifier.fillMaxWidth()) {
                 Text(when {
                     state.room.finished -> "El locke ha terminado."
@@ -170,7 +210,7 @@ internal fun RewardsScreen(state: RoomState, data: GameData, busy: Boolean,
         items(state.pendingRewards, key = { "edit-${it.id}" }) { record ->
             RewardRow(record, data)
         }
-        if (completed.isNotEmpty()) {
+        if (page == "wheel" && completed.isNotEmpty()) {
             item("history") {
                 RoomAction("HISTORIAL DE TIRADAS · ${completed.size}", "rewards-history", { showHistory = !showHistory },
                     Modifier.fillMaxWidth(), icon = { PixelArrow(GbaInk, showHistory, Modifier.size(10.dp, 12.dp)) })
@@ -180,7 +220,7 @@ internal fun RewardsScreen(state: RoomState, data: GameData, busy: Boolean,
                 RoomAction("MEDALLA ${entry.badge} · ${prizeNames[prize] ?: prize}", "history-${entry.id}", {
                     selected = entry.id
                     requested = null
-                    scope.launch { listState.animateScrollToItem(1) }
+                    scope.launch { listState.animateScrollToItem(2) }
                 }, Modifier.fillMaxWidth(), icon = { PrizeIcon(prize, 26) })
             }
         }

@@ -8,6 +8,8 @@ import kotlinx.serialization.json.putJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.Json
 
+private val rulesJson = Json { encodeDefaults = true }
+
 /** Vidas: `none`, `player` (cada jugador) o `group` (compartidas). */
 @Serializable
 data class LivesRule(val mode: String = "none", val count: Int = 0)
@@ -15,6 +17,52 @@ data class LivesRule(val mode: String = "none", val count: Int = 0)
 /** Nivel máximo: `free`, `leader` (as del próximo líder) o `fixed` (con `level`). */
 @Serializable
 data class LevelCapRule(val mode: String = "leader", val level: Int = 0)
+
+@Serializable
+data class CaptureRules(
+    val firstOnly: Boolean = true,
+    val duplicates: Boolean = true,
+    val shiny: Boolean = true,
+    val nicknames: Boolean = true,
+    val battleItems: Boolean = true,
+    val setMode: Boolean = false,
+    val notes: String = "",
+)
+
+@Serializable
+data class CoinRules(val badge: Int = 300, val capture: Int = 20)
+
+@Serializable
+data class ShopEntry(val item: String, val price: Int)
+
+@Serializable
+data class ShopRules(val open: Boolean = true, val items: List<ShopEntry> = defaultShopItems)
+
+val defaultShopItems = listOf(
+    ShopEntry("potion", 300), ShopEntry("rare-candy", 1200),
+    ShopEntry("revive", 1500), ShopEntry("mystery-egg", 3000),
+)
+
+@Serializable
+data class RoomRandomizer(
+    val seed: Int,
+    val wild: Boolean = false,
+    val starters: Boolean = false,
+    val version: Int = 1,
+    val seedMode: String = "shared",
+    val settings: String? = null,
+) {
+    val personal: Boolean get() = seedMode == "personal"
+}
+
+@Serializable
+data class SideRewards(
+    val missions: Boolean = true,
+    val daily: Boolean = true,
+    val scratch: Boolean = true,
+    val gacha: Boolean = true,
+    val gachaPrice: Int = 400,
+)
 
 /**
  * Reglamento resuelto por el servidor (`rooms.rules`).
@@ -28,6 +76,12 @@ data class Rules(
     val ending: String = "hall_of_fame",
     val afterBadge: String = "roulette",
     val roulette: List<RouletteSlot> = emptyList(),
+    val captureRules: CaptureRules = CaptureRules(),
+    val coins: CoinRules = CoinRules(),
+    val shop: ShopRules = ShopRules(),
+    val sideRewards: SideRewards = SideRewards(),
+    val noLegendaries: Boolean = true,
+    val randomizer: RoomRandomizer? = null,
 )
 
 @Serializable
@@ -56,16 +110,28 @@ data class RulesChoice(
     val afterBadge: String? = null,
     val roulette: List<RouletteSlot>? = null,
     val resetPreset: Boolean = false,
+    val captureRules: CaptureRules? = null,
+    val coins: CoinRules? = null,
+    val shop: ShopRules? = null,
+    val sideRewards: SideRewards? = null,
+    val noLegendaries: Boolean? = null,
+    val randomizer: RoomRandomizer? = null,
 ) {
     fun toJson(): JsonObject = buildJsonObject {
         put("preset", preset.id)
         if (resetPreset) put("resetPreset", true)
+        randomizer?.let { put("randomizer", rulesJson.encodeToJsonElement(it)) }
         putJsonObject("overrides") {
             lives?.let { putJsonObject("lives") { put("mode", it.mode); put("count", it.count) } }
             levelCap?.let { putJsonObject("levelCap") { put("mode", it.mode); put("level", it.level) } }
             ending?.let { put("ending", it) }
             afterBadge?.let { put("afterBadge", it) }
-            roulette?.let { put("roulette", Json.encodeToJsonElement(it)) }
+            roulette?.let { put("roulette", rulesJson.encodeToJsonElement(it)) }
+            captureRules?.let { put("captureRules", rulesJson.encodeToJsonElement(it)) }
+            coins?.let { put("coins", rulesJson.encodeToJsonElement(it)) }
+            shop?.let { put("shop", rulesJson.encodeToJsonElement(it)) }
+            sideRewards?.let { put("sideRewards", rulesJson.encodeToJsonElement(it)) }
+            noLegendaries?.let { put("noLegendaries", it) }
         }
     }
 }
