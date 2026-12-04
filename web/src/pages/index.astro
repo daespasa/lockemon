@@ -2,40 +2,42 @@
 import Base from "../layouts/Base.astro";
 import "../styles/home.css";
 import Phone from "../components/Phone.astro";
+import RouteScene from "../components/RouteScene.astro";
+import TrailSprite from "../components/TrailSprite.astro";
 import BetaPanel from "../components/BetaPanel.astro";
 import { chapterIcons } from "../lib/pixels";
 
 const steps = [
-  { title: "Crea la sala", text: "Poned las reglas y pasa el código a tus amigos." },
-  { title: "Jugad en paralelo", text: "Jugad en móvil con vuestra copia de Esmeralda." },
+  { title: "Crea la sala", text: "Poned las reglas y compartid el código." },
+  { title: "Jugad en paralelo", text: "Cada uno juega en su móvil con su copia de Esmeralda." },
   { title: "Guarda en el juego", text: "El Diario recoge capturas, muertos y medallas." },
 ];
 const features = [
-  { title: "Diario en directo", media: "diario", alt: "Diario de Los de Hoenn con sus entrenadores y los últimos eventos.", text: "Lucía guarda y su Zigzagoon sale en el Diario del grupo." },
-  { title: "Reglamento y vidas", media: "reglamento", alt: "Pantalla de reglamento con vidas, nivel máximo y final del locke.", text: "Elegid un reglamento o ajustad las reglas. Lockemon lleva las vidas y el progreso." },
-  { title: "Premios por medalla", media: "ruleta", alt: "Pantalla de la ruleta de premios.", text: "Si el reglamento activa la ruleta, cada medalla nueva te da una tirada." },
-  { title: "Recompensas del admin", media: "recompensa", alt: "Selector de recompensas con objetos, Pokémon y huevos.", text: "El admin puede mandar objetos, Pokémon o huevos. Quedan pendientes hasta que abras el juego en Lockemon." },
-  { title: "Mapa y ficha", media: "entrenador", alt: "Ficha de entrenador de la sala de ejemplo.", text: "Mira por dónde va el grupo en Hoenn y consulta las medallas de cada entrenador." },
-  { title: "Mundo Locke", media: "mundo", alt: "Mundo Locke con la sala de ejemplo.", text: "Únete a una sala pública, guarda un código para tu grupo o empieza un reto individual." },
-  { title: "Tu emulador", media: "emulador", alt: "Menú de opciones para elegir emulador.", text: "Juega con el emulador integrado o usa el tuyo e importa tu guardado para actualizar el Diario." },
+  { title: "Diario en directo", media: "diario", height: 444, video: true, alt: "Diario de Los de Hoenn con las capturas y medallas del grupo.", text: "Lucía guarda y su Zigzagoon sale en el Diario del grupo." },
+  { title: "Reglamento y vidas", media: "reglamento", height: 308, alt: "Reglamento con vidas, nivel máximo y final del locke.", text: "Elegid un reglamento o ajustad las reglas. Lockemon lleva las vidas y el progreso." },
+  { title: "Premios por medalla", media: "ruleta", height: 370, video: true, alt: "Ruleta de premios.", text: "Si el reglamento activa la ruleta, cada medalla nueva te da una tirada." },
+  { title: "Recompensas del admin", media: "recompensa", height: 384, alt: "Selector de recompensas con objetos, Pokémon y huevos.", text: "El admin puede mandar objetos, Pokémon o huevos. Quedan pendientes hasta que abras el juego en Lockemon." },
+  { title: "Mapa y ficha", media: "entrenador", height: 450, alt: "Ficha de entrenador con sus estadísticas.", text: "Mira por dónde va el grupo en Hoenn y consulta las medallas de cada entrenador." },
+  { title: "Mundo Locke", media: "mundo", height: 218, alt: "Mundo Locke con la sala de ejemplo.", text: "Únete a una sala pública, guarda un código para tu grupo o empieza un reto individual." },
+  { title: "Tu emulador", media: "jugando", width: 900, height: 354, alt: "El profesor Abedul y Lotad en Pokémon Esmeralda, con los mandos del emulador de Lockemon a los lados.", text: "Juega con el emulador integrado o usa el tuyo e importa tu guardado para actualizar el Diario." },
 ] as const;
 const chapters = [
-  { id: "diario", label: "Diario", title: "Cada guardado cuenta.", screens: [features[0], features[4]] },
-  { id: "partida", label: "Partida", title: "Jugad con vuestras reglas.", screens: [features[1], features[6]] },
-  { id: "premios", label: "Premios", title: "Una medalla, una tirada.", screens: [features[2]] },
-  { id: "admin", label: "Admin", title: "Organiza tu sala.", screens: [features[3], features[5]] },
+  { id: "diario", label: "Diario", title: "Cada guardado cuenta.", scene: "lookout", screens: [features[0], features[4]] },
+  { id: "partida", label: "Partida", title: "Jugad con vuestras reglas.", scene: "graveyard", screens: [features[1], features[6]] },
+  { id: "premios", label: "Premios", title: "Una medalla, una tirada.", scene: "gym", screens: [features[2]] },
+  { id: "admin", label: "Admin", title: "Organiza tu sala.", scene: "league", screens: [features[3], features[5]] },
 ] as const;
 ---
 <Base
-  title="Lockemon: juega tus lockes con tus amigos"
-  description="Crea una sala con tus amigos y jugad el mismo locke a la vez en Esmeralda. Cada captura, cada muerto y cada medalla llega al móvil del resto."
+  title="Lockemon · Nuzlocke en grupo de Pokémon Esmeralda"
+  description="Juega un Nuzlocke de Pokémon Esmeralda en español con tus amigos en Android. Crea una sala, elegid las reglas y seguid las capturas y medallas en el Diario."
   path="/"
 >
-  <section class="hero" id="inicio">
-    <img class="hero-route" src="/media/ruta.webp" alt="" width="1280" height="854" />
+  <section class="hero" id="inicio" data-band="landscape">
+    <RouteScene scene="coast" priority />
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <h1>Juega tus lockes <span>con tus amigos.</span></h1>
+        <h1>Juega tus lockes con tus amigos.</h1>
         <p>Jugad en paralelo. El Diario apunta las capturas, los muertos y las medallas.</p>
         <div class="hero-actions">
           <a class="start-button" href="#beta">PULSA START <span class="visually-hidden">para ir a la beta</span></a>
@@ -44,27 +46,32 @@ const chapters = [
         <p class="compatibility">Android · Esmeralda en español</p>
       </div>
       <div class="hero-stage">
-        <Phone poster="/media/diario.webp" mp4="/media/diario.mp4" webm="/media/diario.webm" alt={features[0].alt} priority>
-          <span class="dispatch" slot="caption">
-            <span>Diario de ejemplo</span>
-            <strong>Lucía capturó a Zigzagoon.</strong>
-          </span>
-        </Phone>
+        <Phone poster="/media/jugando.webp" mp4="/media/jugando.mp4" webm="/media/jugando.webm"
+          alt={features[6].alt} width={features[6].width} height={features[6].height} caption="Emulador integrado" priority />
       </div>
+    </div>
+    <button class="scenery-toggle" type="button" data-scene-toggle
+      aria-label="Pausar animaciones de la página" title="Pausar animaciones de la página" hidden>
+      <span class="playback-glyph" aria-hidden="true"></span>
+    </button>
+  </section>
+
+  <section class="plain route" id="como-va" aria-labelledby="como-va-title" data-band="plain">
+    <div class="wrap section">
+      <div class="plain-heading">
+        <h2 id="como-va-title">Cómo va</h2>
+        <TrailSprite activity="tracks" />
+      </div>
+      <ol class="steps">
+        {steps.map(({ title, text }) => <li><div>
+          <h3>{title}</h3>
+          <p>{text}</p>
+        </div></li>)}
+      </ol>
     </div>
   </section>
 
-  <section class="wrap section route" id="como-va" aria-labelledby="como-va-title">
-    <h2 id="como-va-title">Cómo va</h2>
-    <ol class="steps">
-      {steps.map(({ title, text }) => <li><div>
-        <h3>{title}</h3>
-        <p class="step-copy" data-type><span>{text}</span><span aria-hidden="true">{text}</span></p>
-      </div></li>)}
-    </ol>
-  </section>
-
-  <section class="showcase" id="que-hace" aria-labelledby="que-hace-title">
+  <section class="showcase" id="que-hace" aria-labelledby="que-hace-title" data-band="landscape">
     <div class="wrap section">
       <h2 id="que-hace-title">El locke, a la vista.</h2>
       <div class="explorer" data-explorer>
@@ -78,68 +85,108 @@ const chapters = [
             </button>
           )}
         </div>
-        {chapters.map(({ id, title, screens }) =>
-          <div id={`capitulo-${id}`} data-chapter class={`chapter chapter-${id}`}>
+        <div class="chapter-stage">
+          {chapters.map(({ id, title, scene, screens }) =>
+          <div id={`capitulo-${id}`} data-chapter class={`scenic chapter chapter-${id}`}>
+            <RouteScene scene={scene} />
             <h3>{title}</h3>
             <div class="chapter-screens">
-              {screens.map(({ media, alt }) =>
-                <Phone poster={`/media/${media}.webp`} alt={alt}
-                  mp4={media === "ruleta" ? "/media/ruleta.mp4" : undefined}
-                  webm={media === "ruleta" ? "/media/ruleta.webm" : undefined} />)}
+              {screens.map((shot) =>
+                <Phone poster={`/media/${shot.media}.webp`} alt={shot.alt}
+                  width={"width" in shot ? shot.width : 344} height={shot.height}
+                  mp4={"video" in shot ? `/media/${shot.media}.mp4` : undefined}
+                  webm={"video" in shot ? `/media/${shot.media}.webm` : undefined} />)}
             </div>
             <dl class="chapter-notes">
               {screens.map(({ title, text }) => <div><dt>{title}</dt><dd>{text}</dd></div>)}
             </dl>
+            {id === "diario" && <div class="diario-map">
+              <Phone poster="/media/diario-mapa.webp" width={344} height={231}
+                alt="Mapa de Hoenn desplegado en el Diario, con las ubicaciones de los entrenadores y el acceso a Ver rutas." />
+            </div>}
           </div>)}
+        </div>
       </div>
     </div>
   </section>
 
-  <div class="wrap backstory">
+  <div class="plain backstory-scene" data-band="plain">
+    <div class="wrap backstory">
     <section class="section supporting" id="proyecto" aria-labelledby="proyecto-title">
-      <h2 id="proyecto-title">El proyecto</h2>
-      <p>Un locke entre amigos acaba repartido entre una hoja de cálculo y las capturas del grupo de WhatsApp. Lockemon junta las reglas y lo que pasa en cada partida en un Diario.</p>
-      <p>Lo hacemos por afición. Es gratis, sin anuncios ni pagos. Cada jugador pone su copia del juego.</p>
+      <div class="plain-heading">
+        <h2 id="proyecto-title">El proyecto</h2>
+        <TrailSprite activity="code" />
+      </div>
+      <p>Hicimos Lockemon para que el progreso del grupo no quedara repartido entre capturas y hojas de cálculo.</p>
+      <p>Lo hacemos por afición. Es gratis, sin anuncios ni pagos.</p>
     </section>
 
     <section class="section supporting" id="lo-que-viene" aria-labelledby="lo-que-viene-title">
-      <h2 id="lo-que-viene-title">Lo que viene</h2>
+      <div class="plain-heading">
+        <h2 id="lo-que-viene-title">Novedades de la beta</h2>
+        <TrailSprite activity="training" />
+      </div>
+      <p>Disponible en Lockemon 0.2.4 para Android.</p>
+      <ul class="roadmap">
+        <li>
+          <p><strong>Tienda y retos</strong></p>
+          <p>Cada sala tiene una tienda fija y dos ofertas que cambian cada 24 horas. Completa misiones por medallas, acepta el reto diario de captura o prueba el rasca y gana y el gachapón de huevos. Los objetos y huevos se aplican al volver al emulador integrado.</p>
+        </li>
+        <li>
+          <p><strong>Reglamento avanzado</strong></p>
+          <p>El admin puede ajustar las reglas de captura y combate, añadir normas de la sala y configurar monedas, precios y premios.</p>
+        </li>
+        <li>
+          <p><strong>Randomizado de Esmeralda</strong></p>
+          <p>Cuatro presets editables (Original, Rutas e iniciales, Entrenadores y Liga y Caos) e importación y exportación de archivos .rnqs de Universal Pokémon Randomizer ZX 4.6.1.</p>
+          <p>Con semilla compartida, todos tendréis las mismas opciones de inicial y tablas de encuentros. Con una semilla por jugador, cada uno tendrá su propia ROM y podrá retomarla al volver.</p>
+        </li>
+      </ul>
+      <h3>Lo que viene</h3>
       <ul class="roadmap">
         <li>Torneos y combates entre los Pokémon que sobrevivan al locke.</li>
-        <li>ROM randomizada con una semilla común para la sala.</li>
         <li>Más juegos de GBA y, después, de DS.</li>
         <li>Publicación en Google Play.</li>
       </ul>
     </section>
 
     <section class="section supporting" id="equipo" aria-labelledby="equipo-title">
-      <h2 id="equipo-title">Equipo</h2>
+      <div class="plain-heading">
+        <h2 id="equipo-title">Equipo</h2>
+        <TrailSprite activity="partners" />
+      </div>
       <p><a href="https://github.com/daespasa">Daniel Espasa</a> mantiene Lockemon. El código está en el <a href="https://github.com/daespasa/lockemon">repositorio de GitHub</a>.</p>
       <p>Si quieres echar una mano, <a href="mailto:daespasa@gmail.com">escríbeme</a>.</p>
     </section>
 
+    </div>
   </div>
 
-  <section class="beta-section" id="beta" aria-labelledby="beta-title">
+  <section class="scenic beta-section" id="beta" aria-labelledby="beta-title" data-band="landscape">
+    <RouteScene scene="center" />
     <div class="wrap beta-grid">
       <h2 id="beta-title">Beta para Android</h2>
       <BetaPanel />
     </div>
   </section>
 
-  <section class="wrap section common-questions" id="preguntas" aria-labelledby="preguntas-title">
-    <h2 id="preguntas-title">Preguntas</h2>
-    <dl class="questions">
+  <section class="plain faq-scene" id="preguntas" aria-labelledby="preguntas-title" data-band="plain">
+    <div class="wrap section common-questions">
+      <div class="plain-heading">
+        <h2 id="preguntas-title">Preguntas</h2>
+        <TrailSprite activity="nap" />
+      </div>
+      <dl class="questions">
       <div><dt>¿Incluye el juego?</dt><dd>Necesitas tu propia ROM de Pokémon Esmeralda en español (BPES).</dd></div>
       <div><dt>¿Hay versión para iOS?</dt><dd>Lockemon está disponible para Android.</dd></div>
       <div><dt>¿Es oficial?</dt><dd>Es un proyecto de fans independiente de Nintendo, Game Freak, Creatures y The Pokémon Company.</dd></div>
       <div><dt>¿Qué pasa con mi partida?</dt><dd>Lockemon lee tu guardado para actualizar el Diario. Si aceptas una recompensa, la aplica al guardado desde el emulador integrado.</dd></div>
       <div><dt>¿Por qué un APK?</dt><dd>La beta se instala desde aquí. La publicación en la tienda queda para más adelante.</dd></div>
-    </dl>
+      </dl>
+    </div>
   </section>
 </Base>
 
 <script>
   import "../scripts/chapters.js";
-  import "../scripts/typewriter.js";
 </script>

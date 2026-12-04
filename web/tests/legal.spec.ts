@@ -1,20 +1,23 @@
 import { test, expect } from "@playwright/test";
 
-const pages = [["Aviso legal", "/aviso-legal"], ["Privacidad", "/privacidad"],
-  ["Condiciones", "/condiciones"], ["Cookies", "/cookies"]] as const;
+const pages = [["Aviso legal", "/aviso-legal/"], ["Privacidad", "/privacidad/"],
+  ["Condiciones", "/condiciones/"], ["Cookies", "/cookies/"]] as const;
 
 test("legal pages exist and link from footer", async ({ page }) => {
   for (const [label, path] of pages) {
     await page.goto("/");
-    await page.locator("footer").getByRole("link", { name: label, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`${path}/?$`));
+    const link = page.locator("footer").getByRole("link", { name: label, exact: true });
+    await expect(link).toHaveAttribute("href", path);
+    await link.click();
+    await expect(page).toHaveURL((url) => url.pathname === path);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://lockemon.es" + path);
     await expect(page.locator("h1")).toHaveCount(1);
     await expect(page.getByText("Última actualización: 3 de diciembre de 2026")).toBeVisible();
   }
 });
 
 test("privacy names controller and contact", async ({ page }) => {
-  await page.goto("/privacidad");
+  await page.goto("/privacidad/");
   await expect(page.locator("main")).toContainText("Daniel Espasa");
   await expect(page.locator("main").getByRole("link", { name: "daespasa@gmail.com" }).first()).toBeVisible();
 });

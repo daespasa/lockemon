@@ -68,6 +68,14 @@ a:hover { text-decoration-color: var(--partida); }
 .skip:focus { top: 8px; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.playback-glyph {
+  display: block;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  clip-path: polygon(0 0, 32% 0, 32% 100%, 0 100%, 0 0, 68% 0, 100% 0, 100% 100%, 68% 100%, 68% 0);
+}
+[data-paused] > .playback-glyph { background: currentColor; clip-path: var(--pixel-pointer); }
 
 /* ---- Ventanas ---------------------------------------------------------- */
 
