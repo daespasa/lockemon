@@ -7,13 +7,30 @@ test("seo head", async ({ page }) => {
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/og\.png$/);
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
   await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page).toHaveTitle(/^Lockemon · Nuzlocke en grupo/);
   expect((await page.title()).length).toBeLessThan(60);
   const desc = await page.locator('meta[name="description"]').getAttribute("content");
   expect(desc!.length).toBeGreaterThanOrEqual(120);
   expect(desc!.length).toBeLessThanOrEqual(160);
   const ld = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() ?? "");
-  expect(ld["@type"]).toBe("SoftwareApplication");
-  expect(ld.offers.price).toBe("0");
+  expect(ld["@graph"]).toEqual(expect.arrayContaining([
+    { "@type": "WebSite", name: "Lockemon", url: "https://lockemon.es/" },
+    expect.objectContaining({ "@type": "SoftwareApplication", offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" } }),
+  ]));
+
+  const icon = page.locator('link[rel="icon"]');
+  await expect(icon).toHaveAttribute("sizes", "96x96");
+  const image = await page.request.get(await icon.getAttribute("href") ?? "");
+  expect(image.ok()).toBe(true);
+  expect(image.headers()["content-type"]).toBe("image/png");
+  const dimensions = await page.evaluate(async () => {
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')!;
+    const image = new Image();
+    image.src = icon.href;
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  });
+  expect(dimensions).toEqual([96, 96]);
 });
 
 test("home has no third-party requests", async ({ page, baseURL }) => {
@@ -43,7 +60,14 @@ test("sections present", async ({ page }) => {
 test("roadmap features are not advertised as available", async ({ page }) => {
   await page.goto("/");
   const claims = await page.locator("main section:not(#lo-que-viene):not(#preguntas)").allTextContents();
-  expect(claims.join(" ")).not.toMatch(/\b(?:torneo\w*|combate\w*|randomiz\w*|iOS|Google Play)\b/i);
+  expect(claims.join(" ")).not.toMatch(/\b(?:torneo\w*|combate\w*|randomiz\w*|iOS|Google Play|gachapón|rasca y gana|reto diario)\b/i);
+  const roadmap = page.locator("#lo-que-viene");
+  await expect(roadmap).toContainText("Disponible en Lockemon 0.2.4 para Android.");
+  await expect(roadmap.getByText("Tienda y retos", { exact: true })).toBeVisible();
+  await expect(roadmap.getByText("Reglamento avanzado", { exact: true })).toBeVisible();
+  const randomizer = roadmap.locator("li").filter({ hasText: "Randomizado de Esmeralda" });
+  await expect(randomizer).toContainText(".rnqs");
+  await expect(randomizer).toContainText("semilla por jugador");
 });
 
 test("reduced motion shows posters", async ({ page }) => {
@@ -51,6 +75,76 @@ test("reduced motion shows posters", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#inicio .phone img")).toBeVisible();
   await expect(page.locator("video")).toHaveCount(0);
+  await expect(page.locator("[data-route-scene][data-running]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Pausar animaciones de la página" })).toBeHidden();
+});
+
+test("the hero scenery and video controls pause independently by keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const scene = page.locator("#inicio [data-route-scene]");
+  const hero = page.locator("#inicio");
+  const player = page.locator("#inicio .phone");
+  const video = player.locator("video");
+  await expect(scene).toHaveAttribute("data-running", "");
+  await expect(video).toHaveJSProperty("paused", false);
+  const sceneryToggle = hero.getByRole("button", { name: "Pausar animaciones de la página" });
+  await expect(sceneryToggle).toHaveText("");
+  await sceneryToggle.focus();
+  await sceneryToggle.press("Enter");
+  await expect(page.locator("[data-route-scene][data-running]")).toHaveCount(0);
+  await expect(video).toHaveJSProperty("paused", false);
+  await hero.getByRole("button", { name: "Reanudar animaciones de la página" }).press("Enter");
+  await expect(scene).toHaveAttribute("data-running", "");
+  const videoToggle = player.getByRole("button", { name: "Pausar vídeo" });
+  await videoToggle.press("Space");
+  await expect(video).toHaveJSProperty("paused", true);
+  await expect(scene).toHaveAttribute("data-running", "");
+  await player.getByRole("button", { name: "Reproducir vídeo" }).press("Space");
+  await expect(video).toHaveJSProperty("paused", false);
+  const graveyard = page.locator('#capitulo-partida [data-route-scene="graveyard"]');
+  await expect(graveyard).not.toHaveAttribute("data-running");
+  await page.getByRole("tab", { name: "Partida" }).click();
+  await page.locator("#capitulo-partida").scrollIntoViewIfNeeded();
+  await expect(graveyard).toHaveAttribute("data-running", "");
+});
+
+test("illustrated sections alternate with plain sections and backgrounds are unique", async ({ page }) => {
+  await page.goto("/");
+  const bands = await page.locator("main > [data-band]").evaluateAll((sections) => sections.map((section) => ({
+    style: section.getAttribute("data-band"),
+    sprites: section.querySelectorAll('[data-route-scene="visitor"]').length,
+    backgrounds: Array.from(section.querySelectorAll<HTMLImageElement>(".terrain-art")).map((art) => art.getAttribute("src")),
+  })));
+  expect(bands.map((band) => band.style)).toEqual(["landscape", "plain", "landscape", "plain", "landscape", "plain"]);
+  expect(bands.filter((band) => band.style === "plain").map((band) => band.sprites)).toEqual([1, 3, 1]);
+  for (const band of bands) {
+    if (band.style === "plain") {
+      expect(band.backgrounds).toEqual([]);
+    } else {
+      expect(band.backgrounds.length).toBeGreaterThan(0);
+    }
+  }
+  const backgrounds = bands.flatMap((band) => band.backgrounds);
+  expect(new Set(backgrounds).size).toBe(backgrounds.length);
+});
+
+test("the chapters keep their size while tabs and clips change", async ({ page }) => {
+  for (const width of [360, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const stage = page.locator(".chapter-stage");
+    const tablist = page.getByRole("tablist");
+    await tablist.waitFor();
+    await stage.scrollIntoViewIfNeeded();
+    const height = await stage.evaluate((element) => element.clientHeight);
+    for (const tab of await tablist.getByRole("tab").all()) {
+      await tab.click();
+      await expect(page.getByRole("tabpanel")).toHaveCount(1);
+      expect(await stage.evaluate((element) => element.clientHeight)).toBe(height);
+    }
+  }
 });
 
 test("copy has no exclamation runs", async ({ page }) => {
@@ -68,11 +162,13 @@ test("all posters load", async ({ page }) => {
   for (const tab of await tabs.all()) {
     await tab.click();
     const panel = page.getByRole("tabpanel");
-    for (const poster of await panel.locator("img").all()) {
+    for (const poster of await panel.locator(".phone img").all()) {
       await poster.scrollIntoViewIfNeeded();
       await expect.poll(() => poster.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     }
   }
+  await page.getByRole("tab", { name: "Diario" }).click();
+  await expect(page.getByRole("img", { name: /Mapa de Hoenn desplegado en el Diario/ })).toBeVisible();
 });
 
 test("chapters support keyboard navigation", async ({ page }) => {

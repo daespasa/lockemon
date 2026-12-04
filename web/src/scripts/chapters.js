@@ -11,9 +11,11 @@ for (const explorer of document.querySelectorAll("[data-explorer]")) {
       tab.setAttribute("aria-selected", String(current));
       tab.tabIndex = current ? 0 : -1;
       panels[position].hidden = !current;
+      panels[position].inert = !current;
       panels[position].toggleAttribute("data-entered", current && selected !== undefined && selected !== index);
     });
     selected = index;
+    explorer.dispatchEvent(new Event("chapterchange"));
     if (focus) tabs[index].focus();
   }
 
@@ -37,5 +39,6 @@ for (const explorer of document.querySelectorAll("[data-explorer]")) {
     });
   });
   select(0);
+  explorer.setAttribute("data-enhanced", "");
   menu.hidden = false;
 }

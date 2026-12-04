@@ -1,0 +1,121 @@
+---
+type Activity = "tracks" | "code" | "training" | "partners" | "nap";
+interface Props { activity: Activity }
+const { activity } = Astro.props;
+const candidates = {
+  tracks: ["zigzagoon", "shroomish"],
+  code: ["porygon"],
+  training: ["makuhita"],
+  partners: ["plusle"],
+  nap: ["snorlax"],
+}[activity];
+---
+<div class:list={["field-visitor", activity]} data-route-scene="visitor"
+  data-sprites={candidates.length > 1 ? candidates.join(" ") : undefined} aria-hidden="true">
+  <img src={`/media/escenas/${candidates[0]}.webp`} alt="" loading="lazy" />
+  {activity === "partners" && <img class="partner" src="/media/escenas/minun.webp" alt="" loading="lazy" />}
+  <span class="visitor-effect">{activity === "nap" ? "z Z" : ""}</span>
+</div>
+
+<script>
+  for (const scene of document.querySelectorAll<HTMLElement>("[data-sprites]")) {
+    const sprites = scene.dataset.sprites?.split(" ") ?? [];
+    const selected = sprites[Math.floor(Math.random() * sprites.length)];
+    const image = scene.querySelector("img");
+    if (image && selected) image.src = `/media/escenas/${selected}.webp`;
+  }
+</script>
+
+<style>
+  .field-visitor {
+    flex: none;
+    width: clamp(68px, 12vw, 132px);
+    height: 62px;
+    position: relative;
+    isolation: isolate;
+  }
+  .field-visitor img {
+    width: clamp(34px, 5vw, 58px);
+    max-height: 55px;
+    object-fit: contain;
+    object-position: center bottom;
+    position: absolute;
+    inset-inline-start: 27%;
+    bottom: 4px;
+    image-rendering: pixelated;
+    filter: drop-shadow(2px 3px #29482b45);
+  }
+  .visitor-effect {
+    position: absolute;
+    color: #496149;
+  }
+  .field-visitor :is(img, .visitor-effect) { animation-play-state: paused; }
+  .field-visitor[data-running] :is(img, .visitor-effect) { animation-play-state: running; }
+  .tracks img { animation: nose-trail 6.8s steps(10, end) infinite paused; }
+  .tracks .visitor-effect {
+    left: 10%;
+    bottom: 2px;
+    width: 4px;
+    height: 3px;
+    background: #536f4799;
+    animation: trace 6.8s steps(6, end) infinite paused;
+  }
+  .tracks .visitor-effect::before, .tracks .visitor-effect::after {
+    content: "";
+    position: absolute;
+    width: 4px;
+    height: 3px;
+    background: inherit;
+  }
+  .tracks .visitor-effect::before { left: 11px; top: -4px; }
+  .tracks .visitor-effect::after { left: 21px; top: 1px; }
+  .training img { animation: hop 4.8s steps(12, end) infinite paused; }
+  .training .visitor-effect {
+    left: 42%;
+    bottom: 0;
+    width: 26%;
+    height: 9px;
+    border-radius: 50%;
+    background: #45633b43;
+    animation: hop-shadow 4.8s steps(12, end) infinite paused;
+    z-index: -1;
+  }
+  .code img { animation: check-in 5s steps(10, end) infinite paused; }
+  .code .visitor-effect {
+    left: 18%;
+    bottom: 9px;
+    width: 58%;
+    height: 2px;
+    background: #527d65;
+    animation: scan 5s steps(10, end) infinite paused;
+    opacity: .16;
+  }
+  .partners img { inset-inline-start: 13%; width: 43%; animation: cheer 4s steps(9, end) infinite paused; }
+  .partners .partner { inset-inline-start: 52%; animation-delay: -.6s; }
+  .nap img { animation: breathe 3s steps(6, end) infinite paused; transform-origin: center bottom; }
+  .nap .visitor-effect {
+    inset-inline-end: 4px;
+    top: 0;
+    font: 24px / 1 var(--pixel);
+    animation: snooze 3s steps(8, end) infinite paused;
+  }
+
+  @keyframes nose-trail {
+    0%, 100% { transform: translateX(-24%); }
+    30% { transform: translate(20%, -6%); }
+    50%, 70% { transform: translateX(45%) rotate(6deg); }
+    82% { transform: translateX(32%) scaleX(-1); }
+  }
+  @keyframes trace { 0%, 100% { opacity: .13; } 55%, 75% { opacity: .8; } }
+  @keyframes hop { 0%, 22%, 62%, 100% { transform: none; } 38% { transform: translate(20%, -30%); } 77% { transform: translate(-15%, -18%); } }
+  @keyframes hop-shadow { 0%, 22%, 62%, 100% { transform: none; opacity: .75; } 38%, 77% { transform: scaleX(.7); opacity: .36; } }
+  @keyframes check-in { 0%, 100% { transform: translateY(0); } 36%, 65% { transform: translateY(-13%); } }
+  @keyframes scan { 0%, 18%, 100% { opacity: 0; transform: translateY(0); } 28% { opacity: .7; } 63%, 80% { opacity: 0; transform: translateY(-27px); } }
+  @keyframes cheer { 0%, 20%, 62%, 100% { transform: none; } 36%, 49% { transform: translateY(-23%); } }
+  @keyframes breathe { 50% { transform: scaleY(.95); } }
+  @keyframes snooze { 0% { opacity: 0; transform: translateY(6px); } 30% { opacity: 1; } 90%, 100% { opacity: 0; transform: translate(4px, -12px); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .field-visitor :is(img, .visitor-effect) { animation-name: none; }
+  }
+</style>

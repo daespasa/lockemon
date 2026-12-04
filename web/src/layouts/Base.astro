@@ -7,17 +7,22 @@ interface Props { title: string; description: string; path: string }
 const { title, description, path } = Astro.props;
 const site = "https://lockemon.es";
 const url = site + path;
-const app = path === "/" && {
+const structuredData = path === "/" && {
   "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Lockemon",
-  operatingSystem: "Android",
-  applicationCategory: "GameApplication",
-  url: site + "/",
-  inLanguage: "es",
-  description,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-  author: { "@type": "Person", name: "Daniel Espasa", url: "https://github.com/daespasa" },
+  "@graph": [
+    { "@type": "WebSite", name: "Lockemon", url },
+    {
+      "@type": "SoftwareApplication",
+      name: "Lockemon",
+      operatingSystem: "Android",
+      applicationCategory: "GameApplication",
+      url,
+      inLanguage: "es",
+      description,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+      author: { "@type": "Person", name: "Daniel Espasa", url: "https://github.com/daespasa" },
+    },
+  ],
 };
 ---
 <!doctype html>
@@ -29,7 +34,7 @@ const app = path === "/" && {
     <meta name="description" content={description} />
     <link rel="canonical" href={url} />
     <meta name="theme-color" content="#112d29" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96" />
     <link rel="preload" href="/fonts/emerald_pixel_vector.woff2" as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_ES" />
@@ -44,7 +49,7 @@ const app = path === "/" && {
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={site + "/og.png"} />
-    {app && <script type="application/ld+json" set:html={JSON.stringify(app)} />}
+    {structuredData && <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />}
   </head>
   <body>
     <a class="skip" href="#contenido">Saltar al contenido</a>

@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 
-const pages = ["/", "/aviso-legal", "/privacidad", "/condiciones", "/cookies"];
+const pages = ["/", "/aviso-legal/", "/privacidad/", "/condiciones/", "/cookies/"];
 
 export const GET: APIRoute = ({ site }) => new Response(
   `<?xml version="1.0" encoding="UTF-8"?>
