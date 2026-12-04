@@ -275,6 +275,13 @@ Trabajo local en `beta/economia-random-reglamento` (`../lockemon-beta-funciones`
 - Pasaron 209 pruebas de Android y 66 de core-gen3. Se omitió una prueba de cada módulo por falta de un SAV real. Compose comprobó el preset, la modificación de una regla y la elección de semillas individuales.
 - Los cambios quedan en la rama local. Falta el recorrido manual en un móvil y la publicación de la beta.
 
+## Beta 0.2.4 publicada · 4 de diciembre de 2026
+
+- Android (`versionCode` 7) incorpora la economía de sala con ofertas cada 24 horas, misiones, reto diario, rasca y gana y gachapón. Los administradores pueden editar el reglamento avanzado. El randomizado ZX ofrece presets editables y semillas comunes o individuales.
+- Publicada en [lockemon.es](https://lockemon.es/#beta) y en la [release pública v0.2.4](https://github.com/daespasa/lockemon/releases/tag/v0.2.4) desde `b4ebb1a`. El repositorio es público y la web enlaza el [archivo de fuentes de la versión](https://lockemon.es/fuentes/lockemon-0.2.4-fuentes.tar.gz).
+- Migración 15 ensayada en una copia de producción y aplicada en el VPS. Copia previa en `/var/backups/lockemon/release-0.2.4.XbudlcMy`. La API pública anuncia el APK 0.2.4 con el SHA-256 `ff591e4dde4b4de994faa6fb2521c5178d47d3bca5ac6e62a8962758aaaa8251`. La landing pública se verificó contra el HTML compilado y con dos pruebas Playwright.
+- La compilación de release pasó R8 y lint. Firma cotejada con 0.2.3. En Android virtual se instaló 0.2.3, se actualizó sobre ella a 0.2.4 y se comprobó el arranque. Queda probar en móvil físico la compra y su aplicación a un guardado, y la entrada de dos jugadores en una sala randomizada.
+
 ## Contratos para las siguientes tareas
 
 - Reglamento (`rooms.rules`, versión 1): lo resuelve `server/pb_hooks/lib/rules.js` a partir de `{ preset, overrides }`. Reglamentos de serie `tranquila`, `clasico` (por defecto) y `altomando`. Claves: `lives {mode none|player|group, count}`, `levelCap {mode free|leader|fixed, level}`, `ending hall_of_fame|admin`, `afterBadge`, `eggEvery`, `randomMonEvery`, `noLegendaries`, `coins`, `shop`, `roulette`. Un override desconocido o fuera de rango da 400 con `rules.<campo>`.
