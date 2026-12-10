@@ -151,9 +151,12 @@ class RoomRepositoryTest {
     }
 
     @Test
-    fun joinPostsInviteCode() = runBlocking {
+    fun joinPostsInviteCodeAndGen3Capability() = runBlocking {
         assertEquals(roomId, repository.join("ABC123"))
-        assertEquals(buildJsonObject { put("invite_code", "ABC123") }, Json.parseToJsonElement(checkNotNull(joinBody)))
+        assertEquals(buildJsonObject {
+            put("invite_code", "ABC123")
+            put("gen3", true)
+        }, Json.parseToJsonElement(checkNotNull(joinBody)))
     }
 
     @Test

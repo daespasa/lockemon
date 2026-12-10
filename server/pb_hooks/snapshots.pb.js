@@ -58,8 +58,8 @@ onRecordCreateExecute((e) => {
         const history = json(member.get("caught_locations"));
         const caught = new Set(history && history.trainer === trainer ? history.locations : []);
         // Los iniciales en Ruta 101 y Castform en Ruta 119 son regalos, aunque compartan el formato de origen.
-        const isRouteGift = (mon) => (mon.metLocation === 16 && mon.species >= 277 && mon.species <= 285)
-          || (mon.metLocation === 34 && mon.species === 385);
+        const isRouteGift = (mon) => (game === "emerald-es" || game.startsWith("BPE")) && ((mon.metLocation === 16 && mon.species >= 277 && mon.species <= 285)
+          || (mon.metLocation === 34 && mon.species === 385));
         const consider = (mon) => {
           if (mon && !mon.isEgg && Number.isInteger(mon.otId) && mon.otId === trainer
               && Number.isInteger(mon.metLevel) && mon.metLevel > 0 && mon.metLevel <= 100

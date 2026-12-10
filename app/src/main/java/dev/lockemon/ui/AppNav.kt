@@ -419,7 +419,10 @@ private fun AppBody(
         if (uri != null && room != null && me != null) act {
             val target = externalTarget()
             val options = room.rules?.randomizer
-            val base = requireRom(importer.import(uri, if (options == null) room.romSha1 else EmeraldRandomizer.BASE_SHA1)).file
+            val base = requireRom(importer.import(
+                uri, if (options == null) room.romSha1 else EmeraldRandomizer.BASE_SHA1,
+                legacyRoom = options == null && room.game == "emerald-es",
+            )).file
             val rom = prepareRoomRom(base, room, me.memberId)
             startWithRom(rom, me, target)
         }

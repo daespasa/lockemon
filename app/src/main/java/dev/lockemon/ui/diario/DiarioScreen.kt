@@ -214,7 +214,7 @@ fun DiarioScreen(
                 }
                 item("routes") {
                     MenuWindow(buildList {
-                        add(MenuOption("VER RUTAS", "member-routes") {
+                        if (hasEmeraldMap) add(MenuOption("VER RUTAS", "member-routes") {
                             selected = null
                             routesFor = member.memberId
                         })
@@ -251,7 +251,7 @@ fun DiarioScreen(
     if (recipient != null && onGift != null) {
         GiftSheet(data, recipient.name.ifBlank { "Entrenador" }, { onGift(recipient.memberId, it) }, { givingTo = null })
     }
-    if (routeTrainer != null) RoutesDialog(routeTrainer, data) { routesFor = null }
+    if (hasEmeraldMap && routeTrainer != null) RoutesDialog(routeTrainer, data) { routesFor = null }
 }
 
 @Composable

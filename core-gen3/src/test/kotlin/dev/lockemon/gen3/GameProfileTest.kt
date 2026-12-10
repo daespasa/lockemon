@@ -41,8 +41,9 @@ class GameProfileTest {
         val key = if (keyOffset == null) 0 else 0x55
         if (keyOffset != null) small[keyOffset] = key.toByte()
         large[money] = (100 xor key).toByte()
-        val sram = SaveBuilder.build(large, small, ByteArray(33744), rotation = 3, sectionSizes = sections)
-        assertNull(SaveFile.parse(sram))
+        val sram = SaveBuilder.build(
+            large, small, ByteArray(33744), rotation = 3, base = ByteArray(0x20000), sectionSizes = sections,
+        )
         val view = assertNotNull(SaveReader.read(sram, version) { GrowthRate.MEDIUM_FAST })
         assertEquals(1, view.badges)
         assertEquals(true, view.hallOfFame)

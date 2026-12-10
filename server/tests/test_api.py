@@ -435,6 +435,11 @@ class ApiTest(unittest.TestCase):
                 self.created.append(("rooms", room["room"]))
                 _, record = call("GET", f"/api/collections/rooms/records/{room['room']}", token=token)
                 self.assertEqual(record["game"], game)
+                if game == "BPEE":
+                    _, guest = self.user()
+                    invite = {"invite_code": room["invite_code"]}
+                    self.assertEqual(call("POST", "/api/lockemon/join", invite, guest)[0], 409)
+                    self.assertEqual(call("POST", "/api/lockemon/join", {**invite, "gen3": True}, guest)[0], 200)
                 summary = {"saveIndex": 3, **self.summary(badges=2, hall_of_fame=True)}
                 if game != "BPEE":
                     self.assertEqual(send_snapshot(token, room["member"], summary)[0], 400)

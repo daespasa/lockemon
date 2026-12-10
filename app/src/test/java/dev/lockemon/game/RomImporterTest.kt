@@ -55,6 +55,16 @@ class RomImporterTest {
     }
 
     @Test
+    fun legacyRoomCanReimportTheExactPreviouslyPinnedRom() = runBlocking {
+        val bytes = fixture("BPES")
+        val digest = sha1(bytes)
+        val importer = RomImporter(context, emptyMap())
+        assertEquals(ImportResult.WrongRom(digest), importer.import(uri(bytes), digest))
+        assertEquals(ImportResult.Ok(File(roms, "$digest.gba"), "BPES"),
+            importer.import(uri(bytes), digest, legacyRoom = true))
+    }
+
+    @Test
     fun importCopiesValidRom() = runBlocking {
         val bytes = fixture("BPRE")
         val digest = sha1(bytes)

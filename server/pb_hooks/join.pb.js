@@ -66,6 +66,9 @@ routerAdd("POST", "/api/lockemon/join", (e) => {
       "invite_code = {:code} && (mode = 'private' || mode = '')", "", 1, 0, { code });
     if (!rooms.length) throw new NotFoundError("Codigo de sala desconocido");
     const room = rooms[0];
+    if (room.getString("game") !== "emerald-es" && e.requestInfo().body.gen3 !== true) {
+      throw new ApiError(409, "Actualiza Lockemon para jugar en esta sala");
+    }
     out = { room: room.id, member: addMember(tx, room, e.auth.id).id };
   });
   return e.json(200, out);
@@ -79,6 +82,9 @@ routerAdd("POST", "/api/lockemon/world/{id}/join", (e) => {
       "id = {:id} && mode = 'public' && status = 'playing'", "", 1, 0, { id: e.request.pathValue("id") });
     if (!rooms.length) throw new NotFoundError("Sala pública desconocida");
     const room = rooms[0];
+    if (room.getString("game") !== "emerald-es" && e.requestInfo().body.gen3 !== true) {
+      throw new ApiError(409, "Actualiza Lockemon para jugar en esta sala");
+    }
     out = { room: room.id, member: addMember(tx, room, e.auth.id).id };
   });
   return e.json(200, out);

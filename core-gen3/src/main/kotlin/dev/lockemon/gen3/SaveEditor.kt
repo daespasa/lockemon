@@ -35,7 +35,7 @@ class EditOutcome(val sram: ByteArray, val results: List<EditResult>)
 object SaveEditor {
     private const val LANGUAGE_SPANISH = 7
     private const val LANGUAGE_JAPANESE = 1 // los huevos, como CreateEgg; el juego lo corrige al eclosionar
-    private const val VERSION_EMERALD = 3
+    private const val LANGUAGE_ENGLISH = 2
     private const val POKE_BALL = 4
     private const val GIFT_BOXES = 13 // la 14 es la caja de muertos
     private const val BOX_MON = 80
@@ -66,8 +66,8 @@ object SaveEditor {
             when (edit) {
                 is SaveEdit.GiveItem -> changeItem(b1, profile, key16, data, edit.item, edit.qty)
                 is SaveEdit.RemoveItem -> changeItem(b1, profile, key16, data, edit.item, -edit.qty)
-                is SaveEdit.GivePokemon -> givePokemon(st, data, trainer, edit.species, edit.level, egg = false, random)
-                is SaveEdit.GiveEgg -> givePokemon(st, data, trainer, edit.species, EGG_LEVEL, egg = true, random)
+                is SaveEdit.GivePokemon -> givePokemon(st, data, trainer, edit.species, edit.level, egg = false, random, version)
+                is SaveEdit.GiveEgg -> givePokemon(st, data, trainer, edit.species, EGG_LEVEL, egg = true, random, version)
             }
         }
         if (results.none { it == EditResult.Applied }) return EditOutcome(sram, results)
@@ -108,7 +108,7 @@ object SaveEditor {
 
     private fun givePokemon(
         st: ByteArray, data: GameData, trainer: Trainer,
-        species: Int, level: Int, egg: Boolean, random: Random,
+        species: Int, level: Int, egg: Boolean, random: Random, version: GameVersion,
     ): EditResult {
         val info = data.species(species) ?: return EditResult.Failed("unknown_species")
         val free = (0 until GIFT_BOXES * 30).firstOrNull { i ->
@@ -116,9 +116,22 @@ object SaveEditor {
             (o until o + BOX_MON).all { st[it] == 0.toByte() }
         } ?: return EditResult.Failed("boxes_full")
         val moves = data.learnset(species).filter { it.first <= level }.map { it.second }.distinct().takeLast(4)
+        val spanish = version == GameVersion.EMERALD_ES
+        val nickname = if (egg) {
+            if (spanish) "HUEVO" else "EGG"
+        } else {
+            (if (spanish) info.nameEs else info.nameEn).uppercase().take(10)
+        }
+        val originGame = when (version) {
+            GameVersion.SAPPHIRE -> 1
+            GameVersion.RUBY -> 2
+            GameVersion.FIRE_RED -> 4
+            GameVersion.LEAF_GREEN -> 5
+            else -> 3
+        }
         val mon = Pokemon(
             pid = random.nextLong(0, 0x1_0000_0000), otId = trainer.otId,
-            nickname = if (egg) "HUEVO" else info.nameEs.uppercase().take(10), otName = trainer.name,
+            nickname = nickname, otName = trainer.name,
             species = species, heldItem = 0, experience = info.growthRate.expAt(level).coerceAtLeast(0),
             friendship = if (egg) info.eggCycles else 70,
             moves = moves + List(4 - moves.size) { 0 }, pp = moves.map { data.move(it)?.pp ?: 0 } + List(4 - moves.size) { 0 },
@@ -128,8 +141,13 @@ object SaveEditor {
             level = null, currentHp = null, maxHp = null, stats = null,
         )
         val metLevel = if (egg) 0 else level
-        val origins = metLevel or (VERSION_EMERALD shl 7) or (POKE_BALL shl 11) or (trainer.gender shl 15)
-        PokemonCodec.encode(mon, party = false, if (egg) LANGUAGE_JAPANESE else LANGUAGE_SPANISH, origins)
+        val origins = metLevel or (originGame shl 7) or (POKE_BALL shl 11) or (trainer.gender shl 15)
+        val language = when {
+            egg -> LANGUAGE_JAPANESE
+            spanish -> LANGUAGE_SPANISH
+            else -> LANGUAGE_ENGLISH
+        }
+        PokemonCodec.encode(mon, party = false, language, origins)
             .copyInto(st, GameProfile.BOXES_OFFSET + free * BOX_MON)
         return EditResult.Applied
     }

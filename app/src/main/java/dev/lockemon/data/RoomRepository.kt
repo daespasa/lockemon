@@ -154,7 +154,7 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
     }
 
     suspend fun joinPublic(id: String): String =
-        pb.post("/api/lockemon/world/${recordId(id)}/join", buildJsonObject {}).getValue("room").jsonPrimitive.content
+        pb.post("/api/lockemon/world/${recordId(id)}/join", buildJsonObject { put("gen3", true) }).getValue("room").jsonPrimitive.content
 
     suspend fun changeIdentity(id: String, name: String, emblem: RoomEmblem) {
         pb.post("/api/lockemon/rooms/${recordId(id)}/identity", buildJsonObject {
@@ -218,7 +218,7 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
     }
 
     suspend fun join(code: String): String {
-        val result = pb.post("/api/lockemon/join", buildJsonObject { put("invite_code", code.trim().uppercase()) })
+        val result = pb.post("/api/lockemon/join", buildJsonObject { put("invite_code", code.trim().uppercase()); put("gen3", true) })
         return result.getValue("room").jsonPrimitive.content
     }
 

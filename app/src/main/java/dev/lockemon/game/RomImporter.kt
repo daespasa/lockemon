@@ -33,7 +33,7 @@ class RomImporter internal constructor(
         }
     }
 
-    suspend fun import(uri: Uri, expectedSha1: String?): ImportResult = withContext(Dispatchers.IO) {
+    suspend fun import(uri: Uri, expectedSha1: String?, legacyRoom: Boolean = false): ImportResult = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, "roms").also { it.mkdirs() }
         val tmp = File.createTempFile("import-", ".tmp", dir)
         try {
@@ -59,8 +59,12 @@ class RomImporter internal constructor(
             }
             if (!code.matches(Regex("[A-Z0-9]{4}"))) return@withContext ImportResult.NotGba
             val sha1 = digest.digest().joinToString("") { "%02x".format(it) }
-            if (GameVersion.fromGameCode(code) == null || retail[sha1] != code ||
-                (expectedSha1 != null && !sha1.equals(expectedSha1, ignoreCase = true))) return@withContext ImportResult.WrongRom(sha1)
+            val sameRom = expectedSha1?.equals(sha1, ignoreCase = true) == true
+            val existingBpEs = legacyRoom && sameRom && code == "BPES"
+            if ((expectedSha1 != null && !sameRom) ||
+                (!existingBpEs && (GameVersion.fromGameCode(code) == null || retail[sha1] != code))) {
+                return@withContext ImportResult.WrongRom(sha1)
+            }
             val file = File(dir, "$sha1.gba")
             Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             ImportResult.Ok(file, code)
