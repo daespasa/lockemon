@@ -402,3 +402,11 @@ Rama `feat/diario-reacciones`, desde `main` local en `129a335` tras la prueba re
 - Pasaron **93 pruebas** de API y legal en PocketBase efímero. `m017` se aplicó, se revirtió y volvió a aplicarse. La prueba de Compose falló antes de implementar los controles y luego comprobó alta, baja y actualización del contador por SSE.
 - Con JDK 17, `./gradlew :core-gen3:test :app:testDebugUnitTest :app:lintRelease :app:assembleDebug --continue` generó el APK debug. Pasaron **65 pruebas** de Gen 3 y **239 de Android**, con dos omisiones por módulo. `lintRelease` sigue fallando con los **9 errores preexistentes** y 41 avisos.
 - **Siguiente paso.** Revisión cruzada de la Entrega 3 antes de fusionarla. La prueba del Diario en dispositivo físico y los despliegues en Contabo quedan pendientes.
+
+## Entrega 4 · Torneos con Showdown propio
+
+Rama `feat/torneos-showdown` basada en la Entrega 3 sin fusionarla en `main`.
+
+- Showdown arrancó en Contabo como proyecto Compose independiente bajo `/opt/apps/lockemon-showdown`. La revisión de Showdown está fijada y el servicio escucha en `127.0.0.1:18080`. Se verificó el contenedor saludable, el saludo WebSocket y una simulación Gen 3 con movimientos de ambos jugadores y un ganador forzado de prueba. La API de Lockemon siguió respondiendo.
+- La migración `m018_tournaments.js` se aplicó, se revirtió y volvió a aplicarse en PocketBase efímero. Tres pruebas del cuadro inicial pasaron con `node --test server/tests/tournament_bracket.test.cjs`.
+- Pendientes el flujo de torneo en PocketBase, la integración autenticada de resultados, la interfaz y el cliente de combate en Android, y el acceso WebSocket público por Caddy.

@@ -1,0 +1,6 @@
+>start {"formatid":"gen3customgame","seed":[1,2,3,4]}
+>player p1 {"name":"FixtureA","team":"Pikachu||||tackle|||||||"}
+>player p2 {"name":"FixtureB","team":"Bulbasaur||||tackle|||||||"}
+>p1 move 1
+>p2 move 1
+>forcewin p1
