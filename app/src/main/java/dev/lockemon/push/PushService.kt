@@ -42,7 +42,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 
 internal const val PUSH_CHANNEL = "room_activity"
-private val roomPattern = Regex("[a-z0-9]{1,15}")
+private fun connectionEndpoint(context: Context): String =
+    context.getSharedPreferences("connection", 0).getString("server", PUBLIC_SERVER) ?: PUBLIC_SERVER
 
 internal fun createPushChannel(context: Context) {
     val manager = context.getSystemService(NotificationManager::class.java)
@@ -60,6 +61,14 @@ internal class FirebasePushDevice(private val context: Context) : PushDevice {
     override fun autoInit(enabled: Boolean) { FirebaseMessaging.getInstance().isAutoInitEnabled = enabled }
     override suspend fun token(): String? = FirebaseMessaging.getInstance().token.await()
     override suspend fun invalidate() { FirebaseMessaging.getInstance().deleteToken().await() }
+
+    override fun scheduleRefresh() {
+        if (!available) return
+        val request = OneTimeWorkRequestBuilder<PushRegistrationWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork("push-registration", ExistingWorkPolicy.KEEP, request)
+    }
 }
 
 private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { continuation ->
@@ -74,25 +83,28 @@ private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { conti
 
 class PushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
-        val request = OneTimeWorkRequestBuilder<PushRegistrationWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .build()
-        WorkManager.getInstance(applicationContext).enqueueUniqueWork("push-registration", ExistingWorkPolicy.REPLACE, request)
+        FirebasePushDevice(applicationContext).scheduleRefresh()
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
-        val room = message.data[ROOM_EXTRA]?.takeIf(roomPattern::matches) ?: return
-        val content = message.notification ?: return
         if (!pushPermissionGranted(this)) return
-        val enabled = try {
+        val context = applicationContext
+        val content = try {
             runBlocking {
-                withTimeoutOrNull(1_000) { OptionsStore(applicationContext.optionsDataStore).options.first().notifications }
+                withTimeoutOrNull(1_000) {
+                    val options = OptionsStore(context.optionsDataStore).options.first()
+                    if (!options.notifications) return@withTimeoutOrNull null
+                    PocketBaseClient(connectionEndpoint(context), OkHttp.create()).use { pb ->
+                        val user = AuthRepository(pb, context).stored()?.userId
+                        PushNotice.from(message.data, user, enabled = options.notifications)
+                    }
+                }
             }
-        } catch (_: IOException) {
-            android.util.Log.w("LockemonPush", "No se pudieron leer las preferencias de avisos")
-            false
-        }
-        if (enabled != true) return
+        } catch (_: Exception) {
+            android.util.Log.w("LockemonPush", "No se pudo validar el destinatario local del aviso")
+            null
+        } ?: return
+        val room = content.room
         val intent = Intent(this, MainActivity::class.java).putExtra(ROOM_EXTRA, room)
         val open = PendingIntent.getActivity(this, room.hashCode(), intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -116,13 +128,12 @@ class PushRegistrationWorker(context: Context, parameters: WorkerParameters) : C
                 val context = applicationContext
                 val device = FirebasePushDevice(context)
                 if (!device.available) return@withLock
-                val endpoint = context.getSharedPreferences("connection", 0).getString("server", PUBLIC_SERVER) ?: PUBLIC_SERVER
-                PocketBaseClient(endpoint, OkHttp.create()).use { pb ->
+                PocketBaseClient(connectionEndpoint(context), OkHttp.create()).use { pb ->
                     val auth = AuthRepository(pb, context)
-                    if (auth.restore() != null && auth.termsVersion.value == Legal.TERMS_VERSION) {
+                    reconcilePushRegistration(pb, device, refresh = { auth.restore() != null }) {
+                        val terms = auth.termsVersion.value ?: throw IOException("Falta renovar la sesión")
                         val options = OptionsStore(context.optionsDataStore).options.first()
-                        if (options.notifications && pushPermissionGranted(context)) syncPushDevice(pb, device, enabled = true)
-                        else revokePushDevice(pb, device)
+                        terms == Legal.TERMS_VERSION && options.notifications && pushPermissionGranted(context)
                     }
                 }
             }
@@ -132,8 +143,6 @@ class PushRegistrationWorker(context: Context, parameters: WorkerParameters) : C
         Result.retry()
     } catch (e: CancellationException) {
         throw e
-    } catch (_: dev.lockemon.data.SessionExpiredException) {
-        Result.success()
     } catch (_: Exception) {
         Result.retry()
     }

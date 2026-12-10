@@ -12,6 +12,34 @@ import org.junit.Test
 
 class PushTokensTest {
     @Test
+    fun delayedNoticeMustMatchTheActiveAccountAndPreference() {
+        val data = mapOf("room" to "room1", "recipient" to "user1", "title" to "Sala", "body" to "Captura")
+        assertEquals(null, PushNotice.from(data, null, enabled = true))
+        assertEquals(null, PushNotice.from(data, "user2", enabled = true))
+        assertEquals(null, PushNotice.from(data, "user1", enabled = false))
+        assertEquals("room1", PushNotice.from(data, "user1", enabled = true)?.room)
+    }
+
+    @Test
+    fun expiredSessionInvalidatesFirebaseWithoutTryingToUsePocketBase() = runBlocking {
+        var autoInit = true
+        var invalidated = false
+        val device = object : PushDevice {
+            override val available = true
+            override fun autoInit(enabled: Boolean) { autoInit = enabled }
+            override suspend fun token(): String = error("No se debe crear un token nuevo")
+            override suspend fun invalidate() { invalidated = true }
+        }
+        PocketBaseClient("https://lockemon.test", MockEngine { error("Sesión caducada") }).use { pb ->
+            reconcilePushRegistration(pb, device, refresh = { throw dev.lockemon.data.SessionExpiredException() }) {
+                error("No hay sesión para consultar ajustes")
+            }
+        }
+        assertEquals(false, autoInit)
+        assertEquals(true, invalidated)
+    }
+
+    @Test
     fun duplicateIsIdempotentAndUnregisterDeletesOnlyTheMatchingDevice() = runBlocking {
         var registered = false
         var deleted = false

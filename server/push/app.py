@@ -13,7 +13,6 @@ from google.auth.exceptions import GoogleAuthError
 from google.auth.transport.requests import Request
 from google.oauth2.service_account import Credentials
 
-CHANNEL = "room_activity"
 TOKEN = re.compile(r"[A-Za-z0-9_:-]{1,4096}")
 RECORD = re.compile(r"[a-z0-9]{15}")
 TIMEOUT = (2, 4)
@@ -88,9 +87,8 @@ class Fcm:
             try:
                 response = self.http.post(self.url, headers=headers, json={"message": {
                     "token": token,
-                    "notification": {"title": msg["title"], "body": msg["body"]},
-                    "data": {"room": msg["room"]},
-                    "android": {"ttl": "300s", "notification": {"channel_id": CHANNEL}},
+                    "data": {key: msg[key] for key in ("room", "recipient", "title", "body")},
+                    "android": {"ttl": "300s", "priority": "HIGH"},
                 }}, timeout=TIMEOUT, allow_redirects=False)
                 if response.status_code == 200:
                     return "sent"
@@ -122,7 +120,8 @@ def valid(data):
             and all(isinstance(t, str) and TOKEN.fullmatch(t) for t in tokens)
             and all(isinstance(data.get(key), str) and 1 <= len(data[key]) <= limit
                     for key, limit in (("title", 100), ("body", 300)))
-            and isinstance(data.get("room"), str) and RECORD.fullmatch(data["room"]))
+            and all(isinstance(data.get(key), str) and RECORD.fullmatch(data[key])
+                    for key in ("room", "recipient")))
 
 
 def serve(address, secret, sender):

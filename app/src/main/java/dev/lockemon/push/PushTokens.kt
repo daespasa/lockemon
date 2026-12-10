@@ -3,6 +3,7 @@ package dev.lockemon.push
 import android.content.Intent
 import dev.lockemon.data.PocketBaseClient
 import dev.lockemon.data.PocketBaseException
+import dev.lockemon.data.SessionExpiredException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
@@ -61,6 +62,7 @@ interface PushDevice {
     fun autoInit(enabled: Boolean)
     suspend fun token(): String?
     suspend fun invalidate()
+    fun scheduleRefresh() = Unit
 }
 
 internal val pushRegistrationLock = Mutex()
@@ -81,5 +83,34 @@ internal suspend fun revokePushDevice(pb: PocketBaseClient, device: PushDevice) 
     } catch (e: Exception) {
         if (e is CancellationException && e !is TimeoutCancellationException) throw e
         withTimeout(5_000) { device.invalidate() }
+    }
+}
+
+internal data class PushNotice(val room: String, val title: String, val body: String) {
+    companion object {
+        fun from(data: Map<String, String>, userId: String?, enabled: Boolean): PushNotice? {
+            if (!enabled || userId == null || data["recipient"] != userId) return null
+            val room = data[ROOM_EXTRA]?.takeIf(recordId::matches) ?: return null
+            val title = data["title"]?.takeIf { it.isNotBlank() && it.length <= 100 } ?: return null
+            val body = data["body"]?.takeIf { it.isNotBlank() && it.length <= 300 } ?: return null
+            return PushNotice(room, title, body)
+        }
+    }
+}
+
+internal suspend fun reconcilePushRegistration(
+    pb: PocketBaseClient,
+    device: PushDevice,
+    refresh: suspend () -> Boolean,
+    enabled: suspend () -> Boolean,
+) {
+    val signedIn = try { refresh() } catch (_: SessionExpiredException) { false }
+    if (!signedIn) {
+        device.autoInit(false)
+        device.invalidate()
+    } else if (enabled()) {
+        syncPushDevice(pb, device, enabled = true)
+    } else {
+        revokePushDevice(pb, device)
     }
 }

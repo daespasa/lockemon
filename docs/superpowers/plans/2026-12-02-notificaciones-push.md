@@ -70,15 +70,15 @@
 
 **Interfaces:**
 - Produces:
-  - **`POST /send`** con `{"tokens": [...], "title": "...", "body": "...", "room": "<id>"}` y la cabecera `X-Push-Secret`.
+  - **`POST /send`** con `{"tokens": [...], "title": "...", "body": "...", "room": "<id>", "recipient": "<usuario>"}` y la cabecera `X-Push-Secret`.
   - **Respuesta:** `{"sent": n, "invalid": [tokens]}`.
-  - **Mensaje FCM:** `notification{title, body}` más `data{room}` y `android.notification.channel_id = "room_activity"`.
+  - **Mensaje FCM:** `data{room, recipient, title, body}`. Android comprueba la cuenta activa y el ajuste AVISOS antes de publicar en `room_activity`.
   - **Tokens inválidos:** los que FCM devuelve con 404/`UNREGISTERED` los borra el servicio en PocketBase con el superusuario (`PB_ADMIN_EMAIL`/`PB_ADMIN_PASSWORD` del mismo `.env`).
 
 - [x] **Step 1: Write the failing tests** (`unittest` con `requests` simulado):
   - un secreto incorrecto da 401;
   - con dos tokens y FCM respondiendo 200 y 404, la respuesta es `sent == 1` e `invalid == [token2]`, y se pide a PocketBase borrar `token2`;
-  - el cuerpo enviado a FCM lleva `channel_id = "room_activity"` y `data.room`.
+  - el cuerpo enviado a FCM lleva la cuenta destinataria y los datos del aviso sin el campo `notification`.
 - [x] **Step 2: Run** `python3 -m unittest server/push/test_app.py` → FAIL.
 - [x] **Step 3: Implement** con `http.server` de la stdlib (sin framework). El token OAuth se pide con `google.oauth2.service_account.Credentials` (scope `https://www.googleapis.com/auth/firebase.messaging`) y se reutiliza hasta que caduca. El envío va a `https://fcm.googleapis.com/v1/projects/<project_id>/messages:send`.
 - [x] **Step 4: Run** → PASS.

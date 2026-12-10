@@ -23,7 +23,7 @@ class PushTest(unittest.TestCase):
         conn = http.client.HTTPConnection(*self.server.server_address, timeout=3)
         with closing(conn):
             conn.request("POST", "/send", json.dumps({
-                "tokens": tokens, "title": "Sala", "body": "Captura", "room": "abcdefghijklmno",
+                "tokens": tokens, "title": "Sala", "body": "Captura", "room": "abcdefghijklmno", "recipient": "zyxwvutsrqponml",
             }), {"X-Push-Secret": secret})
             response = conn.getresponse()
             return response.status, json.loads(response.read())
@@ -43,12 +43,13 @@ class PushTest(unittest.TestCase):
         credentials = Mock(project_id="test-project", valid=True, token="mock-oauth")
         delete = Mock()
         fcm = Fcm(credentials, http, delete)
-        msg = {"title": "Sala", "body": "Captura", "room": "abcdefghijklmno"}
+        msg = {"title": "Sala", "body": "Captura", "room": "abcdefghijklmno", "recipient": "zyxwvutsrqponml"}
         self.assertEqual(fcm.send(["fresh", "old"], msg), {"sent": 1, "invalid": ["old"]})
         delete.assert_called_once_with("old")
         sent = http.post.call_args_list[0].kwargs["json"]["message"]
-        self.assertEqual(sent["data"], {"room": msg["room"]})
-        self.assertEqual(sent["android"]["notification"]["channel_id"], "room_activity")
+        self.assertNotIn("notification", sent)
+        self.assertNotIn("notification", sent["android"])
+        self.assertEqual(sent["data"], msg)
 
     def test_rejects_malformed_tokens_even_with_correct_secret(self):
         self.assertEqual(self.request("test-shared-key", ["wrong'filter"])[0], 400)
@@ -59,7 +60,7 @@ class PushTest(unittest.TestCase):
         http.post.return_value = Mock(status_code=404, json=lambda: {"error": {"status": "NOT_FOUND"}})
         credentials = Mock(project_id="test-project", valid=True, token="mock-oauth")
         delete = Mock()
-        msg = {"title": "Sala", "body": "Captura", "room": "abcdefghijklmno"}
+        msg = {"title": "Sala", "body": "Captura", "room": "abcdefghijklmno", "recipient": "zyxwvutsrqponml"}
         self.assertEqual(Fcm(credentials, http, delete).send(["fresh"], msg), {"sent": 0, "invalid": []})
         delete.assert_not_called()
 

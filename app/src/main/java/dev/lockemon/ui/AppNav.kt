@@ -191,7 +191,19 @@ private fun AppBody(
         playing = null
         profileId = null
         rulesOpen = false
-        scope.launch { runCatching { auth.logout() } }
+        scope.launch {
+            pushRegistrationLock.withLock {
+                try {
+                    auth.logout()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    android.util.Log.w("LockemonPush", "No se pudo limpiar la sesión caducada")
+                } finally {
+                    push.scheduleRefresh()
+                }
+            }
+        }
     }
     fun fail(e: Exception) {
         if (e is CancellationException) throw e
@@ -314,10 +326,12 @@ private fun AppBody(
                 }
             }
         } catch (_: TimeoutCancellationException) {
+            push.scheduleRefresh()
             android.util.Log.w("LockemonPush", "No se pudo sincronizar el dispositivo a tiempo")
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            push.scheduleRefresh()
             android.util.Log.w("LockemonPush", "No se pudo sincronizar el dispositivo")
         }
     }
@@ -417,13 +431,16 @@ private fun AppBody(
     // Cierra la sesión; con otra dirección, cambia también de servidor.
     fun signOut(url: String) = act {
         pushRegistrationLock.withLock {
+            var retryRevocation = false
             try {
                 revokePushDevice(pb, push)
             } catch (e: Exception) {
                 if (e is CancellationException && e !is TimeoutCancellationException) throw e
+                retryRevocation = true
                 android.util.Log.w("LockemonPush", "No se pudo retirar el dispositivo al cerrar sesión")
             }
             auth.logout()
+            if (retryRevocation) push.scheduleRefresh()
         }
         session = null; terms = null; playing = null; settings = false; credits = false; legal = false; roomId = null
         profileId = null; rulesOpen = false; update = null

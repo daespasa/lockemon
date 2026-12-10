@@ -382,3 +382,11 @@ Rama local `feat/notificaciones-push`, desde `main` en `8635983`. Tareas 1–3 i
 - **Limpieza.** Se retiraron los contenedores y la red de pruebas. `./gradlew --stop` detuvo el daemon.
 - **Tarea 4 bloqueada.** Pendientes `app/google-services.json` y `fcm-service-account.json`, que debe proporcionar el usuario. La activación en el VPS y la entrega real en un dispositivo se verificarán entonces, previa autorización.
 - **Siguiente paso.** Revisión cruzada de las tareas 1–3 antes de fusionar o empezar la Entrega 3.
+
+### Correcciones de la revisión de la Entrega 2
+
+- El puente envía mensajes de datos agrupados por destinatario. Android publica el aviso solo si AVISOS está activado y el destinatario coincide con la sesión local. Así, un aviso en tránsito se descarta después de cerrar sesión, cambiar de cuenta o desactivar AVISOS.
+- Al detectar una sesión caducada, se programa la invalidación del token de Firebase. El trabajador reintenta con red disponible. Si falla el registro desde la interfaz, se programa esa misma sincronización aunque el token del móvil no haya cambiado.
+- Pasaron **92 pruebas** de PocketBase en Docker y **5** del puente en un entorno `uv` con Python 3.12. Con JDK 17, `./gradlew :core-gen3:test :app:testDebugUnitTest :app:assembleDebug` pasó con **65** pruebas de Gen 3 y **238** de Android, con dos omisiones por módulo. Las pruebas nuevas cubren avisos tardíos, sesión caducada y reintento tras un HTTP 503.
+- **Móvil conectado.** Una variante temporal con otro identificador de aplicación se instaló y arrancó. Android entregó un intent simulado con `room` a la actividad abierta. Se retiró la variante y se conservó la instalación habitual. La prueba de recepción por FCM sigue pendiente de la tarea 4.
+- **Siguiente paso.** Validar el cierre de la Entrega 2 antes de fusionar o empezar la Entrega 3.

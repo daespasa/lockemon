@@ -288,8 +288,10 @@ class ApiTest(unittest.TestCase):
             matching = [n for n in notices if phrase in n["body"]]
             self.assertEqual(len(matching), 1, notices)
             self.assertCountEqual(matching[0]["tokens"], [prefix + "one", prefix + "two"])
+            self.assertEqual(matching[0]["recipient"], peer["id"])
         endings = [n for n in notices if n["body"] == "El locke ha terminado"]
         self.assertEqual([n["tokens"] for n in endings], [[prefix + "actor"]])
+        self.assertEqual([n["recipient"] for n in endings], [actor["id"]])
 
     def test_backup_is_latest_readable_and_private(self):
         _, owner, room = self.room_via_api()

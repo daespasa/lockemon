@@ -15,7 +15,7 @@ const eventText = {
 function recipients(app, roomId, exceptUserId) {
   return app.findRecordsByFilter("push_tokens",
     "user != {:actor} && user.members_via_user.room ?= {:room}", "", 0, 0,
-    { actor: exceptUserId, room: roomId }).map((row) => row.getString("token"));
+    { actor: exceptUserId, room: roomId });
 }
 
 function message(app, event) {
@@ -60,7 +60,13 @@ function deliver(app, row) {
     const actor = json(event.get("payload")).actor_user ||
       app.findRecordById("members", event.getString("member")).getString("user");
     const msg = message(app, event);
-    sendInBatches(recipients(app, msg.room, actor), msg);
+    const byUser = new Map();
+    for (const token of recipients(app, msg.room, actor)) {
+      const user = token.getString("user");
+      if (!byUser.has(user)) byUser.set(user, []);
+      byUser.get(user).push(token.getString("token"));
+    }
+    for (const [recipient, tokens] of byUser) sendInBatches(tokens, { ...msg, recipient });
   } else {
     const edit = app.findRecordById("pending_edits", row.getString("edit"));
     if (edit.getString("status") !== "pending") return;
@@ -71,7 +77,7 @@ function deliver(app, row) {
     const op = json(edit.get("op"));
     const name = op.op === "give_egg" ? "Huevo" : names.species[op.species] || names.items[op.item] || "Regalo";
     sendInBatches(tokens, {
-      room: room.id, title: room.getString("name"),
+      room: room.id, recipient: user, title: room.getString("name"),
       body: `Tienes una recompensa: ${name}. Entra al juego para recibirla.`,
     });
   }

@@ -75,6 +75,8 @@ class AppNavTest {
     private var cloudSave: ByteArray? = null
     private var testPush: PushDevice? = null
     @Volatile private var pushRegistered = false
+    @Volatile private var scheduledPushRetries = 0
+    private var failPushRegistration = false
     private lateinit var context: Context
     private lateinit var sessions: android.content.SharedPreferences
 
@@ -85,7 +87,8 @@ class AppNavTest {
         MockEngine { request ->
             when (request.url.encodedPath) {
                 "/api/collections/push_tokens/records" -> when (request.method) {
-                    HttpMethod.Post -> { pushRegistered = true; respond("{}", headers = json) }
+                    HttpMethod.Post -> if (failPushRegistration) respond("{}", HttpStatusCode.ServiceUnavailable, json)
+                    else { pushRegistered = true; respond("{}", headers = json) }
                     else -> respond(if (pushRegistered) page("""{"id":"pushtoken1"}""") else page(), headers = json)
                 }
                 "/api/collections/push_tokens/records/pushtoken1" -> {
@@ -172,7 +175,17 @@ class AppNavTest {
             override fun autoInit(enabled: Boolean) = Unit
             override suspend fun token() = "fake-device"
             override suspend fun invalidate() = Unit
+            override fun scheduleRefresh() { scheduledPushRetries++ }
         }
+    }
+
+    @Test
+    fun failedRegistrationSchedulesRetryEvenWithAnExistingToken() {
+        enableTestPush()
+        failPushRegistration = true
+        openRoom()
+        compose.waitUntil(10_000) { scheduledPushRetries == 1 }
+        assertFalse(pushRegistered)
     }
 
     @Test
