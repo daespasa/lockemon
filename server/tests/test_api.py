@@ -229,6 +229,63 @@ class ApiTest(unittest.TestCase):
         _, t = call("POST", "/api/files/token", {}, tok)
         self.assertEqual(get(url + "?token=" + t["token"]), 200)
 
+    def test_push_tokens_are_private_and_unique(self):
+        owner, owner_token = self.user()
+        _, other_token = self.user()
+        path = "/api/collections/push_tokens/records"
+        body = {"user": owner["id"], "token": "device-" + uuid.uuid4().hex}
+        status, first = call("POST", path, body, owner_token)
+        self.assertEqual(status, 200, first)
+        self.assertEqual(call("POST", path, body, owner_token)[0], 400)
+        self.assertIn(call("POST", path, {**body, "token": "another"}, other_token)[0], (400, 403))
+        self.assertEqual(call("GET", path + "/" + first["id"], token=other_token)[0], 404)
+        self.assertEqual(call("GET", path, token=other_token)[1]["items"], [])
+        self.assertEqual(call("POST", path, {**body, "token": body["token"] + "-2"}, owner_token)[0], 200)
+
+    def test_push_outbox_keeps_snapshot_when_bridge_is_unavailable(self):
+        _, owner, room = self.room_via_api()
+        self.join_room(room["room"])
+        member = room["member"]
+        self.upload(owner, member, self.summary())
+        start = time.monotonic()
+        self.upload(owner, member, self.summary(party=[self.mon(42)]))
+        self.assertLess(time.monotonic() - start, 3)
+        rows = self.events(room["room"], "capture")
+        self.assertEqual(len(rows), 1)
+        path = "/api/collections/push_outbox/records"
+        status, outbox = call("GET", path, token=self.admin)
+        self.assertEqual(status, 200)
+        self.assertTrue(any(row["event"] == rows[0]["id"] for row in outbox["items"]))
+        self.assertIn(call("GET", path, token=owner)[0], (403, 404))
+
+    @unittest.skipUnless(os.environ.get("LOCKEMON_PUSH_CAPTURE"), "requiere puente push simulado en Docker")
+    def test_push_cron_targets_all_devices_except_actor_and_rewards_are_private(self):
+        actor, owner, room = self.room_via_api()
+        peer, peer_token, member = self.join_room(room["room"])
+        stranger, stranger_token = self.user()
+        path = "/api/collections/push_tokens/records"
+        prefix = uuid.uuid4().hex
+        for user, token, suffix in [(actor, owner, "actor"), (stranger, stranger_token, "stranger"),
+                                    (peer, peer_token, "one"), (peer, peer_token, "two")]:
+            status, row = call("POST", path, {"user": user["id"], "token": prefix + suffix}, token)
+            self.assertEqual(status, 200, row)
+        self.upload(owner, room["member"], self.summary())
+        self.upload(owner, room["member"], self.summary(party=[self.mon(42)]))
+        result = self.send_edit(owner, room["room"], member, {"op": "give_item", "item": 13, "qty": 1})
+        self.assertEqual(result[0], 200, result[1])
+        self.assertEqual(call("POST", "/api/crons/push-outbox", {}, self.admin)[0], 204)
+        for _ in range(30):
+            with urllib.request.urlopen(os.environ["LOCKEMON_PUSH_CAPTURE"], timeout=2) as response:
+                notices = json.load(response)
+            notices = [notice for notice in notices if notice["room"] == room["room"]]
+            if any("capturó" in n["body"] for n in notices) and any("recompensa" in n["body"] for n in notices):
+                break
+            time.sleep(.1)
+        for phrase in ("capturó", "recompensa"):
+            matching = [n for n in notices if phrase in n["body"]]
+            self.assertEqual(len(matching), 1, notices)
+            self.assertCountEqual(matching[0]["tokens"], [prefix + "one", prefix + "two"])
+
     def test_backup_is_latest_readable_and_private(self):
         _, owner, room = self.room_via_api()
         _, peer, _ = self.join_room(room["room"])

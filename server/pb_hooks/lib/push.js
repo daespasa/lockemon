@@ -1,0 +1,97 @@
+const names = require("./push_names.js");
+const json = (value) => JSON.parse(String(value || "{}"));
+
+const eventText = {
+  capture: (who, p) => `${who} capturó a ${names.species[p.species] || "un Pokémon"}`,
+  death: (who, p) => `${who} perdió a ${names.species[p.species] || "un Pokémon"}`,
+  badge: (who, p) => `${who} ganó una medalla (${p.badge}/8)`,
+  life_lost: (who) => `${who} perdió una vida`,
+  eliminated: (who) => `${who} ha sido eliminado`,
+  hall_of_fame: (who) => `¡${who} entró en el Salón de la Fama!`,
+  locke_end: () => "El locke ha terminado",
+  joined: (who) => `${who} se unió a la sala`,
+};
+
+function recipients(app, roomId, exceptUserId) {
+  return app.findRecordsByFilter("push_tokens",
+    "user != {:actor} && user.members_via_user.room ?= {:room}", "", 0, 0,
+    { actor: exceptUserId, room: roomId }).map((row) => row.getString("token"));
+}
+
+function message(app, event) {
+  const room = app.findRecordById("rooms", event.getString("room"));
+  const member = app.findRecordById("members", event.getString("member"));
+  const user = app.findRecordById("users", member.getString("user"));
+  const body = eventText[event.getString("kind")](user.getString("name") || "Un entrenador", json(event.get("payload")));
+  return { title: room.getString("name"), body, room: room.id };
+}
+
+function send(tokens, msg) {
+  const secret = $os.getenv("PUSH_SECRET");
+  if (!secret || !tokens.length) return;
+  try {
+    const response = $http.send({
+      url: "http://push:8080/send", method: "POST", timeout: 2,
+      headers: { "Content-Type": "application/json", "X-Push-Secret": secret },
+      body: JSON.stringify({ ...msg, tokens }),
+    });
+    if (response.statusCode !== 200) console.warn("Push: servicio no disponible", response.statusCode);
+  } catch (_) {
+    console.warn("Push: envío no disponible");
+  }
+}
+
+function enqueue(app, record, field) {
+  if (!$os.getenv("PUSH_SECRET")) return;
+  if (field === "event" && !Object.prototype.hasOwnProperty.call(eventText, record.getString("kind"))) return;
+  try {
+    const row = new Record(app.findCollectionByNameOrId("push_outbox"));
+    row.set(field, record.id);
+    app.save(row);
+  } catch (_) {
+    console.warn("Push: no se pudo encolar el aviso");
+  }
+}
+
+function deliver(app, row) {
+  if (row.getString("event")) {
+    const event = app.findRecordById("events", row.getString("event"));
+    const actor = app.findRecordById("members", event.getString("member")).getString("user");
+    const msg = message(app, event);
+    sendInBatches(recipients(app, msg.room, actor), msg);
+  } else {
+    const edit = app.findRecordById("pending_edits", row.getString("edit"));
+    if (edit.getString("status") !== "pending") return;
+    const room = app.findRecordById("rooms", edit.getString("room"));
+    const user = app.findRecordById("members", edit.getString("member")).getString("user");
+    const tokens = app.findRecordsByFilter("push_tokens", "user = {:user}", "", 0, 0, { user })
+      .map((token) => token.getString("token"));
+    const op = json(edit.get("op"));
+    const name = op.op === "give_egg" ? "Huevo" : names.species[op.species] || names.items[op.item] || "Regalo";
+    sendInBatches(tokens, {
+      room: room.id, title: room.getString("name"),
+      body: `Tienes una recompensa: ${name}. Entra al juego para recibirla.`,
+    });
+  }
+}
+
+function sendInBatches(tokens, msg) {
+  for (let i = 0; i < tokens.length; i += 32) send(tokens.slice(i, i + 32), msg);
+}
+
+function drain(app) {
+  const cutoff = Date.now() - 10 * 60 * 1000;
+  const deadline = Date.now() + 30_000;
+  for (const row of app.findRecordsByFilter("push_outbox", "", "+@rowid", 100, 0)) {
+    if (Date.now() >= deadline) break;
+    try {
+      app.delete(row);
+      const created = new Date(row.getString("created").replace(" ", "T")).getTime();
+      if (created >= cutoff) deliver(app, row);
+    } catch (_) {
+      console.warn("Push: no se pudo procesar un aviso");
+    }
+  }
+}
+
+module.exports = { recipients, message, send, enqueue, drain };
