@@ -37,12 +37,12 @@
 
 | # | Entrega | Rama sugerida | Migración | Estado |
 | --- | --- | --- | --- | --- |
-| 1 | Continuidad de partida y gestión de sala | `feat/continuidad-y-gestion-sala` | — | [x] Aprobada y fusionada en main local |
-| 2 | Notificaciones push (FCM, tareas 1–3) | `feat/notificaciones-push` | `m016_push_tokens.js` | [x] Validada en el móvil y fusionada en main local. VPS pendiente |
-| 3 | Reacciones rápidas en el Diario | `feat/diario-reacciones` | `m017_event_reactions.js` | [x] Implementada, revisión cruzada pendiente |
+| 1 | Continuidad de partida y gestión de sala | `feat/continuidad-y-gestion-sala` | — | [x] Aprobada y publicada en 0.2.7 |
+| 2 | Notificaciones push (FCM, tareas 1–3) | `feat/notificaciones-push` | `m016_push_tokens.js` | [x] Validada en móvil de prueba. Puente activo en Contabo y publicado en 0.2.7 |
+| 3 | Reacciones rápidas en el Diario | `feat/diario-reacciones` | `m017_event_reactions.js` | [x] Publicada en 0.2.7. Revisión cruzada y prueba manual pendientes |
 | 4A | Torneos V1 (cuadro, copiar a Showdown y duelos) | `feat/torneos-showdown` | `m018_tournaments.js` | [x] Implementada y API desplegada en Contabo |
 | 4B | Torneos V2 (Showdown propio + combate nativo) | `feat/torneos-showdown` | — | [x] Combate y espectador nativos con motor privado en Contabo |
-| 5 | Ediciones principales de Pokémon para GBA | `feat/gen3-mas-juegos` | `m019_gen3_games.js` | [ ] Implementada. Falta jugar y restaurar en dispositivo |
+| 5 | Ediciones principales de Pokémon para GBA | `feat/gen3-mas-juegos` | `m019_gen3_games.js` | [ ] Publicada en 0.2.7. Falta jugar y restaurar copias reales en dispositivo |
 | 6 | Calidad de vida del emulador (controles y SAF opcional) | `feat/emulador-qol` | — | [ ] Pendiente |
 | 7 | Verificación completa en servidor, lint a 0 y sesión segura | `chore/endurecimiento-y-lint` | — | [ ] Pendiente |
 
