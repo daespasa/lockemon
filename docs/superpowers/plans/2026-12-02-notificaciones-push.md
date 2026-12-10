@@ -114,13 +114,11 @@
 - [x] **Step 4: Run** → PASS.
 - [x] **Step 5: Commit** `feat(app): avisos push de la sala`.
 
-### Task 4: Firebase, despliegue y prueba real · bloqueada por los ficheros de Firebase
+### Task 4: Firebase, despliegue y prueba real · pendiente de activación en Contabo
 
-- [ ] **Step 1: El usuario** crea el proyecto en Firebase:
-  - añade la app Android `dev.lockemon` con la huella SHA-256 de release;
-  - descarga `google-services.json` y lo deja en `app/`;
-  - crea una clave de cuenta de servicio y la deja en el equipo para copiarla al VPS.
-  - Hasta entonces esta tarea queda bloqueada y se anota en el relevo.
+- [x] **Step 1:** Proyecto Firebase en Spark y app Android `dev.lockemon` registrados. Configuración de Android y clave del puente guardadas localmente fuera de Git.
+- **Prueba local:** una medalla sintética llegó por FCM al móvil en segundo plano y el aviso abrió su sala al tocarlo.
+
 - [ ] **Step 2:** Con autorización explícita del usuario:
   - copia `server/` y `deploy/` al VPS, la cuenta de servicio con permisos 600 y `PUSH_SECRET` en `.env`;
   - ejecuta `docker compose -f docker-compose.servidor.yml --profile push up -d --build`;

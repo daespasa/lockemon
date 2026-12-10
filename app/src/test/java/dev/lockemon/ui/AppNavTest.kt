@@ -77,6 +77,9 @@ class AppNavTest {
     @Volatile private var pushRegistered = false
     @Volatile private var scheduledPushRetries = 0
     private var failPushRegistration = false
+    private var reacts = false
+    @Volatile private var ownReaction = false
+    @Volatile private var peerReaction = false
     private lateinit var context: Context
     private lateinit var sessions: android.content.SharedPreferences
 
@@ -129,12 +132,31 @@ class AppNavTest {
                     respond(if (summary == null) page() else
                         page("""{"id":"snap1","member":"member1","summary":${Json.encodeToString(SaveSummary.serializer(), summary)}}"""), headers = json)
                 }
-                "/api/collections/events/records",
+                "/api/collections/events/records" -> {
+                    val event = """{"id":"badge1","room":"room1","member":"member1","kind":"badge","payload":{"badge":1},"created":"${java.time.Instant.now()}"}"""
+                    respond(if (reacts) page(event) else page(), headers = json)
+                }
+                "/api/collections/event_reactions/records" -> {
+                    val reactions = buildList {
+                        if (ownReaction) add("""{"event":"badge1","user":"user1","kind":"fire"}""")
+                        if (peerReaction) add("""{"event":"badge1","user":"peer1","kind":"fire"}""")
+                    }
+                    respond(page(*reactions.toTypedArray()), headers = json)
+                }
+                "/api/lockemon/events/badge1/react" -> {
+                    val body = (request.body as io.ktor.http.content.TextContent).text
+                    ownReaction = body.contains("true")
+                    respond("""{"active":$ownReaction}""", headers = json)
+                }
                 "/api/collections/pending_edits/records" -> respond(page(), headers = json)
                 // Tiempo real: la conexión queda abierta sin eventos.
                 "/api/lockemon/join" -> if (joinOk) respond("""{"room":"room1","member":"member1"}""", headers = json)
                     else respond("{}", HttpStatusCode.NotFound, json)
                 "/api/realtime" -> if (request.method == HttpMethod.Post) {
+                    if (reacts) {
+                        val subscriptions = (request.body as io.ktor.http.content.TextContent).text
+                        check("event_reactions/*" in subscriptions && "room1" in subscriptions)
+                    }
                     realtimeSubscribed = true
                     respond("{}", headers = json)
                 } else respond(realtime, headers = headersOf(HttpHeaders.ContentType, "text/event-stream"))
@@ -159,6 +181,32 @@ class AppNavTest {
         PendingPushRoom.room.value = null
         pendingSaves.clear()
         PendingInvite.code.value = null
+    }
+
+    @Test
+    fun reactsToAnEventAndCanRemoveItsReaction() {
+        reacts = true
+        openRoom()
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("today")
+        val fire = compose.onNodeWithTag("reaction-badge1-fire")
+        fire.assertWidthIsAtLeast(44.dp).assertHeightIsAtLeast(44.dp)
+        runBlocking { realtime.writeStringUtf8("event: PB_CONNECT\n" + """data: {"clientId":"test"}""" + "\n\n") }
+        compose.waitUntil(10_000) { realtimeSubscribed }
+        peerReaction = true
+        runBlocking {
+            realtime.writeStringUtf8("event: event_reactions/*\n" +
+                """data: {"action":"create","record":{"id":"reaction1"}}""" + "\n\n")
+        }
+        fun status(value: String) = SemanticsMatcher.expectValue(
+            androidx.compose.ui.semantics.SemanticsProperties.StateDescription, value,
+        )
+        waitFor(status("1 · Sin tu reacción"))
+        fire.performClick()
+        compose.waitUntil(10_000) { ownReaction }
+        waitFor(status("2 · Tu reacción"))
+        fire.performClick()
+        compose.waitUntil(10_000) { !ownReaction }
+        waitFor(status("1 · Sin tu reacción"))
     }
 
     @Test

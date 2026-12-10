@@ -32,6 +32,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
 import dev.lockemon.ui.gba.*
 import dev.lockemon.ui.theme.*
 import java.time.Instant
@@ -57,8 +58,17 @@ fun DiarioScreen(
     avatar: String = "boy",
     onMyProfile: (() -> Unit)? = null,
     onRewards: (() -> Unit)? = null,
+    onReact: ((EventDto, ReactionKind, Boolean) -> Unit)? = null,
     onPlay: () -> Unit,
 ) {
+    val reactionsByEvent = remember(state.reactions) { state.reactions?.groupBy(EventReaction::event) }
+    val viewer = state.members.firstOrNull { it.isMe }?.userId
+    val line: @Composable (EventDto, Boolean) -> Unit = { event, showDate ->
+        EventLine(event, state.members, data, showDate)
+        if (event.kind in REACTION_EVENTS && reactionsByEvent != null && viewer != null && onReact != null) {
+            ReactionRow(event, reactionsByEvent[event.id].orEmpty(), viewer, onReact)
+        }
+    }
     val mine = state.members.firstOrNull { it.isMe }
     var selected by rememberSaveable(state.room.id) { mutableStateOf<String?>(null) }
     var routesFor by rememberSaveable(state.room.id) { mutableStateOf<String?>(null) }
@@ -136,7 +146,7 @@ fun DiarioScreen(
             item("today") {
                 DiaryFold("HOY EN EL GRUPO", "today", todayOpen, { todayOpen = !todayOpen }, feed.first.size) {
                     if (feed.first.isEmpty()) Text("Sin actividad hoy", style = gbaText())
-                    feed.first.take(3).forEach { EventLine(it, state.members, data) }
+                    feed.first.take(3).forEach { line(it, false) }
                     if (feed.first.size > 3) RoomAction("VER TODA LA ACTIVIDAD", "full-today", { fullFeed = "today" })
                 }
             }
@@ -158,7 +168,7 @@ fun DiarioScreen(
             }
             if (feed.second.isNotEmpty()) item("earlier") {
                 DiaryFold("DÍAS ANTERIORES", "earlier", historyOpen, { historyOpen = !historyOpen }, feed.second.size) {
-                    feed.second.take(3).forEach { EventLine(it, state.members, data, showDate = true) }
+                    feed.second.take(3).forEach { line(it, true) }
                     if (feed.second.size > 3) RoomAction("VER HISTORIAL", "full-earlier", { fullFeed = "earlier" })
                 }
             }
@@ -172,7 +182,7 @@ fun DiarioScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (earlier) "DÍAS ANTERIORES" else "ACTIVIDAD DE HOY", style = gbaText())
                     LazyColumn(Modifier.weight(1f, fill = false).testTag("activity-feed")) {
-                        items(events, key = { it.id }) { EventLine(it, state.members, data, showDate = earlier) }
+                        items(events, key = { it.id }) { line(it, earlier) }
                     }
                     RoomAction("CERRAR", "close-activity", { fullFeed = null })
                 }
@@ -265,6 +275,42 @@ private fun EventLine(event: EventDto, members: List<MemberView>, data: GameData
             if (event.kind == "death") species?.types?.firstOrNull()?.let {
                 Text(typeLabel(it), Modifier.background(Ink.note).padding(horizontal = 4.dp), style = MaterialTheme.typography.labelSmall)
             }
+        }
+    }
+}
+
+private val REACTION_EVENTS = setOf("capture", "death", "badge")
+
+@Composable
+private fun ReactionRow(
+    event: EventDto,
+    reactions: List<EventReaction>,
+    viewer: String,
+    onReact: (EventDto, ReactionKind, Boolean) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        ReactionKind.entries.forEach { kind ->
+            val sameKind = reactions.filter { it.kind == kind }
+            val checked = sameKind.any { it.user == viewer }
+            val count = sameKind.size
+            RoomAction(
+                "${kind.symbol} $count",
+                "reaction-${event.id}-${kind.wire}",
+                { onReact(event, kind, !checked) },
+                Modifier.weight(1f).widthIn(min = 44.dp)
+                    .drawWithContent {
+                        drawContent()
+                        if (checked) {
+                            val y = size.height - 5.dp.toPx()
+                            drawLine(GbaInk, Offset(8.dp.toPx(), y), Offset(size.width - 8.dp.toPx(), y), 2.dp.toPx())
+                        }
+                    }
+                    .semantics {
+                        stateDescription = "$count · ${if (checked) "Tu reacción" else "Sin tu reacción"}"
+                    },
+                tone = if (checked) Color(0xFFF8DE85) else Color.White,
+                description = kind.label,
+            )
         }
     }
 }

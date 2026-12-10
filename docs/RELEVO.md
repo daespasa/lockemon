@@ -392,3 +392,13 @@ Rama local `feat/notificaciones-push`, desde `main` en `8635983`. Tareas 1–3 i
 - **Siguiente paso.** Validar el cierre de la Entrega 2 antes de fusionar o empezar la Entrega 3.
 
 - **FCM real en el móvil.** Se instaló una variante de prueba con identificador independiente, conectada por ADB a PocketBase y al puente local. Android concedió el permiso, PocketBase registró un dispositivo y el cron procesó una medalla sintética. El aviso apareció en el canal `room_activity` con la app en segundo plano. Al tocarlo se abrió «Sala FCM local». La prueba utilizó Firebase real y cuentas sintéticas. La activación en Contabo queda pendiente.
+
+## Entrega 3 · Reacciones rápidas en el Diario
+
+Rama `feat/diario-reacciones`, desde `main` local en `129a335` tras la prueba real de FCM.
+
+- `m017_event_reactions.js` permite reacciones en capturas, bajas y medallas. PocketBase comprueba la pertenencia a la sala para leer y cambiar reacciones. La API recibe el estado deseado (`active`) y aplica el cambio en una transacción. Repetir la petición conserva el mismo resultado. Límite de 40 peticiones por IP cada 10 segundos.
+- El Diario y su historial muestran Respeto, Ánimo, Fuego y Sorpresa. Las reacciones propias se actualizan al confirmar el servidor y las del grupo llegan por SSE. Los controles usan Ventanas Esmeralda, tienen objetivos táctiles de al menos 44 dp y anuncian el contador y la selección. Los servidores anteriores a la migración conservan el Diario operativo.
+- Pasaron **93 pruebas** de API y legal en PocketBase efímero. `m017` se aplicó, se revirtió y volvió a aplicarse. La prueba de Compose falló antes de implementar los controles y luego comprobó alta, baja y actualización del contador por SSE.
+- Con JDK 17, `./gradlew :core-gen3:test :app:testDebugUnitTest :app:lintRelease :app:assembleDebug --continue` generó el APK debug. Pasaron **65 pruebas** de Gen 3 y **239 de Android**, con dos omisiones por módulo. `lintRelease` sigue fallando con los **9 errores preexistentes** y 41 avisos.
+- **Siguiente paso.** Revisión cruzada de la Entrega 3 antes de fusionarla. La prueba del Diario en dispositivo físico y los despliegues en Contabo quedan pendientes.

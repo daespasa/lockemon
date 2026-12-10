@@ -731,7 +731,17 @@ private fun AppBody(
                                         onShareCode = { inviting = true }, onGift = if (!isAdmin) null else { memberId, edit ->
                                             act { PendingEditsRepository(pb).send(current.room.id, memberId, edit) }
                                         }, onProfile = { profileId = it }, avatar = accountAvatar, onMyProfile = openProfile,
-                                        onRewards = { tab = Section.PREMIOS.ordinal }) {
+                                        onRewards = { tab = Section.PREMIOS.ordinal },
+                                        onReact = { event, kind, active -> act {
+                                            repo.setReaction(event.id, kind, active)
+                                            val latest = state
+                                            val user = session?.userId
+                                            if (latest?.room?.id == event.room && user != null) {
+                                                val own = EventReaction(event.id, user, kind)
+                                                val reactions = latest.reactions.orEmpty().filterNot { it == own }
+                                                state = latest.copy(reactions = if (active) reactions + own else reactions)
+                                            }
+                                        } }) {
                                         if (me == null) {
                                             error = "Actualiza la sala para cargar tu jugador"
                                             reload++

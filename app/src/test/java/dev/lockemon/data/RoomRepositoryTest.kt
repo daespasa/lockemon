@@ -87,6 +87,8 @@ class RoomRepositoryTest {
                     eventTopic.complete(topics.single { it.substringBefore('?') == "events/*" })
                     respond("", HttpStatusCode.NoContent)
                 }
+                path == "/api/collections/event_reactions/records" ->
+                    respond("""{"message":"Missing collection"}""", HttpStatusCode.NotFound, jsonHeaders)
                 pendingMissing && path == "/api/collections/pending_edits/records" ->
                     respond("""{"message":"Missing collection"}""", HttpStatusCode.NotFound, jsonHeaders)
                 else -> {

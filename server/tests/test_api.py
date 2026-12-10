@@ -229,6 +229,26 @@ class ApiTest(unittest.TestCase):
         _, t = call("POST", "/api/files/token", {}, tok)
         self.assertEqual(get(url + "?token=" + t["token"]), 200)
 
+    def test_reactions_are_idempotent_and_private_to_the_room(self):
+        actor, owner, room = self.room_via_api()
+        _, peer, _ = self.join_room(room["room"])
+        _, stranger = self.user()
+        event = self.make("events", {"room": room["room"], "member": room["member"],
+                                    "kind": "badge", "payload": {"badge": 1}})
+        path = f"/api/lockemon/events/{event['id']}/react"
+        self.assertEqual(call("POST", path, {"kind": "fire", "active": True}, stranger)[0], 403)
+        self.assertEqual(call("POST", path, {"kind": "other", "active": True}, peer)[0], 400)
+        for token in (owner, owner, peer):
+            self.assertEqual(call("POST", path, {"kind": "fire", "active": True}, token)[0], 200)
+        records = "/api/collections/event_reactions/records"
+        self.assertEqual(call("GET", records, token=peer)[1]["totalItems"], 2)
+        self.assertEqual(call("GET", records, token=stranger)[1]["totalItems"], 0)
+        self.assertIn(call("POST", records, {"event": event["id"], "room": room["room"],
+                                            "user": actor["id"], "kind": "wow"}, owner)[0], (400, 403))
+        for _ in range(2):
+            self.assertEqual(call("POST", path, {"kind": "fire", "active": False}, owner)[0], 200)
+        self.assertEqual(call("GET", records, token=peer)[1]["totalItems"], 1)
+
     def test_push_tokens_are_private_and_unique(self):
         owner, owner_token = self.user()
         _, other_token = self.user()

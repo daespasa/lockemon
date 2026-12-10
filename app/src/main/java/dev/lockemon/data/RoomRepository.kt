@@ -81,10 +81,22 @@ data class MemberView(
 data class CatchHistory(val trainer: Long, val locations: List<Int>)
 
 @Serializable
+enum class ReactionKind(val wire: String, val symbol: String, val label: String) {
+    @SerialName("f") RESPECT("f", "F", "Respeto"),
+    @SerialName("cheer") CHEER("cheer", "★", "Ánimo"),
+    @SerialName("fire") FIRE("fire", "🔥", "Fuego"),
+    @SerialName("wow") WOW("wow", "!", "Sorpresa"),
+}
+
+@Serializable
+data class EventReaction(val event: String, val user: String, val kind: ReactionKind)
+
+@Serializable
 data class RoomState(
     val room: RoomDto, val members: List<MemberView>, val events: List<EventDto>,
     val roulette: List<RouletteSpin> = emptyList(),
     val pendingRewards: List<RewardRecord> = emptyList(),
+    val reactions: List<EventReaction>? = null,
 )
 
 @Serializable
@@ -203,6 +215,13 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
     }
 
     /** Última copia local de la sala (sin red); null si nunca se abrió o no se puede leer. */
+    suspend fun setReaction(eventId: String, kind: ReactionKind, active: Boolean) {
+        pb.post("/api/lockemon/events/${recordId(eventId)}/react", buildJsonObject {
+            put("kind", kind.wire)
+            put("active", active)
+        })
+    }
+
     suspend fun cached(roomId: String): RoomState? = withContext(Dispatchers.IO) {
         val userId = pb.session?.userId ?: return@withContext null
         db.roomCache().get(pb.endpoint, userId, roomId)?.let {
@@ -225,7 +244,7 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
         val topics = listOf(
             "rooms/$roomId", roomTopic("members", filter), roomTopic("events", filter),
             roomTopic("snapshots", "member.$filter"), roomTopic("users", "members_via_user.room ?= '$roomId'"),
-            roomTopic("pending_edits", filter),
+            roomTopic("pending_edits", filter), roomTopic("event_reactions", filter),
         )
         val backoff = Backoff()
         pb.subscribe(topics).map { Unit }.onStart { emit(Unit) }.conflate().map {
@@ -274,7 +293,13 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
         val mine = ownRecord?.takeIf { it.pokedollars != null }
         val roulette = if (mine == null) emptyList() else pb.list("roulette_spins",
             "member = '${recordId(mine.id)}'", RouletteSpin.serializer(), sort = "badge")
-        return RoomState(if (room.graveyardBox == 0) room.copy(graveyardBox = 14) else room, views, events, roulette, pending)
+        val reactions = try {
+            pb.list("event_reactions", roomFilter, EventReaction.serializer(), sort = "id")
+        } catch (e: PocketBaseException) {
+            if (e.status != 404) throw e
+            null // El Diario también puede abrir salas de servidores anteriores a m017.
+        }
+        return RoomState(if (room.graveyardBox == 0) room.copy(graveyardBox = 14) else room, views, events, roulette, pending, reactions)
     }
 
     private fun roomTopic(collection: String, filter: String): String {
