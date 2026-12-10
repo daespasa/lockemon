@@ -253,11 +253,12 @@ private fun ShopPanel(
                 if (confirm) {
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         RoomAction(
-                            "CONFIRMAR $title · ${entry.price} ₽",
+                            "CONFIRMAR · ${entry.price} ₽",
                             "shop-${entry.item}",
                             { onClaim("shop", entry.item, nonce) },
                             Modifier.weight(1f),
                             tone = Color(0xFFA8D68E),
+                            detail = title,
                             icon = { ItemSprite(spriteName, 24) },
                         )
                         RoomAction("CANCELAR", "shop-cancel-${entry.item}", { selected = "" })

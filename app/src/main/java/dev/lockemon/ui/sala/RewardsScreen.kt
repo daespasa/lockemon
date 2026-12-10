@@ -340,7 +340,6 @@ private fun RewardRow(record: RewardRecord, data: GameData) {
                 "admin" -> "Admin"
                 "badge" -> "Medalla"
                 "shop" -> "Tienda"
-                "shop_offer" -> "Oferta del día"
                 "gacha" -> "Gachapón"
                 "mission" -> "Misión"
                 "daily" -> "Reto diario"

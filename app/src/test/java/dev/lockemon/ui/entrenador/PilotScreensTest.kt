@@ -166,4 +166,25 @@ class PilotScreensTest {
         compose.onNodeWithTag("shop-rare-candy").assertIsNotEnabled()
         assertEquals(0, claims)
     }
+
+    @Test
+    fun shopConfirmShowsPriceAndTitleSeparatelyAt360dp() {
+        val status = EconomyStatus("2026-12-04", emptyList(), false, false, false, false, null)
+        val mine = MemberView("m1", "Lucía", "", true, 0, null, emptyList(), pokedollars = 2000)
+        val room = RoomState(RoomDto("r1", "Sala"), listOf(mine), emptyList())
+        compose.setContent {
+            Box(Modifier.width(360.dp)) {
+                RewardsScreen(room, TestGameData, busy = false, lastResult = null, onSpin = {},
+                    loadEconomy = { status }, refresh = 0, economyResult = null,
+                    onClaim = { _, _, _ -> })
+            }
+        }
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("reward-sections")
+        compose.onNodeWithTag("shop").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("economy")
+        compose.onNodeWithTag("shop-rare-candy").performScrollTo().performClick()
+        compose.onNodeWithText("CONFIRMAR · 1200 ₽").assertIsDisplayed()
+        compose.onNodeWithText("Caramelo raro").assertIsDisplayed()
+        compose.onNodeWithTag("shop-cancel-rare-candy").assertIsDisplayed()
+    }
 }
