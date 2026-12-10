@@ -6,11 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -22,7 +22,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.state.ToggleableState
@@ -91,8 +90,11 @@ fun OptionsScreen(
         OptionRow("gamespeed", "VELOCIDAD JUEGO", "${options.speed}×",
             step = { onChange { o -> o.copy(speed = nextSpeed(o.speed)) } }, act = {}),
         OptionRow("sound", "SONIDO", yesNo(options.sound), toggle = options.sound, step = { onChange { o -> o.copy(sound = !o.sound) } }, act = {}),
-        OptionRow("buttons", "BOTONES", options.buttons.name,
-            step = { d -> onChange { o -> o.copy(buttons = enumValues<ButtonSize>().cycle(o.buttons, d)) } }, act = {}),
+        OptionRow("buttons", "BOTONES", when (options.buttons) {
+            ButtonSize.S -> "PEQUEÑOS"
+            ButtonSize.M -> "MEDIANOS"
+            ButtonSize.L -> "GRANDES"
+        }, step = { d -> onChange { o -> o.copy(buttons = enumValues<ButtonSize>().cycle(o.buttons, d)) } }, act = {}),
         OptionRow("vibration", "VIBRACIÓN", yesNo(options.vibration),
             toggle = options.vibration, step = { onChange { o -> o.copy(vibration = !o.vibration) } }, act = {}),
         OptionRow("server", "SERVIDOR") { mode = SERVER },
@@ -150,9 +152,12 @@ fun OptionsScreen(
 internal fun OptionLine(row: OptionRow, active: Boolean, onClick: () -> Unit) {
     val bring = remember { BringIntoViewRequester() }
     LaunchedEffect(active) { if (active) bring.bringIntoView() }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     val value = row.value
     Row(
         Modifier.fillMaxWidth().heightIn(min = 44.dp).bringIntoViewRequester(bring).testTag("option-${row.tag}")
+            .background(if (pressed) Color(0xFFFFF2C6) else Color.Transparent)
             .semantics(mergeDescendants = true) {
                 contentDescription = row.label
                 if (value != null) stateDescription = value
@@ -162,7 +167,7 @@ internal fun OptionLine(row: OptionRow, active: Boolean, onClick: () -> Unit) {
                     CustomAccessibilityAction("Siguiente") { row.step(1); true })
             }
             .clickable(role = if (row.toggle != null) Role.Switch else Role.Button, indication = null,
-                interactionSource = remember { MutableInteractionSource() }, onClick = onClick),
+                interactionSource = interaction, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(14.dp, 16.dp)) { if (active) PixelArrow(GbaInk, down = false, Modifier.fillMaxSize()) }
@@ -193,13 +198,14 @@ private fun ServerEditor(server: String, onSave: (String) -> Unit, onCancel: () 
     GbaWindow(modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("SERVIDOR", style = gbaText())
-            BasicTextField(
-                text, { text = it; bad = false }, singleLine = true,
-                textStyle = TextStyle(fontFamily = EmeraldFont, fontSize = 18.sp, color = Ink),
-                cursorBrush = SolidColor(Ink),
+            GbaTextField(
+                value = text,
+                onValueChange = { text = it; bad = false },
+                modifier = Modifier.fillMaxWidth().testTag("serverField"),
+                contentDescription = "Dirección del servidor",
+                singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("serverField")
-                    .semantics { contentDescription = "Dirección del servidor" },
+                textStyle = TextStyle(fontFamily = EmeraldFont, fontSize = 18.sp, color = Ink),
             )
             Text(if (bad) "La dirección debe ser http o https." else "Cambiar el servidor cierra la sesión.",
                 style = TextStyle(fontFamily = EmeraldFont, fontSize = 14.sp, color = Ink))

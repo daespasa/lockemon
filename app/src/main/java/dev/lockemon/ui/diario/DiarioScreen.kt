@@ -23,13 +23,13 @@ import dev.lockemon.ui.partida.PokemonLine
 import dev.lockemon.ui.partida.typeLabel
 import dev.lockemon.ui.sala.prizeNames
 import dev.lockemon.ui.sala.RoomTopBar
-import dev.lockemon.ui.sala.RoomAction
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.geometry.Offset
 import dev.lockemon.ui.gba.*
@@ -87,7 +87,8 @@ fun DiarioScreen(
         RoomTopBar(state.room, avatar, onRooms, onOptions, onMyProfile,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), detail = day) {
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RoomAction("JUGAR", "menu-play", onPlay, Modifier.weight(1f).fillMaxHeight(), tone = Color(0xFFA8D68E),
+                RoomAction("JUGAR", "menu-play", onPlay, Modifier.weight(1f).fillMaxHeight(),
+                    tone = if (state.room.finished) Color.White else Color(0xFFA8D68E),
                     icon = { PixelArrow(GbaInk, down = false, Modifier.size(10.dp, 12.dp)) })
                 if (state.room.access == RoomMode.PRIVATE && state.room.inviteCode.isNotBlank()) {
                     RoomAction("COMPARTIR", "tag-code", onShareCode, Modifier.weight(1f).fillMaxHeight(),
@@ -102,8 +103,13 @@ fun DiarioScreen(
                 item("result") { LockeResult(result, state.members) }
             }
             item("menu") {
-                val leader = if (!state.room.finished) caps.getOrNull(mine?.badges ?: 0)
-                    ?.let { "Próximo líder Nv $it" } ?: "8 medallas" else "Locke terminado"
+                val cap = state.room.rules?.levelCap
+                val leader = when {
+                    state.room.finished -> "Locke terminado"
+                    cap?.mode == "free" -> "Sin límite de nivel"
+                    cap?.mode == "fixed" -> "Nivel máximo Nv ${cap.level}"
+                    else -> caps.getOrNull(mine?.badges ?: 0)?.let { "Próximo líder Nv $it" } ?: "8 medallas"
+                }
                 val here = when {
                     mine?.eliminated == true -> "Has sido eliminado."
                     mine?.summary == null -> "Aún no has guardado."
@@ -119,7 +125,11 @@ fun DiarioScreen(
                 val gifts = mine?.pendingEdits ?: 0
                 if (onRewards != null && (spins > 0 || gifts > 0)) {
                     Spacer(Modifier.height(6.dp))
-                    val text = if (spins > 0) "TIRADAS PENDIENTES · $spins" else "RECOMPENSAS PENDIENTES · $gifts"
+                    val text = when {
+                        spins > 0 && gifts > 0 -> "TIRADAS ($spins) Y RECOMPENSAS ($gifts)"
+                        spins > 0 -> "TIRADAS PENDIENTES · $spins"
+                        else -> "RECOMPENSAS PENDIENTES · $gifts"
+                    }
                     RoomAction(text, "menu-roulette", onRewards, Modifier.fillMaxWidth(), tone = Color(0xFFF8DE85))
                 }
             }
@@ -211,8 +221,9 @@ fun DiarioScreen(
                     }
                 }
                 item("losses") {
-                    TabCard("BAJAS · ${member.deadPids.size}", Section.PARTIDA.color, Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                        member.deadPids.forEach { DeathLine(it, state.events, member, data) }
+                    TabCard("MUERTOS · ${member.deadPids.size}", Section.PARTIDA.color, Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                        if (member.deadPids.isEmpty()) Text("Sin muertos registrados.", style = gbaText())
+                        else member.deadPids.forEach { DeathLine(it, state.events, member, data) }
                     }
                 }
             } }
@@ -283,16 +294,21 @@ private fun Trainers(state: RoomState, onPlayer: (String) -> Unit) {
         Text("Vidas del grupo: $it", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium)
     }
     state.members.forEach { m ->
+        val color = runCatching { Color(android.graphics.Color.parseColor(m.color)) }.getOrDefault(Ink.route)
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("trainer-${m.memberId}")
             .clickable(onClickLabel = "Ver partida de ${m.name}", role = Role.Button) { onPlayer(m.memberId) },
-            verticalAlignment = Alignment.CenterVertically) {
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(12.dp).background(color, CircleShape).border(1.5.dp, GbaInk, CircleShape))
             Text(m.name.ifBlank { "Entrenador" }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text("${m.badges}/8", style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { contentDescription = "${m.badges} de 8 medallas" })
             m.lives?.takeIf { rules?.lives?.mode != "group" }?.let { left ->
                 val total = maxOf(rules?.lives?.count ?: left, left)
                 Text("♥".repeat(left) + "♡".repeat(total - left), color = Ink.alert,
                     modifier = Modifier.semantics { contentDescription = "$left vidas" })
             }
-            if (m.eliminated) Text("Eliminado", Modifier.padding(start = 8.dp), color = Ink.alert,
+            if (m.eliminated) Text("Eliminado", color = Ink.alert,
                 style = MaterialTheme.typography.labelLarge)
         }
     }

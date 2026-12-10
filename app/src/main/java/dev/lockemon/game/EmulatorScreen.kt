@@ -7,8 +7,15 @@ import android.util.AtomicFile
 import android.util.Log
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -28,6 +36,8 @@ import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ShaderConfig
 import dev.lockemon.data.LocalGameOptions
 import dev.lockemon.ui.gba.EmeraldFont
+import dev.lockemon.ui.gba.GbaInk
+import dev.lockemon.ui.motion.rememberReducedMotion
 import androidx.compose.ui.text.TextStyle
 import java.io.File
 import java.io.IOException
@@ -188,7 +198,18 @@ fun EmulatorScreen(
     var error by remember(romFile, sramFile) { mutableStateOf<String?>(null) }
     var exiting by remember(romFile, sramFile) { mutableStateOf(false) }
     var paused by rememberSaveable(romFile, sramFile) { mutableStateOf(false) }
+    var dismissedRewards by rememberSaveable(romFile, sramFile) { mutableStateOf(false) }
+    var savedSeq by remember(romFile, sramFile) { mutableIntStateOf(0) }
+    var showSaved by remember(romFile, sramFile) { mutableStateOf(false) }
     val pausedNow by rememberUpdatedState(paused)
+
+    LaunchedEffect(savedSeq) {
+        if (savedSeq > 0) {
+            showSaved = true
+            delay(2_500L)
+            showSaved = false
+        }
+    }
 
     LaunchedEffect(romFile, sramFile) {
         val file = AtomicFile(sramFile)
@@ -206,7 +227,10 @@ fun EmulatorScreen(
                 saveRAMState = initial
                 shader = ShaderConfig.Sharp
             }
-            session = GameSession(createView(context, config), file, initial, { saveCallback(it) }, { error = it })
+            session = GameSession(createView(context, config), file, initial, { bytes ->
+                saveCallback(bytes)
+                withContext(Dispatchers.Main) { savedSeq++ }
+            }, { error = it })
         } catch (e: IOException) {
             error = "No se pudo abrir la partida guardada"
         } catch (e: UnsatisfiedLinkError) {
@@ -273,13 +297,66 @@ fun EmulatorScreen(
             { if (!exiting) paused = true }, onSpeed) {
             if (game != null) AndroidView(factory = { game.view }, modifier = Modifier.fillMaxSize())
         }
-        error?.let { Text(it, color = Color.White, style = TextStyle(fontFamily = EmeraldFont), modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding()
-            .background(Color(0xFF07211F)).padding(8.dp)) }
-        if (pendingRewards > 0 && error == null) GbaWindow(modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding()
-            .padding(8.dp).testTag("pendingRewards")) {
-            Text("Tienes recompensas pendientes. Guarda y vuelve a entrar para recibirlas.", style = gbaText())
-        }
+        EmulatorNotices(
+            error = error,
+            pendingRewards = pendingRewards,
+            dismissedRewards = dismissedRewards,
+            onDismissRewards = { dismissedRewards = true },
+            showSaved = showSaved,
+        )
         if (paused || exiting) PauseMenu(exiting, covered, { paused = false }, onSettings, { leave("menú Salir del juego") })
+    }
+}
+
+@Composable
+internal fun BoxScope.EmulatorNotices(
+    error: String?,
+    pendingRewards: Int,
+    dismissedRewards: Boolean,
+    onDismissRewards: () -> Unit,
+    showSaved: Boolean,
+) {
+    error?.let {
+        Text(
+            it,
+            color = Color.White,
+            style = TextStyle(fontFamily = EmeraldFont),
+            modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding()
+                .background(Color(0xFF07211F)).padding(8.dp),
+        )
+    }
+    if (pendingRewards > 0 && !dismissedRewards && error == null) {
+        GbaWindow(
+            modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding()
+                .padding(8.dp).testTag("pendingRewards")
+                .clickable(role = Role.Button, onClick = onDismissRewards),
+        ) {
+            Text("Tienes recompensas pendientes. Guarda y vuelve a entrar. Toca para ocultar.", style = gbaText())
+        }
+    }
+    val reducedMotion = rememberReducedMotion()
+    val savedBadgeModifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp)
+    if (reducedMotion) {
+        if (showSaved) SavedBadge(savedBadgeModifier)
+    } else {
+        AnimatedVisibility(
+            visible = showSaved,
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(250)),
+            modifier = savedBadgeModifier,
+        ) {
+            SavedBadge()
+        }
+    }
+}
+
+@Composable
+private fun SavedBadge(modifier: Modifier = Modifier) {
+    Box(
+        modifier.background(Color(0xFFF5FAE9)).border(2.dp, GbaInk)
+            .padding(horizontal = 8.dp, vertical = 4.dp).testTag("saved-notice"),
+    ) {
+        Text("Guardado", style = MaterialTheme.typography.bodyMedium)
     }
 }
 

@@ -90,6 +90,9 @@ class OptionsAndCreditsTest {
         compose.onNodeWithTag("option-gamespeed").assertTextContains("1×", substring = true).performClick()
         compose.onNodeWithTag("option-gamespeed").assertTextContains("2×", substring = true)
         assertEquals(2, options.speed)
+        compose.onNodeWithTag("option-buttons").assertTextContains("MEDIANOS", substring = true)
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithTag("option-buttons").assertTextContains("GRANDES", substring = true)
     }
 
     @Test

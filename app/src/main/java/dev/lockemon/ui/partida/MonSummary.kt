@@ -16,6 +16,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.lockemon.gen3.*
@@ -139,10 +141,25 @@ private fun StatsPage(mon: Pokemon, species: SpeciesInfo?, data: GameData) {
                 nature.down -> "stat-down-$i" to Down
                 else -> "stat-$i" to GbaInk
             }
+            val label = when (i) {
+                nature.up -> "${STAT_NAMES[i]} ▲"
+                nature.down -> "${STAT_NAMES[i]} ▼"
+                else -> STAT_NAMES[i]
+            }
+            val natureDesc = when (i) {
+                nature.up -> "Sube por naturaleza"
+                nature.down -> "Baja por naturaleza"
+                else -> null
+            }
             Row {
-                Text(STAT_NAMES[i], style = gbaText().copy(color = tint), modifier = Modifier.weight(2f))
+                Text(label, style = gbaText().copy(color = tint), modifier = Modifier.weight(2f))
                 val value = stats?.get(i)?.let { stat -> if (i == 0) "${mon.currentHp ?: stat}/$stat" else stat.toString() }
-                Text(value ?: "—", style = gbaText().copy(color = tint), modifier = Modifier.weight(1f).testTag(tag))
+                Text(
+                    value ?: "—",
+                    style = gbaText().copy(color = tint),
+                    modifier = Modifier.weight(1f).testTag(tag)
+                        .then(if (natureDesc != null) Modifier.semantics { stateDescription = natureDesc } else Modifier),
+                )
                 Text("${ivs[i]}", style = gbaText(), modifier = Modifier.weight(1f))
                 Text("${evs[i]}", style = gbaText(), modifier = Modifier.weight(1f))
             }

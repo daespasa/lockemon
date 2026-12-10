@@ -4,7 +4,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -23,6 +27,7 @@ import dev.lockemon.ui.gba.*
 @Composable
 fun InviteWindow(room: String, code: String, onShare: (String) -> Unit, onCopy: () -> Unit, onClose: () -> Unit) {
     val qr = remember(code) { qrMatrix(inviteLink(code)) }
+    var copied by rememberSaveable(code) { mutableStateOf(false) }
     GbaWindow(modifier = Modifier.fillMaxWidth()) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("INVITAR A ${room.uppercase()}", style = gbaText(), maxLines = 1)
@@ -39,7 +44,10 @@ fun InviteWindow(room: String, code: String, onShare: (String) -> Unit, onCopy: 
             TextBox(Modifier.fillMaxWidth()) { Text("Escanéalo o envía el enlace a tus amigos.", style = gbaText()) }
             MenuWindow(listOf(
                 MenuOption("ENVIAR", "share") { onShare(inviteText(room, code)) },
-                MenuOption("COPIAR", "copy", onCopy),
+                MenuOption(if (copied) "COPIADO" else "COPIAR", "copy") {
+                    copied = true
+                    onCopy()
+                },
                 MenuOption("CERRAR", "close-invite", onClose),
             ), requestFocusOnStart = true)
         }

@@ -240,7 +240,7 @@ class AppNavTest {
     fun soloDiaryHasPlayAndNoInvitationAction() {
         roomMode = "solo"
         openRoom(expectedTag = "menu-play")
-        compose.onNodeWithText("Reto individual", substring = true).assertExists()
+        compose.onNodeWithText("Locke en solitario", substring = true).assertExists()
         compose.onNodeWithTag("tag-code").assertDoesNotExist()
     }
 
@@ -302,18 +302,18 @@ class AppNavTest {
         compose.setContent(content())
         openGame()
         back()
-        compose.onNodeWithText("Continuar").assertExists()
+        compose.onNodeWithText("CONTINUAR").assertExists()
         compose.onNodeWithText("OPCIONES").performClick()
         compose.onNodeWithTag("option-speed").assertExists()
-        compose.onNodeWithText("Continuar").assertDoesNotExist()
+        compose.onNodeWithText("CONTINUAR").assertDoesNotExist()
         back()
         compose.onNodeWithTag("option-speed").assertDoesNotExist()
-        compose.onNodeWithText("Continuar").performClick()
-        compose.onNodeWithText("Continuar").assertDoesNotExist()
+        compose.onNodeWithText("CONTINUAR").performClick()
+        compose.onNodeWithText("CONTINUAR").assertDoesNotExist()
         compose.onNodeWithTag("dpad").assertExists()
         // Atrás en partida vuelve a abrir la pausa, nunca sale del juego.
         back()
-        compose.onNodeWithText("Continuar").assertExists()
+        compose.onNodeWithText("CONTINUAR").assertExists()
         compose.onNodeWithTag("dpad").assertExists()
     }
 

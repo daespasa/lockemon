@@ -245,4 +245,37 @@ class DiarioScreenTest {
         val status = compose.onNodeWithTag("status").fetchSemanticsNode().boundsInRoot
         assert(!menu.overlaps(status)) { "menú $menu y estado $status se solapan" }
     }
+
+    @Test
+    fun statusRespectsLevelCapRulesAndShowsCombinedPendingRewards() {
+        val base = roomFixture()
+        var cap by androidx.compose.runtime.mutableStateOf(LevelCapRule("free", 0))
+        compose.setContent {
+            val state = base.copy(
+                room = base.room.copy(rules = Rules(levelCap = cap)),
+                members = base.members.map { if (it.isMe) it.copy(pendingEdits = 3) else it },
+                roulette = listOf(RouletteSpin("s1", 1, emptyList()), RouletteSpin("s2", 2, emptyList())),
+            )
+            LockemonTheme { DiarioScreen(state, TestGameData, onRewards = {}) {} }
+        }
+        compose.onNodeWithText("Sin límite de nivel").assertExists()
+        compose.onNodeWithText("TIRADAS (2) Y RECOMPENSAS (3)").assertExists()
+        cap = LevelCapRule("fixed", 35)
+        compose.onNodeWithText("Nivel máximo Nv 35").assertExists()
+        cap = LevelCapRule("leader", 0)
+        compose.onNodeWithText("Próximo líder Nv 15").assertExists()
+    }
+
+    @Test
+    fun trainersShowBadgesAndPlayerSheetShowsEmptyDeaths() {
+        val state = roomFixture()
+        compose.setContent { LockemonTheme { DiarioScreen(state, TestGameData) {} } }
+        openTrainers()
+        compose.onNodeWithText("0/8").assertExists()
+        compose.onNodeWithText("1/8").assertExists()
+        compose.onNodeWithTag("trainer-m0").performClick()
+        compose.onNodeWithTag("playerSheet").performScrollToKey("losses")
+        compose.onNodeWithText("MUERTOS · 0").assertExists()
+        compose.onNodeWithText("Sin muertos registrados.").assertExists()
+    }
 }

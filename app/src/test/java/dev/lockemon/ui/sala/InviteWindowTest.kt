@@ -27,5 +27,6 @@ class InviteWindowTest {
         assertEquals(inviteText("PILOTO", "ZX987Q"), shared)
         compose.onNodeWithTag("menu-copy").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(1, copied)
+        compose.onNodeWithText("COPIADO").assertExists()
     }
 }

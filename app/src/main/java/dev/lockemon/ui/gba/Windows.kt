@@ -3,22 +3,39 @@ package dev.lockemon.ui.gba
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 // Ventanas por función (DESIGN.md): solo el menú sigue el MARCO de OPCIONES; las demás son fijas.
+
+/** Color de texto con contraste WCAG AA (≥ 4,5:1) sobre un color de sección o cabecera. */
+internal fun Color.onSectionColor(): Color = if (luminance() > 0.179f) Color(0xFF15150E) else Color.White
 
 /** Caja de texto del juego, para avisos y estados. */
 private val TextFrame = Frame(
@@ -44,16 +61,67 @@ private val CardShape = RoundedCornerShape(6.dp)
 /** Ficha con pestaña de color para listas (HOY EN EL GRUPO, EQUIPO…). */
 @Composable
 fun TabCard(title: String, color: Color, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val headerInk = color.onSectionColor()
+    val headerShadow = if (headerInk == Color.White) Shadow(Color(0x55000000), Offset(2f, 2f), 0f) else Shadow.None
     Column(
         modifier.testTag("card-$title")
             .drawBehind { drawRect(GbaInk.copy(alpha = 0.35f), Offset(3.dp.toPx(), 3.dp.toPx()), size) }
             .background(Color(0xFFF8F8F8), CardShape).border(2.dp, GbaInk, CardShape),
     ) {
         Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = gbaText().copy(color = Color.White, shadow = Shadow(Color(0x55000000), Offset(2f, 2f), 0f)),
+            style = gbaText().copy(color = headerInk, shadow = headerShadow),
             modifier = Modifier.fillMaxWidth().background(color, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
                 .heightIn(min = 28.dp).padding(horizontal = 10.dp, vertical = 2.dp))
         Column(Modifier.padding(10.dp), content = content)
+    }
+}
+
+/** Botón de acción enmarcado con soporte táctil, foco visible y activación por mando. */
+@Composable
+internal fun RoomAction(
+    label: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    tone: Color = Color.White, description: String? = null, detail: String? = null,
+    enabled: Boolean = true, icon: (@Composable () -> Unit)? = null,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    var focused by remember { mutableStateOf(false) }
+    val bg = when {
+        !enabled -> lerp(tone, Color(0xFFE0E0E0), 0.55f)
+        pressed -> if (tone == Color.White) Color(0xFFFFF2C6) else lerp(tone, Color(0xFFFFF2C6), 0.6f)
+        else -> tone
+    }
+    val ink = if (enabled) bg.onSectionColor() else GbaInk.copy(alpha = 0.65f)
+    val borderColor = when {
+        !enabled -> GbaShadow
+        focused -> Color(0xFF176B57)
+        else -> GbaInk
+    }
+    Row(
+        modifier.heightIn(min = 44.dp)
+            .background(bg)
+            .border(if (focused && enabled) 3.dp else 2.dp, borderColor)
+            .testTag(tag)
+            .onFocusChanged { focused = it.isFocused }
+            .onKeyEvent { e ->
+                if (!enabled || e.type != KeyEventType.KeyDown || e.nativeKeyEvent.repeatCount > 0) return@onKeyEvent false
+                when (e.key) {
+                    Key.ButtonA, Key.Enter, Key.NumPadEnter, Key.DirectionCenter -> { onClick(); true }
+                    else -> false
+                }
+            }
+            .focusable(enabled)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        icon?.invoke()
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = gbaText().copy(color = ink))
+            detail?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall.copy(color = ink)) }
+        }
     }
 }
 

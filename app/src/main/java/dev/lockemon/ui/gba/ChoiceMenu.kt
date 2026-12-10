@@ -1,9 +1,11 @@
 package dev.lockemon.ui.gba
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -13,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -42,12 +45,14 @@ fun ChoiceMenu(
             options.forEachIndexed { i, label ->
                 val bring = if (followCursor) remember { BringIntoViewRequester() } else null
                 if (bring != null && i == cursor) LaunchedEffect(bring) { bring.bringIntoView() }
+                val interaction = remember { MutableInteractionSource() }
+                val pressed by interaction.collectIsPressedAsState()
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag(tags?.getOrNull(i) ?: "choice-$i")
                         .then(if (bring != null) Modifier.bringIntoViewRequester(bring) else Modifier)
+                        .background(if (pressed) Color(0xFFFFF2C6) else Color.Transparent)
                         .semantics { selected = i == cursor }
-                        .clickable(role = Role.Button, indication = null,
-                            interactionSource = remember { MutableInteractionSource() }) {
+                        .clickable(role = Role.Button, indication = null, interactionSource = interaction) {
                             cursor = i; onChoose(i)
                         },
                     verticalAlignment = Alignment.CenterVertically,

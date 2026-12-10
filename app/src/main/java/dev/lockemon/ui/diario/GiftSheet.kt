@@ -2,13 +2,11 @@ package dev.lockemon.ui.diario
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -16,11 +14,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -67,20 +62,18 @@ fun GiftSheet(data: GameData, recipient: String, onSend: (SaveEdit) -> Unit, onC
                     chosen = 0
                     sent = false
                 }
-                BasicTextField(query, {
-                    query = it
-                    chosen = 0
-                    sent = false
-                }, singleLine = true, textStyle = gbaText(), cursorBrush = SolidColor(GbaInk),
-                    modifier = Modifier.fillMaxWidth().testTag("giftSearch")
-                        .semantics { contentDescription = "Buscar por nombre" },
-                    decorationBox = { field ->
-                        Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).background(Color.White)
-                            .border(2.dp, GbaInk).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
-                            if (query.isEmpty()) Text("Buscar por nombre…", style = gbaText().copy(color = GbaInk.copy(alpha = 0.65f)))
-                            field()
-                        }
-                    })
+                GbaTextField(
+                    value = query,
+                    onValueChange = {
+                        query = it
+                        chosen = 0
+                        sent = false
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("giftSearch"),
+                    placeholder = "Buscar por nombre…",
+                    contentDescription = "Buscar por nombre",
+                    singleLine = true,
+                )
                 key(kind, query) {
                     LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 176.dp)
                         .border(2.dp, GbaShadow).padding(2.dp).selectableGroup().testTag("gift-results")) {
@@ -106,15 +99,15 @@ fun GiftSheet(data: GameData, recipient: String, onSend: (SaveEdit) -> Unit, onC
                 }
                 if (sent) Text("Enviado. Le llegará al reiniciar su juego.", style = gbaText())
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GiftAction("CERRAR", "close-gift", Modifier.weight(1f), onClick = onClose)
-                    GiftAction("ENVIAR", "send", Modifier.weight(1f), enabled = chosen != 0, primary = true) {
+                    RoomAction("CERRAR", "menu-close-gift", onClose, Modifier.weight(1f))
+                    RoomAction("ENVIAR", "menu-send", {
                         onSend(when (kind) {
                             GiftKind.ITEM -> SaveEdit.GiveItem(chosen, qty)
                             GiftKind.POKEMON -> SaveEdit.GivePokemon(chosen, level)
                             GiftKind.EGG -> SaveEdit.GiveEgg(chosen)
                         })
                         sent = true
-                    }
+                    }, Modifier.weight(1f), tone = Gold, enabled = chosen != 0)
                 }
             }
         }
@@ -142,18 +135,5 @@ private fun GiftRow(option: GiftOption, kind: GiftKind, selected: Boolean, onCli
         Text(option.name, style = gbaText(), modifier = Modifier.weight(1f), maxLines = 2,
             overflow = TextOverflow.Ellipsis)
         if (selected) PixelArrow(GbaInk, down = false, Modifier.size(9.dp, 12.dp))
-    }
-}
-
-@Composable
-private fun GiftAction(
-    label: String, tag: String, modifier: Modifier, enabled: Boolean = true, primary: Boolean = false, onClick: () -> Unit,
-) {
-    Box(modifier.heightIn(min = 44.dp).testTag("menu-$tag")
-        .background(if (primary && enabled) Gold else Color.White)
-        .border(2.dp, if (enabled) GbaInk else GbaShadow)
-        .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center) {
-        Text(label, style = gbaText().copy(color = if (enabled) GbaInk else GbaInk.copy(alpha = 0.65f)))
     }
 }

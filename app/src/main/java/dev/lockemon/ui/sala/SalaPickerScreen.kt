@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -134,6 +135,11 @@ fun SalaPickerScreen(
                     onProfile?.let { ProfileShortcut(avatar, it, active = cursor == profileIndex) }
                 }
             }
+            if (rooms.isEmpty()) {
+                TextBox(Modifier.fillMaxWidth()) {
+                    Text("Aún no estás en ninguna sala. Crea una o únete con un código.", style = gbaText())
+                }
+            }
             rooms.forEachIndexed { i, card ->
                 Entry(i == cursor, "room-${card.room.id}", card.description, Modifier.fillMaxWidth(), { cursor = i; activate(i) }) {
                     GbaWindow(modifier = Modifier.weight(1f)) {
@@ -170,7 +176,8 @@ fun SalaPickerScreen(
             NAME -> Entering(
                 { GbaKeyboard(name, 40, { name = it }, { if (name.isNotBlank()) mode = IDENTITY },
                     label = "Nombre de la sala", inlineDigits = true) },
-                "Pon nombre a tu partida") { mode = NONE }
+                "Pon nombre a tu partida",
+                step = "PASO 1/3 · NOMBRE DE LA SALA") { mode = NONE }
         }
     }
 }
@@ -184,9 +191,12 @@ private fun Entry(
 ) {
     val bring = remember { BringIntoViewRequester() }
     LaunchedEffect(active) { if (active) bring.bringIntoView() }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     Row(
         modifier.bringIntoViewRequester(bring).testTag(tag).semantics { contentDescription = description }
-            .clickable(role = Role.Button, indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onClick),
+            .background(if (pressed) Color(0xFFFFF2C6) else Color.Transparent)
+            .clickable(role = Role.Button, indication = null, interactionSource = interaction, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(14.dp, 16.dp).testTag(if (active) "cursor-$tag" else "nocursor-$tag")) {
@@ -198,9 +208,10 @@ private fun Entry(
 }
 
 @Composable
-private fun ColumnScope.Entering(keyboard: @Composable () -> Unit, hint: String, onCancel: () -> Unit) {
+private fun ColumnScope.Entering(keyboard: @Composable () -> Unit, hint: String, step: String? = null, onCancel: () -> Unit) {
     Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
+        if (step != null) Text(step, style = gbaText().copy(color = Color.White))
         Text(hint, style = gbaText().copy(color = Color.White))
         Box(Modifier.weight(1f, fill = false)) { keyboard() }
         Text("CANCELAR", style = gbaText().copy(color = Color.White),

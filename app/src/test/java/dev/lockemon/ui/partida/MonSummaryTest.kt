@@ -1,5 +1,6 @@
 package dev.lockemon.ui.partida
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.input.key.Key
@@ -49,7 +50,11 @@ class MonSummaryTest {
         // Calculadas con las fórmulas de Gen 3: 21 PS, 13 At (Firme), 10 Def, 11 AtEsp (Firme), 11 DefEsp, 11 Vel.
         listOf("21/21", "13", "10").forEach { compose.onAllNodesWithText(it).onFirst().assertExists() }
         compose.onNodeWithTag("stat-up-1").assertTextEquals("13")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Sube por naturaleza"))
         compose.onNodeWithTag("stat-down-4").assertTextEquals("11")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Baja por naturaleza"))
+        compose.onNodeWithText("ATAQUE ▲").assertExists()
+        compose.onNodeWithText("AT. ESP. ▼").assertExists()
         compose.onNodeWithText("Mar Llamas").assertExists()
         compose.onNodeWithText("Sube ataques tipo FUEGO.").assertExists()
     }

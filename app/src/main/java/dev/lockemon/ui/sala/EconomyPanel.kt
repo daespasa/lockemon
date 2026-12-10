@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -33,6 +34,7 @@ import dev.lockemon.data.ShopRotation
 import dev.lockemon.gen3.GameData
 import dev.lockemon.data.finished
 import dev.lockemon.ui.gba.GbaInk
+import dev.lockemon.ui.gba.RoomAction
 import dev.lockemon.ui.gba.Section
 import dev.lockemon.ui.gba.TabCard
 import dev.lockemon.ui.gba.TextBox
@@ -119,7 +121,7 @@ internal fun EconomyPanel(
                     ) { change, amount -> change.consume(); distance += abs(amount) }
                 } else Modifier
                 TabCard("RASCA Y GANA", Section.PREMIOS.color, Modifier.fillMaxWidth().then(surface)) {
-                    Text(if (status.scratchClaimed) "Ya has jugado hoy." else "Una tarjeta gratis al día · hasta 200 ₽",
+                    Text(if (status.scratchClaimed) "Ya has jugado hoy." else "Rasca la barra o pulsa el botón · hasta 200 ₽",
                         style = gbaText())
                     if (!status.scratchClaimed && allow) {
                         Row(
@@ -197,7 +199,7 @@ private fun ShopOffers(
             val item = data.item(offer.item)
             val title = item?.nameEs ?: "Objeto especial"
             val purchased = offer.purchased || result?.let { it.action == "shop_offer" && it.item == offer.id } == true
-            val confirm = selected == offer.id
+            val confirm = selected == offer.id && result?.nonce != nonce
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                 item?.sprite?.takeIf { it.isNotBlank() }?.let { ItemSprite(it, 24) }
                 Text(title, style = gbaText(), modifier = Modifier.weight(1f))
@@ -207,12 +209,24 @@ private fun ShopOffers(
             when {
                 purchased -> Text("Ya comprada", style = gbaText())
                 balance < offer.price -> Text("Saldo insuficiente", style = gbaText())
+                allow && remaining > 0L && confirm -> Row(
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    RoomAction(
+                        "CONFIRMAR · ${offer.price} ₽",
+                        "shop-offer-${offer.item}",
+                        { onClaim("shop_offer", offer.id, nonce) },
+                        Modifier.weight(1f),
+                        tone = Color(0xFFA8D68E),
+                    )
+                    RoomAction("CANCELAR", "shop-offer-cancel-${offer.item}", { selected = "" })
+                }
                 allow && remaining > 0L -> RoomAction(
-                    if (confirm) "CONFIRMAR · ${offer.price} ₽" else "COMPRAR · ${offer.price} ₽",
-                    "shop-offer-${offer.item}", {
-                        if (confirm) onClaim("shop_offer", offer.id, nonce)
-                        else { selected = offer.id; nonce = UUID.randomUUID().toString() }
-                    }, Modifier.fillMaxWidth(),
+                    "COMPRAR · ${offer.price} ₽",
+                    "shop-offer-${offer.item}",
+                    { selected = offer.id; nonce = UUID.randomUUID().toString() },
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
                 )
             }
         }
@@ -233,20 +247,32 @@ private fun ShopPanel(
             catalogue.isEmpty() -> Text("La tienda está vacía.", style = gbaText())
             else -> catalogue.forEach { entry ->
                 val title = shopItemNames.getValue(entry.item)
-                val confirm = selected == entry.item && result?.nonce != nonce
-                val label = when {
-                    balance < entry.price -> "$title · ${entry.price} ₽ · saldo insuficiente"
-                    confirm -> "CONFIRMAR $title · ${entry.price} ₽"
-                    else -> "$title · ${entry.price} ₽"
+                val canBuy = allow && balance >= entry.price
+                val confirm = canBuy && selected == entry.item && result?.nonce != nonce
+                val spriteName = if (entry.item == "mystery-egg") "poke-ball" else entry.item
+                if (confirm) {
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        RoomAction(
+                            "CONFIRMAR $title · ${entry.price} ₽",
+                            "shop-${entry.item}",
+                            { onClaim("shop", entry.item, nonce) },
+                            Modifier.weight(1f),
+                            tone = Color(0xFFA8D68E),
+                            icon = { ItemSprite(spriteName, 24) },
+                        )
+                        RoomAction("CANCELAR", "shop-cancel-${entry.item}", { selected = "" })
+                    }
+                } else {
+                    RoomAction(
+                        "$title · ${entry.price} ₽",
+                        "shop-${entry.item}",
+                        { selected = entry.item; nonce = UUID.randomUUID().toString() },
+                        Modifier.fillMaxWidth().padding(top = 4.dp),
+                        detail = if (balance < entry.price) "Saldo insuficiente" else null,
+                        enabled = canBuy,
+                        icon = { ItemSprite(spriteName, 24) },
+                    )
                 }
-                if (allow && balance >= entry.price) {
-                    RoomAction(label, "shop-${entry.item}", {
-                        if (confirm) onClaim("shop", entry.item, nonce)
-                        else { selected = entry.item; nonce = UUID.randomUUID().toString() }
-                    }, Modifier.fillMaxWidth(), icon = {
-                        ItemSprite(if (entry.item == "mystery-egg") "poke-ball" else entry.item, 24)
-                    })
-                } else Text(label, style = gbaText(), modifier = Modifier.padding(vertical = 4.dp))
             }
         }
     }

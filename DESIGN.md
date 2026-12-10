@@ -4,7 +4,7 @@ App Android para jugar lockes de Pokémon con amigos. Se usa con una mano, en ve
 
 ## Principios
 
-- Un sistema: todo se construye con las ventanas de `ui/gba/`. No hay botones Material ni componentes sueltos.
+- Un sistema: todo se construye con las ventanas y controles de `ui/gba/`. No hay botones Material, campos nativos ni indicadores de progreso sueltos.
 - La ubicación, el próximo rival y la actividad de hoy quedan a la vista. El mapa se abre por defecto y se puede plegar. Los entrenadores y el historial se abren al tocar.
 - Poco texto: etiquetas cortas y estados en caja de texto.
 - Los Pokémon y los objetos aparecen con sus sprites originales, a escala entera y sin suavizado.
@@ -19,9 +19,11 @@ App Android para jugar lockes de Pokémon con amigos. Se usa con una mano, en ve
 | `GbaShadow` | #B8B8C0 | Sombra de un píxel bajo el texto |
 | Etiqueta | #F8D030 | Código de la sala |
 | Diario | #48A040 | Pestaña y fichas del Diario |
-| Partida | #D85838 | Pestaña y fichas de Partida, bajas |
+| Partida | #D85838 | Pestaña y fichas de Partida, muertos |
 | Premios | #D8A820 | Pestaña Premios y selector de recompensas |
 | Admin | #7880A0 | Pestaña de administración para el rol admin |
+
+En cabeceras de sección (`TabCard`, `SectionTabs`, `SmallTabs` y `RoomAction`), `Color.onSectionColor()` elige automáticamente tinta oscura (`#15150E`) o blanca según luminancia para garantizar contraste WCAG AA (≥ 4,5:1).
 
 Colores de jugador: Dani #D2503C, Lucía #2F78D0, Marcos #3E8A34, Irene #8A5A00.
 
@@ -39,15 +41,18 @@ Colores de jugador: Dani #D2503C, Lucía #2F78D0, Marcos #3E8A34, Irene #8A5A00.
 | Menú | `MenuWindow`, `ChoiceMenu` | El marco elegido en OPCIONES → MARCO, con cursor ▶ | Acciones: JUGAR, MIS SALAS, ENVIAR… |
 | Caja de texto | `TextBox`, `DialogBox` | Borde verde azulado; ▼ si hay más | Avisos, estados y errores |
 | Letrero | `SignWindow` | Madera (marco PAPER fijo) | Cartel de la sala y marco del mapa |
-| Ficha con pestaña | `TabCard` | Cabecera del color de la sección, borde de tinta y sombra dura | Listas: equipo, cajas, eventos, entrenadores |
+| Ficha con pestaña | `TabCard` | Cabecera del color de la sección (tinta adaptativa AA), borde de tinta y sombra dura | Listas: equipo, cajas, eventos, entrenadores |
 | Etiqueta | `InfoTag` | Cápsula amarilla | El código de la sala |
+| Acción | `RoomAction` | Botón rectangular con borde de tinta, pulsación crema y foco verde | Acciones de sala, envíos y confirmaciones |
+| Campo de texto | `GbaTextField` | Fondo blanco, borde de tinta, mínimo 44 dp | Nombres, búsquedas, semillas y servidor |
+| Carga y corte | `GbaLoadingBar`, `GbaLoadingDots`, `GbaDivider` | Bloques pixel art y línea de 2 dp | Progreso en barra, espera de sala y listas |
 
 Solo el menú sigue el MARCO de OPCIONES. Las demás ventanas tienen siempre el mismo aspecto, para que se distinga a simple vista qué es cada cosa.
 
 ## Pestañas
 
 - **Secciones (`SectionTabs`):** carpetas de colores en el borde inferior, cada una con el icono de un objeto del juego (mapa, Poké Ball, estuche de monedas y llave tarjeta). La activa es más alta y tiene el color pleno. Una franja de su color separa las pestañas del contenido.
-- **Páginas (`SmallTabs`):** pestañas pequeñas con el color de la sección para cambiar de página dentro de una pantalla (EQUIPO, CAJAS, MOCHILA, BAJAS; OBJETO, POKÉMON, HUEVO).
+- **Páginas (`SmallTabs`):** pestañas pequeñas con el color de la sección para cambiar de página dentro de una pantalla (EQUIPO, CAJAS, MOCHILA, MUERTOS; RULETA, TIENDA, RETOS, JUEGOS; OBJETO, POKÉMON, HUEVO). Cuando hay 4 pestañas, `fillWidth = true` las reparte sin recorte ni desplazamiento oculto.
 
 ## Otros elementos
 

@@ -136,4 +136,27 @@ class ReglamentoScreenTest {
         compose.onNodeWithTag("reglamento").performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Escape) }
         assertEquals(1, back)
     }
+
+    @Test
+    fun reviewExposesRandomizerDirectlyAndRuleAmountResetsOnPresetChange() {
+        compose.setContent { ReglamentoScreen({}, {}) }
+        compose.onNodeWithText("PASO 3/3 · REGLAS").assertExists()
+        tap("preset-clasico")
+        compose.onNodeWithTag("option-randomizer").assertExists()
+        tap("randomizer")
+        compose.onNodeWithText("RANDOMIZADO DE SALA").assertExists()
+        tap("done-randomizer")
+        compose.onNodeWithText("REGLAMENTO DEL LOCKE").assertExists()
+        tap("advanced")
+        tap("economy-rules")
+        compose.onNodeWithContentDescription("Monedas por medalla").performTextReplacement("777")
+        compose.onNodeWithText("777").assertExists()
+        tap("done-economy")
+        tap("review")
+        tap("presets")
+        tap("preset-altomando")
+        tap("advanced")
+        tap("economy-rules")
+        compose.onNodeWithContentDescription("Monedas por medalla").assertTextContains("300")
+    }
 }

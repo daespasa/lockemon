@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -96,14 +97,15 @@ fun GbaKeyboard(
 
 @Composable
 private fun Key(label: String, tag: String, selected: Boolean, modifier: Modifier, pad: Dp = 0.dp, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     Box(
         modifier.testTag(tag).semantics {
             this.selected = selected
             if (tag == "key-space") contentDescription = "Espacio"
         }
-            .background(if (selected) Highlight else Color.Transparent)
-            .clickable(role = Role.Button, indication = null,
-                interactionSource = remember { MutableInteractionSource() }, onClick = onClick)
+            .background(when { pressed -> Color(0xFFFFF2C6); selected -> Highlight; else -> Color.Transparent })
+            .clickable(role = Role.Button, indication = null, interactionSource = interaction, onClick = onClick)
             .padding(horizontal = pad),
         contentAlignment = Alignment.Center,
     ) { Text(label, style = gbaText(), textAlign = TextAlign.Center) }

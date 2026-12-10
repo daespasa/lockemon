@@ -1,7 +1,5 @@
 package dev.lockemon.ui.sala
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Icon
@@ -14,15 +12,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.lockemon.R
 import dev.lockemon.data.RoomDto
 import dev.lockemon.data.RoomEmblem
 import dev.lockemon.data.access
-import dev.lockemon.ui.gba.GbaInk
 import dev.lockemon.ui.gba.SignWindow
 import dev.lockemon.ui.gba.gbaText
 import dev.lockemon.ui.theme.ProfileShortcut
@@ -61,28 +56,6 @@ internal fun RoomTopBar(
                 onProfile?.let { ProfileShortcut(avatar, it) }
             }
             actions?.invoke()
-        }
-    }
-}
-
-@Composable
-internal fun RoomAction(
-    label: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier,
-    tone: Color = Color.White, description: String? = null, detail: String? = null,
-    icon: (@Composable () -> Unit)? = null,
-) {
-    Row(
-        modifier.heightIn(min = 44.dp).background(tone).border(2.dp, GbaInk).testTag(tag)
-            .clickable(role = Role.Button, onClick = onClick)
-            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        icon?.invoke()
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = gbaText())
-            detail?.let { Text(it, maxLines = 1, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }

@@ -102,7 +102,7 @@ class ConsoleShellTest {
             PauseMenu(saving = closed, covered = false, onContinue = {}, onSettings = {},
                 onExit = { scope.leaveGame({ closed = true }, { writes.await() }, { exited = true }) })
         }
-        compose.onNodeWithText("Salir del juego").performClick()
+        compose.onNodeWithText("SALIR DEL JUEGO").performClick()
         compose.waitForIdle()
         assertTrue(closed)
         assertFalse(exited)
@@ -188,5 +188,26 @@ class ConsoleShellTest {
         } finally {
             GamepadInput.onSpeed = null
         }
+    }
+
+    @Test
+    fun pendingRewardsNoticeDismissesOnTapAndSavedBadgeShows() {
+        var dismissed by mutableStateOf(false)
+        var showSaved by mutableStateOf(true)
+        compose.setContent {
+            Box(Modifier.size(360.dp, 640.dp)) {
+                EmulatorNotices(
+                    error = null,
+                    pendingRewards = 2,
+                    dismissedRewards = dismissed,
+                    onDismissRewards = { dismissed = true },
+                    showSaved = showSaved,
+                )
+            }
+        }
+        compose.onNodeWithTag("saved-notice").assertExists()
+        compose.onNodeWithText("Guardado").assertExists()
+        compose.onNodeWithTag("pendingRewards").assertExists().performClick()
+        compose.onNodeWithTag("pendingRewards").assertDoesNotExist()
     }
 }

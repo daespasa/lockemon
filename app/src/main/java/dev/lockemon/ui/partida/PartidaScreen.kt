@@ -84,7 +84,7 @@ internal fun DeathLine(pid: Long, events: List<EventDto>, member: MemberView, da
 private fun LineRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) =
     Row(modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, content = content)
 
-private val PAGES = listOf("EQUIPO", "CAJAS", "MOCHILA", "BAJAS")
+private val PAGES = listOf("EQUIPO", "CAJAS", "MOCHILA", "MUERTOS")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,7 +98,7 @@ fun PartidaScreen(state: RoomState, data: GameData, onRules: (() -> Unit)? = nul
     val color = Section.PARTIDA.color
     Column(Modifier.fillMaxSize().background(GbaMenuSky).padding(horizontal = 12.dp)) {
         onRules?.let {
-            dev.lockemon.ui.sala.RoomAction("REGLAMENTO DEL LOCKE", "partida-rules", it, Modifier.fillMaxWidth(),
+            RoomAction("REGLAMENTO DEL LOCKE", "partida-rules", it, Modifier.fillMaxWidth(),
                 icon = { ItemSprite("card-key", 24) })
         }
         Box(Modifier.padding(vertical = 10.dp)) {
@@ -122,12 +122,19 @@ fun PartidaScreen(state: RoomState, data: GameData, onRules: (() -> Unit)? = nul
                             MenuWindow(listOf(MenuOption("EXPORTAR A SHOWDOWN", "export") { export = true }))
                         }
                     }
-                    1 -> save!!.boxes.forEachIndexed { index, box ->
-                        val filled = box.filterNotNull()
-                        if (filled.isNotEmpty()) item("box-$index") {
-                            val name = save.boxNames.getOrNull(index).orEmpty().ifBlank { "Caja ${index + 1}" }
-                            TabCard("$name · ${filled.size}/${box.size}", color, Modifier.fillMaxWidth()) {
-                                filled.forEach { PokemonLine(it, data) { viewing = it } }
+                    1 -> {
+                        val boxes = save!!.boxes
+                        if (boxes.all { box -> box.all { it == null } }) {
+                            item("boxes-empty") {
+                                TextBox(Modifier.fillMaxWidth()) { Text("Aún no tienes Pokémon en las cajas.", style = gbaText()) }
+                            }
+                        } else boxes.forEachIndexed { index, box ->
+                            val filled = box.filterNotNull()
+                            if (filled.isNotEmpty()) item("box-$index") {
+                                val name = save.boxNames.getOrNull(index).orEmpty().ifBlank { "Caja ${index + 1}" }
+                                TabCard("$name · ${filled.size}/${box.size}", color, Modifier.fillMaxWidth()) {
+                                    filled.forEach { PokemonLine(it, data) { viewing = it } }
+                                }
                             }
                         }
                     }
@@ -149,8 +156,8 @@ fun PartidaScreen(state: RoomState, data: GameData, onRules: (() -> Unit)? = nul
                         }
                     }
                     3 -> item("losses") {
-                        TabCard("BAJAS", color, Modifier.fillMaxWidth()) {
-                            if (member == null || member.deadPids.isEmpty()) Text("Sin bajas registradas", style = gbaText())
+                        TabCard("MUERTOS", color, Modifier.fillMaxWidth()) {
+                            if (member == null || member.deadPids.isEmpty()) Text("Sin muertos registrados", style = gbaText())
                             else member.deadPids.forEach { DeathLine(it, state.events, member, data) }
                         }
                     }

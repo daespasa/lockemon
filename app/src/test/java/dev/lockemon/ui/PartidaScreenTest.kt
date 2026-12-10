@@ -49,9 +49,20 @@ class PartidaScreenTest {
         compose.setContent { LockemonTheme { PartidaScreen(state, TestGameData) } }
         compose.onNodeWithText("Hoja", substring = true).assertExists()
         compose.onNodeWithText("Copia", substring = true).assertExists()
-        compose.onNodeWithTag("page-BAJAS").performClick()
+        compose.onNodeWithTag("page-MUERTOS").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("card-BAJAS").assertExists()
+        compose.onNodeWithTag("card-MUERTOS").assertExists()
+    }
+
+    @Test
+    fun emptyBoxesShowsTextBoxAndMuertosTabWorks() {
+        val save = SaveSummary(GameVersion.EMERALD_ES, "Dani", 3, 0, 0, 0, 0, 1, 0, 0,
+            emptyList(), List(14) { List(30) { null } }, emptyList(), 0, emptyMap(), 1)
+        compose.setContent { LockemonTheme { PartidaScreen(roomFixture(save), TestGameData) } }
+        compose.onNodeWithTag("page-CAJAS").performClick()
+        compose.onNodeWithText("Aún no tienes Pokémon en las cajas.").assertExists()
+        compose.onNodeWithTag("page-MUERTOS").performClick()
+        compose.onNodeWithText("Sin muertos registrados").assertExists()
     }
 
     @Test

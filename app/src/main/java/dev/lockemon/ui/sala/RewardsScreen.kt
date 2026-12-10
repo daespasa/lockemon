@@ -7,8 +7,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -130,11 +128,13 @@ internal fun RewardsScreen(state: RoomState, data: GameData, busy: Boolean,
         }
         item("reward-sections") {
             val pages = listOf("wheel" to "RULETA", "shop" to "TIENDA", "objectives" to "RETOS", "games" to "JUEGOS")
-            Box(Modifier.horizontalScroll(rememberScrollState())) {
-                SmallTabs(pages.map { it.second }, pages.indexOfFirst { it.first == page }, CaseBlue, { pages[it].first }) { index ->
-                    page = pages[index].first
-                }
-            }
+            SmallTabs(
+                labels = pages.map { it.second },
+                selected = pages.indexOfFirst { it.first == page },
+                color = CaseBlue,
+                tag = { pages[it].first },
+                fillWidth = true,
+            ) { index -> page = pages[index].first }
         }
         if (page != "wheel") {
             item("economy") {
@@ -335,7 +335,18 @@ private fun RewardRow(record: RewardRecord, data: GameData) {
         }
         Column {
             Text(title, style = gbaText())
-            val source = when (record.source) { "roulette" -> "Ruleta"; "admin" -> "Admin"; "badge" -> "Medalla"; else -> null }
+            val source = when (record.source) {
+                "roulette" -> "Ruleta"
+                "admin" -> "Admin"
+                "badge" -> "Medalla"
+                "shop" -> "Tienda"
+                "shop_offer" -> "Oferta del día"
+                "gacha" -> "Gachapón"
+                "mission" -> "Misión"
+                "daily" -> "Reto diario"
+                "scratch" -> "Rasca y gana"
+                else -> null
+            }
             source?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         }
     }

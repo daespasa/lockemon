@@ -1,6 +1,5 @@
 package dev.lockemon.ui
 
-import android.widget.Toast
 import dev.lockemon.share.inviteText
 import dev.lockemon.share.shareIntent
 import dev.lockemon.share.PendingInvite
@@ -66,6 +65,8 @@ import androidx.compose.ui.window.Dialog
 import dev.lockemon.ui.gba.Section
 import dev.lockemon.ui.gba.BattleSwirl
 import dev.lockemon.ui.gba.FadeTransition
+import dev.lockemon.ui.gba.GbaLoadingBar
+import dev.lockemon.ui.gba.GbaLoadingDots
 import dev.lockemon.ui.gba.GbaMenuSky
 import dev.lockemon.ui.partida.PartidaScreen
 import dev.lockemon.ui.sala.RoomCard
@@ -323,6 +324,7 @@ private fun AppBody(
         auth.logout()
         session = null; terms = null; playing = null; settings = false; credits = false; legal = false; roomId = null
         profileId = null; rulesOpen = false; update = null
+        versionOpen = false; worldOpen = false; identityOpen = false
         if (url != pb.endpoint) {
             prefs.edit().putString("server", url).apply()
             pb = PocketBaseClient(url, engine())
@@ -558,7 +560,7 @@ private fun AppBody(
                         "loading" -> Column(Modifier.fillMaxSize().background(GbaMenuSky).padding(20.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             TextBox(Modifier.fillMaxWidth()) { Text("Cargando la sala…", style = gbaText()) }
-                            if (error == null) CircularProgressIndicator(color = Color.White)
+                            if (error == null) GbaLoadingDots()
                             MenuWindow(listOf(MenuOption("ACTUALIZAR LA SALA", "reload") { reload++ },
                                 MenuOption("VOLVER A MIS SALAS", "back-rooms") { roomId = null }))
                         }
@@ -585,7 +587,6 @@ private fun AppBody(
                                         context.startActivity(shareIntent(current.room.name, current.room.inviteCode))
                                     }, onCopy = {
                                         clipboard.setText(AnnotatedString(inviteText(current.room.name, current.room.inviteCode)))
-                                        Toast.makeText(context, "Invitación copiada.", Toast.LENGTH_SHORT).show()
                                     }, onClose = { inviting = false })
                                 }
                                 when (section) {
@@ -699,7 +700,7 @@ private fun AppPage(busy: Boolean, bars: Color, content: @Composable ColumnScope
         }
     }
     Column(Modifier.fillMaxSize().background(bars).systemBarsPadding()) {
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (busy) GbaLoadingBar(Modifier.fillMaxWidth())
         content()
     }
 }

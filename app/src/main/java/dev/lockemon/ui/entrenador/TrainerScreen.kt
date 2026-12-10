@@ -3,9 +3,12 @@ package dev.lockemon.ui.entrenador
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -15,6 +18,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.lockemon.data.TrainerHistory
 import dev.lockemon.data.TrainerProfile
@@ -114,17 +120,21 @@ fun TrainerScreen(
         if (editing) {
             item("edit") {
                 GbaWindow(modifier = Modifier.fillMaxWidth()) {
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Pick("avatar", "AVATAR", Avatars, avatar) { avatar = it }
                         Pick("banner", "BANNER", Banners.mapValues { it.value.name }, banner) { banner = it }
                         Pick("title", "TÍTULO", titles, title) { title = it }
+                        Text("BANNER", style = gbaText())
+                        BannerPickerGrid(banner) { banner = it }
+                        Text("AVATAR", style = gbaText())
+                        AvatarPickerGrid(avatar) { avatar = it }
                     }
                 }
             }
         } else if (wrapped) {
             val rows = profile.history.filter { it.finished.startsWith(year.toString()) }
             item("wrapped") {
-                TabCard("LOCKE WRAPPED · $year", TrainerColor, Modifier.fillMaxWidth()) {
+                TabCard("RESUMEN DEL AÑO · $year", TrainerColor, Modifier.fillMaxWidth()) {
                     val years = (listOf(LocalDate.now().year) + profile.history.mapNotNull { it.finished.take(4).toIntOrNull() })
                         .distinct().sortedDescending().associate { it.toString() to it.toString() }
                     Pick("year", "AÑO", years, year.toString()) { year = it.toInt() }
@@ -165,7 +175,7 @@ fun TrainerScreen(
             items(profile.history, key = { it.room }) { row ->
                 TabCard(row.name, TrainerColor, Modifier.fillMaxWidth()) {
                     Text(if (row.winner) "Ganador" else "Puesto ${row.place}", style = gbaText())
-                    Text("${row.badges} medallas · ${row.deaths} bajas · ${row.captures} capturas", style = gbaText())
+                    Text("${row.badges} medallas · ${row.deaths} muertos · ${row.captures} capturas", style = gbaText())
                     if (row.team.isNotEmpty()) Text(row.team.mapNotNull { data.species(it)?.nameEs }.joinToString(", "), style = gbaText())
                 }
             }
@@ -195,11 +205,59 @@ private fun Wrapped(rows: List<TrainerHistory>, data: GameData) {
     usage.forEach { (species, count) -> data.species(species)?.types.orEmpty().forEach { types[it] = (types[it] ?: 0) + count } }
     Text("Lockes · ${rows.size} · ${rows.count { it.winner }} ganados", style = gbaText())
     Text("Medallas · ${rows.sumOf { it.badges }}", style = gbaText())
-    Text("Bajas · ${rows.sumOf { it.deaths }} · media ${averageDeaths(rows)}", style = gbaText())
-    Text("Mejor racha sin bajas · ${rows.maxOf { it.bestStreak }} medallas", style = gbaText())
+    Text("Muertos · ${rows.sumOf { it.deaths }} · media ${averageDeaths(rows)}", style = gbaText())
+    Text("Mejor racha sin muertos · ${rows.maxOf { it.bestStreak }} medallas", style = gbaText())
     if (preferred != null) Text("Más usado · $preferred", style = gbaText())
     if (mostLearned != null) Text("Movimiento más aprendido · $mostLearned", style = gbaText())
     types.maxByOrNull { it.value }?.let { Text("Tipo más usado · ${typeLabel(it.key)}", style = gbaText()) }
+}
+
+@Composable
+private fun BannerPickerGrid(selected: String, onSelect: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Banners.entries.toList().chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { (id, scene) ->
+                    val isSelected = id == selected
+                    Box(
+                        Modifier.weight(1f).height(44.dp)
+                            .border(if (isSelected) 3.dp else 2.dp, if (isSelected) Color(0xFF176B57) else GbaInk)
+                            .testTag("banner-pick-$id")
+                            .semantics { contentDescription = scene.name }
+                            .selectable(isSelected, role = Role.RadioButton) { onSelect(id) },
+                    ) {
+                        Banner(id, Modifier.fillMaxSize())
+                    }
+                }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AvatarPickerGrid(selected: String, onSelect: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Avatars.entries.toList().chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { (id, name) ->
+                    val isSelected = id == selected
+                    Box(
+                        Modifier.weight(1f).heightIn(min = 52.dp)
+                            .background(if (isSelected) Color(0xFFFFF2C6) else Color.White)
+                            .border(if (isSelected) 3.dp else 2.dp, if (isSelected) Color(0xFF176B57) else GbaInk)
+                            .testTag("avatar-pick-$id")
+                            .semantics { contentDescription = name }
+                            .selectable(isSelected, role = Role.RadioButton) { onSelect(id) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TrainerSprite(id, sizeDp = 44)
+                    }
+                }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
 }
 
 /** Miniaturas originales en una cuadrícula de 64 × 24. */

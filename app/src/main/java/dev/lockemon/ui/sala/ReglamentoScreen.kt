@@ -20,8 +20,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.input.KeyboardType
 import dev.lockemon.data.CaptureRules
 import dev.lockemon.data.CoinRules
@@ -55,6 +55,7 @@ import dev.lockemon.data.RulesPreset
 import dev.lockemon.ui.ajustes.OptionLine
 import dev.lockemon.ui.ajustes.OptionRow
 import dev.lockemon.ui.gba.GbaMenuSky
+import dev.lockemon.ui.gba.GbaTextField
 import dev.lockemon.ui.gba.GbaWindow
 import dev.lockemon.ui.gba.gbaKeys
 import dev.lockemon.ui.gba.gbaText
@@ -139,6 +140,7 @@ fun ReglamentoScreen(
     var randomPreset by rememberSaveable { mutableStateOf(RandomPreset.OFF) }
     var randomSettings by rememberSaveable { mutableStateOf(initial?.randomizer?.settings ?: "") }
     var randomGroup by rememberSaveable { mutableIntStateOf(0) }
+    var randomReturnStage by rememberSaveable { mutableIntStateOf(EDIT) }
     var randomError by rememberSaveable { mutableStateOf("") }
     var personalSeed by rememberSaveable { mutableStateOf(initial?.randomizer?.personal ?: false) }
     var seed by rememberSaveable { mutableIntStateOf(initial?.randomizer?.seed ?: java.security.SecureRandom().nextInt(Int.MAX_VALUE - 1) + 1) }
@@ -249,7 +251,8 @@ fun ReglamentoScreen(
     val back: () -> Unit = {
         when (stage) {
             RANDOM_ADVANCED -> go(RANDOMIZER)
-            WEIGHTS, CAPTURES, ECONOMY, RANDOMIZER -> go(EDIT)
+            RANDOMIZER -> go(randomReturnStage)
+            WEIGHTS, CAPTURES, ECONOMY -> go(EDIT)
             EDIT -> go(REVIEW)
             PRESETS -> if (reviewed) go(REVIEW) else onBack()
             else -> onBack()
@@ -262,6 +265,10 @@ fun ReglamentoScreen(
         REVIEW -> buildList {
             if (editable) {
                 add(OptionRow("advanced", "EDITAR REGLAS") { go(EDIT) })
+                if (initial == null) add(OptionRow("randomizer", "RANDOMIZADO") {
+                    randomReturnStage = REVIEW
+                    go(RANDOMIZER)
+                })
                 add(OptionRow("presets", "CAMBIAR REGLAMENTO") { go(PRESETS) })
                 onChangeRom?.let { add(OptionRow("rom", "CAMBIAR ROM", act = it)) }
                 add(OptionRow("create", if (initial == null) "ACEPTAR Y CREAR" else "GUARDAR REGLAS") {
@@ -282,7 +289,10 @@ fun ReglamentoScreen(
                 step = { afterBadge = AFTER_BADGE.next(afterBadge, it) }) {})
             add(OptionRow("capture-rules", "CAPTURAS Y COMBATE") { go(CAPTURES) })
             add(OptionRow("economy-rules", "ECONOMÍA Y MINIJUEGOS") { go(ECONOMY) })
-            if (initial == null) add(OptionRow("randomizer", "RANDOMIZADO") { go(RANDOMIZER) })
+            if (initial == null) add(OptionRow("randomizer", "RANDOMIZADO") {
+                randomReturnStage = EDIT
+                go(RANDOMIZER)
+            })
             if (afterBadge == "roulette") add(OptionRow("weights", "EDITAR RULETA") { go(WEIGHTS) })
             add(OptionRow("review", "REVISAR REGLAS") { go(REVIEW) })
         }
@@ -313,7 +323,9 @@ fun ReglamentoScreen(
                     go(RANDOM_ADVANCED)
                 })
             }
-            add(OptionRow("done-randomizer", "VOLVER A REGLAS") { go(EDIT) })
+            add(OptionRow("done-randomizer", if (randomReturnStage == REVIEW) "VOLVER AL RESUMEN" else "VOLVER A REGLAS") {
+                go(randomReturnStage)
+            })
         }
         RANDOM_ADVANCED -> randomRows(randomGroup, randomSettings.takeIf { it.isNotEmpty() }?.let(ZxSettings::decode)
             ?: ZxSettings.blank(), ::editRandomSettings) +
@@ -350,16 +362,21 @@ fun ReglamentoScreen(
 
     Column(Modifier.fillMaxSize().background(GbaMenuSky).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GbaWindow(modifier = Modifier.fillMaxWidth()) {
-            Text(when (stage) {
-                PRESETS -> "ELIGE EL REGLAMENTO"
-                REVIEW -> "REGLAMENTO DEL LOCKE"
-                EDIT -> "EDITAR REGLAS"
-                CAPTURES -> "CAPTURAS Y COMBATE"
-                RANDOMIZER -> "RANDOMIZADO DE SALA"
-                RANDOM_ADVANCED -> randomGroups[randomGroup]
-                ECONOMY -> "ECONOMÍA Y MINIJUEGOS"
-                else -> "PESOS DE LA RULETA"
-            }, style = gbaText())
+            Column {
+                if (initial == null) {
+                    Text("PASO 3/3 · REGLAS", style = MaterialTheme.typography.bodyMedium)
+                }
+                Text(when (stage) {
+                    PRESETS -> "ELIGE EL REGLAMENTO"
+                    REVIEW -> "REGLAMENTO DEL LOCKE"
+                    EDIT -> "EDITAR REGLAS"
+                    CAPTURES -> "CAPTURAS Y COMBATE"
+                    RANDOMIZER -> "RANDOMIZADO DE SALA"
+                    RANDOM_ADVANCED -> randomGroups[randomGroup]
+                    ECONOMY -> "ECONOMÍA Y MINIJUEGOS"
+                    else -> "PESOS DE LA RULETA"
+                }, style = gbaText())
+            }
         }
         GbaWindow(modifier = Modifier.fillMaxWidth().weight(1f, fill = false).testTag("reglamento")
             .focusRequester(focus).focusable().gbaKeys(
@@ -474,6 +491,7 @@ private fun yesNo(id: String, title: String, enabled: Boolean, change: (Boolean)
 @Composable
 private fun RuleAmount(label: String, value: Int, change: (Int) -> Unit) {
     var draft by rememberSaveable { mutableStateOf(value.toString()) }
+    LaunchedEffect(value) { if (draft.toIntOrNull() != value) draft = value.toString() }
     RuleInput(label, draft, numeric = true) { next ->
         if (next.isEmpty() || next.toIntOrNull()?.let { it in 0..100_000 } == true && next.length <= 6) {
             draft = next
@@ -485,11 +503,13 @@ private fun RuleAmount(label: String, value: Int, change: (Int) -> Unit) {
 @Composable
 private fun RuleInput(label: String, value: String, numeric: Boolean, edit: (String) -> Unit) {
     Text(label, style = gbaText(), modifier = Modifier.padding(top = 8.dp))
-    TextBox(Modifier.fillMaxWidth()) {
-        BasicTextField(
-            value, edit, modifier = Modifier.fillMaxWidth(), textStyle = gbaText(),
-            singleLine = numeric, minLines = if (numeric) 1 else 3,
-            keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text),
-        )
-    }
+    GbaTextField(
+        value = value,
+        onValueChange = edit,
+        modifier = Modifier.fillMaxWidth(),
+        contentDescription = label,
+        singleLine = numeric,
+        minLines = if (numeric) 1 else 3,
+        keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text),
+    )
 }

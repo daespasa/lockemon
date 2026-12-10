@@ -96,4 +96,22 @@ class SalaPickerScreenTest {
         compose.onNodeWithText("ESCANEAR UN QR").performClick()
         org.junit.Assert.assertEquals(1, scans)
     }
+
+    @Test
+    fun emptyRoomsShowsGuideAndCreationStepsAreShown() {
+        compose.setContent { SalaPickerScreen(emptyList(), false, {}, {}, { _, _, _ -> }, {}) }
+        compose.onNodeWithText("Aún no estás en ninguna sala. Crea una o únete con un código.").assertExists()
+        compose.onNodeWithTag("action-1").performClick()
+        compose.onNodeWithText("PASO 1/3 · NOMBRE DE LA SALA").assertExists()
+    }
+
+    @Test
+    fun identityScreenShowsStepAndRomNoteWhenCreating() {
+        compose.setContent {
+            RoomIdentityScreen("NUEVA PARTIDA", "Ruta 01", RoomMode.PRIVATE, RoomEmblem.LEAF, {}, {}, {}, onMode = {})
+        }
+        compose.onNodeWithText("PASO 2/3 · SALA Y ROM").assertExists()
+        compose.onNodeWithText("Al aceptar se pedirá tu archivo .gba de Pokémon Esmeralda en español.").assertExists()
+        compose.onNodeWithText("Locke en solitario").assertExists()
+    }
 }

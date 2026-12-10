@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import dev.lockemon.data.MemberView
 import dev.lockemon.gen3.GameData
+import dev.lockemon.ui.gba.GbaDivider
 import dev.lockemon.ui.gba.GbaWindow
 import dev.lockemon.ui.gba.MenuOption
 import dev.lockemon.ui.gba.MenuWindow
@@ -70,7 +70,7 @@ internal fun RoutesDialog(member: MemberView, data: GameData, onClose: () -> Uni
                             Text(route.name, style = gbaText(), modifier = Modifier.weight(1f))
                             Text(if (route.metLocation in caught) "Capturada" else "Sin registro", style = gbaText())
                         }
-                        HorizontalDivider()
+                        GbaDivider()
                     }
                 }
                 MenuWindow(listOf(MenuOption("CERRAR", "close-routes", onClose)))

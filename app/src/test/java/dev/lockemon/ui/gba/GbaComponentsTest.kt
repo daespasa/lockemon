@@ -9,10 +9,15 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -208,5 +213,45 @@ class GbaComponentsTest {
         assertEquals("AB", v)
         compose.onNodeWithTag("cmd-1").performClick()
         assertEquals("A", v)
+    }
+
+    @Test
+    fun onSectionColorMeetsWcagAaContrastOnSectionsAndCaseBlue() {
+        val backgrounds = Section.entries.map { it.label to it.color } + ("CaseBlue" to Color(0xFF335D76))
+        backgrounds.forEach { (name, bg) ->
+            val fg = bg.onSectionColor()
+            val l1 = maxOf(bg.luminance(), fg.luminance())
+            val l2 = minOf(bg.luminance(), fg.luminance())
+            val ratio = (l1 + 0.05f) / (l2 + 0.05f)
+            assertTrue("$name contrast was $ratio", ratio >= 4.5f)
+        }
+    }
+
+    @Test
+    fun gbaInputsAndRoomActionWorkWithTouchAndGamepad() {
+        var text by mutableStateOf("")
+        var clicks = 0
+        var enabled by mutableStateOf(false)
+        compose.setContent {
+            androidx.compose.foundation.layout.Column {
+                GbaTextField(text, { text = it }, Modifier.testTag("gba-field"), placeholder = "Buscar", contentDescription = "Campo")
+                GbaDivider(Modifier.testTag("gba-divider"))
+                GbaLoadingBar(Modifier.testTag("gba-bar"))
+                GbaLoadingDots(Modifier.testTag("gba-dots"))
+                RoomAction("ENVIAR", "gba-action", { clicks++ }, enabled = enabled)
+            }
+        }
+        compose.onNodeWithTag("gba-field").assertHeightIsAtLeast(44.dp).performTextInput("hola")
+        assertEquals("hola", text)
+        compose.onNodeWithTag("gba-divider").assertExists()
+        compose.onNodeWithTag("gba-bar").assert(hasContentDescription("Cargando"))
+        compose.onNodeWithTag("gba-dots").assert(hasContentDescription("Cargando"))
+        compose.onNodeWithTag("gba-action").assertIsNotEnabled()
+        enabled = true
+        compose.waitForIdle()
+        compose.onNodeWithTag("gba-action").assertIsEnabled().performClick()
+        compose.onNodeWithTag("gba-action").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNodeWithTag("gba-action").performKeyInput { pressKey(Key.ButtonA) }
+        assertEquals(2, clicks)
     }
 }

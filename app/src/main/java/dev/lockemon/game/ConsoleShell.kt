@@ -311,7 +311,7 @@ private fun DrawScope.drawShell(s: ShellLayout, pressed: Set<Int>, d: Float) {
     }
 }
 
-internal val PauseOptions = listOf("Continuar", "OPCIONES", "Salir del juego")
+internal val PauseOptions = listOf("CONTINUAR", "OPCIONES", "SALIR DEL JUEGO")
 
 /**
  * Menú de pausa con estilo de juego sobre el emulador detenido. [saving] sustituye el menú mientras

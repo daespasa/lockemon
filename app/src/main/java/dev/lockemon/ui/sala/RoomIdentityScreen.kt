@@ -9,7 +9,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,7 +26,7 @@ import dev.lockemon.ui.theme.ItemSprite
 internal val RoomMode.title: String get() = when (this) {
     RoomMode.PRIVATE -> "Privada"
     RoomMode.PUBLIC -> "Pública"
-    RoomMode.SOLO -> "Reto individual"
+    RoomMode.SOLO -> "Locke en solitario"
 }
 
 private val RoomMode.description: String get() = when (this) {
@@ -67,7 +66,12 @@ internal fun RoomIdentityScreen(
         Modifier.fillMaxSize().background(GbaMenuSky).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SignWindow(Modifier.fillMaxWidth()) { Text(title, style = gbaText()) }
+        SignWindow(Modifier.fillMaxWidth()) {
+            Column {
+                if (creating) Text("PASO 2/3 · SALA Y ROM", style = MaterialTheme.typography.bodyMedium)
+                Text(title, style = gbaText())
+            }
+        }
         Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -75,8 +79,17 @@ internal fun RoomIdentityScreen(
             GbaWindow(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (creating) Text(name, style = gbaText())
-                    else OutlinedTextField(name, { if (it.length <= 40) name = it }, singleLine = true,
-                        label = { Text("Nombre de la sala") }, modifier = Modifier.fillMaxWidth().testTag("identity-name"))
+                    else {
+                        Text("NOMBRE DE LA SALA", style = gbaText())
+                        GbaTextField(
+                            value = name,
+                            onValueChange = { if (it.length <= 40) name = it },
+                            modifier = Modifier.fillMaxWidth().testTag("identity-name"),
+                            placeholder = "Nombre de la sala",
+                            contentDescription = "Nombre de la sala",
+                            singleLine = true,
+                        )
+                    }
                     Text("EMBLEMA", style = gbaText())
                     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         RoomEmblem.entries.chunked(2).forEach { pair ->
@@ -113,6 +126,9 @@ internal fun RoomIdentityScreen(
                         }
                     }
                 }
+            }
+            if (creating) TextBox(Modifier.fillMaxWidth()) {
+                Text("Al aceptar se pedirá tu archivo .gba de Pokémon Esmeralda en español.", style = gbaText())
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

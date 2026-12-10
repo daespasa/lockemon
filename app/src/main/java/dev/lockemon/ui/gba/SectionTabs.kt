@@ -11,12 +11,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.lockemon.ui.theme.ItemSprite
 
 /** Secciones de la sala: color e icono (sprite de objeto del juego). */
@@ -49,8 +52,10 @@ fun SectionTabs(sections: List<Section>, selected: Section, onSelect: (Section) 
                     verticalArrangement = Arrangement.Center,
                 ) {
                     ItemSprite(s.icon, 24)
+                    val tabInk = if (active) s.color.onSectionColor() else GbaInk
+                    val tabShadow = if (tabInk == Color.White) Shadow(Color(0x55000000), Offset(2f, 2f), 0f) else Shadow.None
                     Text(s.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = gbaText().copy(color = if (active && s != Section.PREMIOS) Color.White else GbaInk,
+                        style = gbaText().copy(color = tabInk, shadow = tabShadow,
                             fontSize = gbaText().fontSize * 0.75f, lineHeight = gbaText().lineHeight * 0.75f))
                 }
             }
@@ -62,16 +67,39 @@ private val SmallTab = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
 
 /** Pestañas pequeñas dentro de una pantalla (páginas de Partida, tipo de recompensa). */
 @Composable
-fun SmallTabs(labels: List<String>, selected: Int, color: Color, tag: (Int) -> String, onSelect: (Int) -> Unit) {
-    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+fun SmallTabs(labels: List<String>, selected: Int, color: Color, tag: (Int) -> String, onSelect: (Int) -> Unit) =
+    SmallTabs(labels, selected, color, tag, fillWidth = false, onSelect = onSelect)
+
+@Composable
+fun SmallTabs(
+    labels: List<String>,
+    selected: Int,
+    color: Color,
+    tag: (Int) -> String,
+    fillWidth: Boolean,
+    onSelect: (Int) -> Unit,
+) {
+    Row(
+        modifier = (if (fillWidth) Modifier.fillMaxWidth() else Modifier).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(if (fillWidth) 4.dp else 6.dp),
+    ) {
         labels.forEachIndexed { i, label ->
             val active = i == selected
-            Text(label, style = gbaText().copy(color = if (active) Color.White else GbaInk),
-                modifier = Modifier.heightIn(min = 44.dp).testTag(tag(i))
+            val tabInk = if (active) color.onSectionColor() else GbaInk
+            val tabShadow = if (tabInk == Color.White) Shadow(Color(0x55000000), Offset(2f, 2f), 0f) else Shadow.None
+            val baseStyle = gbaText().copy(color = tabInk, shadow = tabShadow)
+            val style = if (fillWidth) baseStyle.copy(fontSize = 18.sp, lineHeight = 24.sp) else baseStyle
+            Box(
+                modifier = (if (fillWidth) Modifier.weight(1f) else Modifier)
+                    .heightIn(min = 44.dp).testTag(tag(i))
                     .background(if (active) color else lerp(color, Color.White, 0.6f), SmallTab)
                     .border(2.dp, GbaInk, SmallTab)
                     .selectable(active, role = Role.Tab, onClick = { onSelect(i) })
-                    .padding(horizontal = 10.dp, vertical = 6.dp))
+                    .padding(horizontal = if (fillWidth) 4.dp else 10.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = style)
+            }
         }
     }
 }
