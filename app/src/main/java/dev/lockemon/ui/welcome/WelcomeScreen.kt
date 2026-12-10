@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import dev.lockemon.data.PocketBaseException
@@ -198,8 +199,8 @@ fun WelcomeScreen(
                     answering && flow.step == Step.Credentials -> CredentialsWindow(
                         flow, password, { password = it }, { email, srv -> flow = flow.edit(email, srv) },
                         { flow = flow.accept(it) }, ::submit, ::back,
-                        onReset = if (resetPassword != null && !flow.registering && !resetting) ::requestReset else null,
-                        resetStatus = resetStatus)
+                        onReset = if (resetPassword != null && !flow.registering) ::requestReset else null,
+                        resetting = resetting, resetStatus = resetStatus)
                     else -> Spotlight(sprite, shrinkToMap.modifier)
                 }
                 if (answering && flow.step == Step.AskAccount) Box(Modifier.align(Alignment.BottomEnd)) {
@@ -247,7 +248,7 @@ private fun CredentialsWindow(
     flow: WelcomeFlow, password: String, onPassword: (String) -> Unit,
     onEdit: (email: String, server: String) -> Unit, onAccept: (Boolean) -> Unit,
     onSubmit: () -> Unit, onBack: () -> Unit,
-    onReset: (() -> Unit)?, resetStatus: String?,
+    onReset: (() -> Unit)?, resetting: Boolean, resetStatus: String?,
 ) {
     // Abierta si la dirección no vale (vacía o tras el error del profesor sobre ella).
     var advanced by rememberSaveable { mutableStateOf(!validServer(flow.server)) }
@@ -261,7 +262,9 @@ private fun CredentialsWindow(
                 autofill = if (flow.registering) AutofillType.NewPassword else AutofillType.Password,
                 hidden = true, onDone = onSubmit)
             if (flow.registering) TermsRow(flow.accepted, onAccept)
-            onReset?.let { GbaButton("¿OLVIDASTE LA CLAVE?", "password-reset", Modifier.fillMaxWidth(), onClick = it) }
+            onReset?.let {
+                GbaButton("¿OLVIDASTE LA CLAVE?", "password-reset", Modifier.fillMaxWidth(), enabled = !resetting, onClick = it)
+            }
             resetStatus?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = gbaText()) }
             GbaButton((if (advanced) "▼ " else "▶ ") + "Opciones avanzadas", "advanced",
                 Modifier.semantics { stateDescription = if (advanced) "Abiertas" else "Cerradas" }) { advanced = !advanced }
@@ -313,12 +316,17 @@ private fun Label(text: String) = Text(text, style = gbaText(), modifier = Modif
 
 /** Opción de la ventana: se toca, o se enfoca con la cruceta y se pulsa A. */
 @Composable
-private fun GbaButton(label: String, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun GbaButton(
+    label: String, tag: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit,
+) {
+    val activate = { if (enabled) onClick() }
+    // El mismo nodo conserva el foco del mando mientras se espera la respuesta.
     Box(modifier.heightIn(min = 44.dp).testTag(tag)
+        .semantics { if (!enabled) disabled() }
         .onKeyEvent { e ->
-            (e.type == KeyEventType.KeyDown && e.key == Key.ButtonA && e.nativeKeyEvent.repeatCount == 0).also { if (it) onClick() }
+            (e.type == KeyEventType.KeyDown && e.key == Key.ButtonA && e.nativeKeyEvent.repeatCount == 0).also { if (it) activate() }
         }
-        .clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.CenterStart) {
+        .clickable(role = Role.Button, onClick = activate), contentAlignment = Alignment.CenterStart) {
         Text(label, style = gbaText())
     }
 }

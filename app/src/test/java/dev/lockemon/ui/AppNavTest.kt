@@ -28,10 +28,12 @@ import dev.lockemon.game.LocalGameView
 import dev.lockemon.game.pendingSaves
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.writeStringUtf8
 import kotlinx.coroutines.Job
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -66,6 +68,8 @@ class AppNavTest {
     private var worldOnly = false
     @Volatile private var joinedWorld = false
     @Volatile private var leftRoom = false
+    @Volatile private var realtimeSubscribed = false
+    private var emitLeaveEvent = false
     private var cloudSave: ByteArray? = null
     private lateinit var context: Context
     private lateinit var sessions: android.content.SharedPreferences
@@ -100,6 +104,9 @@ class AppNavTest {
                 } ?: respond("{}", HttpStatusCode.NotFound, json)
                 "/api/lockemon/rooms/room1/leave" -> {
                     leftRoom = true
+                    if (emitLeaveEvent) realtime.writeStringUtf8(
+                        "event: rooms/room1\n" + """data: {"action":"update","record":{"id":"room1"}}""" + "\n\n",
+                    )
                     respond("""{"ok":true}""", headers = json)
                 }
                 "/api/collections/snapshots/records" -> {
@@ -112,7 +119,10 @@ class AppNavTest {
                 // Tiempo real: la conexión queda abierta sin eventos.
                 "/api/lockemon/join" -> if (joinOk) respond("""{"room":"room1","member":"member1"}""", headers = json)
                     else respond("{}", HttpStatusCode.NotFound, json)
-                "/api/realtime" -> respond(realtime, headers = headersOf(HttpHeaders.ContentType, "text/event-stream"))
+                "/api/realtime" -> if (request.method == HttpMethod.Post) {
+                    realtimeSubscribed = true
+                    respond("{}", headers = json)
+                } else respond(realtime, headers = headersOf(HttpHeaders.ContentType, "text/event-stream"))
                 else -> respond("{}", HttpStatusCode.NotFound, json)
             }
         }
@@ -197,6 +207,24 @@ class AppNavTest {
     }
 
     @Test
+    fun cancelingManualRestoreDoesNotSuppressLaterUploadConflict() {
+        cloudSave = sram(2)
+        openRoom()
+        compose.onNodeWithTag("tab-PARTIDA").performClick()
+        compose.onNodeWithTag("partida-restore").performClick()
+        compose.onNodeWithTag("menu-cancel-restore").performClick()
+
+        val queue = LocalDb.open(context).pendingSnapshots()
+        runBlocking { queue.markConflict(UploadConflict(server, "user1", "member1")) }
+        try {
+            waitFor(hasText(dev.lockemon.data.UPLOAD_CONFLICT_MESSAGE))
+            compose.onNodeWithTag("menu-restore-save").assertHasClickAction()
+        } finally {
+            runBlocking { queue.clearConflict(server, "user1", "member1") }
+        }
+    }
+
+    @Test
     fun missingLocalSaveRestoresCloudSramBeforeOpeningEmulator() {
         val bytes = sram(2)
         cloudSave = bytes
@@ -213,15 +241,19 @@ class AppNavTest {
     }
 
     @Test
-    fun regularMemberLeavesFromOptionsAndRefreshesRoomList() {
+    fun regularMemberLeavesFromOptionsWithoutAnErrorWhenRealtimeNotifies() {
         roomAdmin = "another-user"
+        emitLeaveEvent = true
         openRoom()
+        runBlocking { realtime.writeStringUtf8("event: PB_CONNECT\n" + """data: {"clientId":"test"}""" + "\n\n") }
+        compose.waitUntil(10_000) { realtimeSubscribed }
         compose.onNodeWithTag("menu-options").performClick()
         compose.onNodeWithTag("option-leave-room").performScrollTo().performClick()
         assertFalse(leftRoom)
         compose.onNodeWithTag("menu-confirm-leave-room").assertWidthIsAtLeast(44.dp).assertHeightIsAtLeast(44.dp).performClick()
         waitFor(hasText("EXPLORAR EL MUNDO"))
         compose.onNodeWithTag("room-room1").assertDoesNotExist()
+        compose.onNodeWithTag("menu-ok-error").assertDoesNotExist()
     }
 
     @Test

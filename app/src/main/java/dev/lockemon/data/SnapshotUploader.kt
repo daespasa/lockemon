@@ -140,18 +140,22 @@ private suspend fun flushPending(pb: PocketBaseClient, db: LocalDb, userId: Stri
         if (pb.session?.userId != userId) return@withLock
         val queue = db.pendingSnapshots()
         val pending = queue.get(pb.endpoint, userId, memberId) ?: return@withLock
-        try {
+        val accepted = try {
             pb.create("snapshots", buildJsonObject {
                 put("member", memberId)
                 put("summary", Json.parseToJsonElement(pending.summary))
             }, "sav" to pending.sram)
+            true
         } catch (e: PocketBaseException) {
             if (e.status != 409) throw e
-            // Se descarta igualmente (reintentar daría 409 siempre), pero el jugador lo tiene que saber.
-            queue.markConflict(UploadConflict(pb.endpoint, userId, memberId))
+            false
         }
-        // Otro guardado puede haber reemplazado la fila mientras se subía esta copia.
-        queue.acknowledge(pb.endpoint, userId, memberId, pending.saveIndex)
+        db.withTransaction {
+            if (accepted) queue.clearConflict(pb.endpoint, userId, memberId)
+            else queue.markConflict(UploadConflict(pb.endpoint, userId, memberId))
+            // Otro guardado puede haber reemplazado la fila mientras se subía esta copia.
+            queue.acknowledge(pb.endpoint, userId, memberId, pending.saveIndex)
+        }
     }
 
 class SnapshotWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {

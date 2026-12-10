@@ -4,11 +4,14 @@ import android.provider.Settings
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import dev.lockemon.data.PocketBaseException
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -23,6 +26,7 @@ class WelcomeScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val calls = mutableListOf<String>()
+    private var pendingReset: CompletableDeferred<Unit>? = null
     private var loginFailures = 0
     private var registerFailure: Exception? = null
     private var done = 0
@@ -46,7 +50,10 @@ class WelcomeScreenTest {
                 calls += "login $server $email $password"
                 if (loginFailures-- > 0) throw PocketBaseException(400)
             },
-            resetPassword = { server, email -> calls += "reset $server $email" },
+            resetPassword = { server, email ->
+                calls += "reset $server $email"
+                pendingReset?.await()
+            },
             onDone = { done++ },
             onExit = { exits++ },
         )
@@ -81,6 +88,24 @@ class WelcomeScreenTest {
         compose.onNodeWithTag("email").performTextReplacement(email)
         compose.onNodeWithTag("password").performTextReplacement(password)
         compose.onNodeWithTag("accept").performClick()
+    }
+
+    @Test
+    @OptIn(ExperimentalTestApi::class)
+    fun passwordResetStaysVisibleAndDisabledWhileRequestIsPending() {
+        val response = CompletableDeferred<Unit>()
+        pendingReset = response
+        compose.setContent(screen)
+        toLoginCredentials()
+        compose.onNodeWithTag("email").performTextReplacement("may@example.org")
+        val reset = compose.onNodeWithTag("password-reset")
+        reset.performSemanticsAction(SemanticsActions.RequestFocus)
+        reset.performKeyInput { pressKey(Key.ButtonA) }
+        reset.assertIsDisplayed().assertIsNotEnabled().assertIsFocused()
+        reset.performKeyInput { pressKey(Key.ButtonA) }
+        response.complete(Unit)
+        reset.assertIsEnabled().assertIsFocused()
+        assertEquals(1, calls.size)
     }
 
     @Test

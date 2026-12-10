@@ -125,4 +125,18 @@ class SnapshotUploaderTest {
         db.pendingSnapshots().clearConflict(pb.endpoint, "user", memberId)
         assertEquals(false, db.pendingSnapshots().hasConflict(pb.endpoint, "user", memberId).first())
     }
+
+    @Test
+    fun successfulUploadClearsPriorConflict() = runBlocking {
+        val queue = db.pendingSnapshots()
+        status = HttpStatusCode.Conflict
+        uploader.offer(started(2))
+        assertTrue(queue.hasConflict(pb.endpoint, "user", memberId).first())
+
+        status = HttpStatusCode.OK
+        uploader.offer(started(3))
+
+        assertEquals(2, payloads.size)
+        assertFalse(queue.hasConflict(pb.endpoint, "user", memberId).first())
+    }
 }

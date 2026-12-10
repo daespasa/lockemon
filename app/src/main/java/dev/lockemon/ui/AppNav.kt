@@ -147,6 +147,7 @@ private fun AppBody(
     var playing by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     var playingZx by rememberSaveable { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
+    var leavingRoomId by remember(pb, session) { mutableStateOf<String?>(null) }
     var listFailed by remember(pb, session, roomId) { mutableStateOf(false) }
     var rooms by remember(pb, session) { mutableStateOf(emptyList<RoomCard>()) }
     var state by remember(roomId, pb, session) { mutableStateOf<RoomState?>(null) }
@@ -278,8 +279,11 @@ private fun AppBody(
             } else repo.room(id).collect { state = it }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
+            val roomUnavailable = e is NoSuchElementException || e is PocketBaseException && e.status in setOf(403, 404)
+            // El colector puede terminar antes de que Compose procese la cancelación al salir de la sala.
+            if (id != null && (id != roomId || (id == leavingRoomId && roomUnavailable))) return@LaunchedEffect
             if (id == null) listFailed = true
-            else if (e is NoSuchElementException || e is PocketBaseException && e.status in setOf(401, 403, 404)) {
+            else if (roomUnavailable || e is PocketBaseException && e.status == 401) {
                 state = null
                 roomId = null
             }
@@ -558,10 +562,17 @@ private fun AppBody(
                                 onRules = current?.let { { rulesEdit = game != null; rulesOpen = true } },
                                 onLeaveRoom = if (current != null && game == null && me != null) ({
                                     act {
-                                        repo.leave(current.room.id, me.memberId)
-                                        rooms = rooms.filterNot { it.room.id == current.room.id }
-                                        settings = false
-                                        roomId = null
+                                        val id = current.room.id
+                                        leavingRoomId = id
+                                        try {
+                                            repo.leave(id, me.memberId)
+                                            rooms = rooms.filterNot { it.room.id == id }
+                                            settings = false
+                                            roomId = null
+                                        } finally {
+                                            leavingRoomId = null
+                                            if (roomId == id) reload++
+                                        }
                                     }
                                 }) else null,
                                 emulatorPackage = emulator?.collectAsState(initial = null)?.value,
@@ -707,7 +718,7 @@ private fun AppBody(
     if (showRestore && playing == null && restoreRoom != null && restoreMember != null) {
         fun dismissRestore() {
             showRestore = false
-            dismissedConflict = true
+            if (uploadConflict) dismissedConflict = true
             restoreRom = null
         }
         SaveRestoreDialog(
