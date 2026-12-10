@@ -3,150 +3,155 @@ package dev.lockemon.ui.sala
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.lockemon.data.*
 import dev.lockemon.game.ZxSettings
+import dev.lockemon.ui.gba.*
+import dev.lockemon.ui.theme.ItemSprite
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.text.input.KeyboardType
-import dev.lockemon.data.CaptureRules
-import dev.lockemon.data.CoinRules
-import dev.lockemon.data.ShopRules
-import dev.lockemon.data.ShopEntry
-import dev.lockemon.data.defaultShopItems
-import dev.lockemon.data.SideRewards
 import kotlinx.serialization.json.Json
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
-import dev.lockemon.data.LevelCapRule
-import dev.lockemon.data.LivesRule
-import dev.lockemon.data.Rules
-import dev.lockemon.data.RoomRandomizer
-import dev.lockemon.data.RouletteSlot
-import dev.lockemon.data.RulesChoice
-import dev.lockemon.data.RulesPreset
-import dev.lockemon.ui.ajustes.OptionLine
-import dev.lockemon.ui.ajustes.OptionRow
-import dev.lockemon.ui.gba.GbaMenuSky
-import dev.lockemon.ui.gba.GbaTextField
-import dev.lockemon.ui.gba.GbaWindow
-import dev.lockemon.ui.gba.gbaKeys
-import dev.lockemon.ui.gba.gbaText
-import dev.lockemon.ui.gba.TextBox
-import dev.lockemon.ui.gba.TabCard
-import dev.lockemon.ui.gba.Section
-import dev.lockemon.ui.theme.ItemSprite
 
-/** Valores de serie de cada reglamento (los mismos que `server/pb_hooks/lib/rules.js`). */
-private fun RulesPreset.lives() = if (this == RulesPreset.ALTOMANDO) LivesRule("player", 3) else LivesRule("none", 0)
-private fun RulesPreset.levelCap() = if (this == RulesPreset.TRANQUILA) LevelCapRule("free", 0) else LevelCapRule("leader", 0)
-
-private val LIVES_MODES = listOf("none" to "NINGUNA", "player" to "POR JUGADOR", "group" to "DEL GRUPO")
-private val CAP_MODES = listOf("free" to "LIBRE", "leader" to "AS DEL LÍDER", "fixed" to "FIJO")
-private val AFTER_BADGE = listOf("roulette" to "RULETA", "egg" to "HUEVO", "none" to "NADA")
-private val ENDINGS = listOf("hall_of_fame" to "SALÓN DE LA FAMA", "admin" to "LO CIERRA EL ADMIN")
-
-private fun <T> List<Pair<String, T>>.next(current: String, by: Int): String =
-    this[(indexOfFirst { it.first == current } + by).mod(size)].first
-private fun List<Pair<String, String>>.label(key: String) = first { it.first == key }.second
+internal fun RulesPreset.slots(): List<RouletteSlot> = defaultRoulette()
 
 internal val prizeNames = mapOf(
-    "rare-candy" to "Caramelo raro", "mystery-egg" to "Huevo misterioso", "revive" to "Revivir",
-    "coins-300" to "+300 ₽", "lose-item" to "Pierdes un objeto", "random-pokemon" to "Pokémon aleatorio",
-    "nothing" to "Nada", "random-tm" to "MT al azar",
+    "rare-candy" to "Caramelo raro",
+    "mystery-egg" to "Huevo misterioso",
+    "revive" to "Revivir",
+    "coins-300" to "+300 ₽",
+    "lose-item" to "Pierdes un objeto",
+    "random-pokemon" to "Pokémon aleatorio",
+    "nothing" to "Nada",
+    "random-tm" to "MT al azar",
 )
 
-internal fun RulesPreset.slots(): List<RouletteSlot> = prizeNames.keys.zip(listOf(
-    2, 1, 2, 2, when (this) { RulesPreset.TRANQUILA -> 0; RulesPreset.CLASICO -> 1; RulesPreset.ALTOMANDO -> 3 },
-    1, when (this) { RulesPreset.TRANQUILA -> 0; RulesPreset.CLASICO -> 2; RulesPreset.ALTOMANDO -> 3 }, 1,
-)) { prize, weight -> RouletteSlot(prize, weight) }
+private val prizeSprites = mapOf(
+    "rare-candy" to "rare-candy",
+    "mystery-egg" to "lucky-egg",
+    "revive" to "revive",
+    "coins-300" to "coin-case",
+    "lose-item" to "potion",
+    "random-pokemon" to "poke-ball",
+    "random-tm" to "tm-case",
+)
 
-private const val PRESETS = 0
-private const val REVIEW = 1
-private const val EDIT = 2
-private const val WEIGHTS = 3
-private const val CAPTURES = 4
-private const val ECONOMY = 5
-private const val RANDOMIZER = 6
-private const val RANDOM_ADVANCED = 7
+internal val shopItemNames = mapOf(
+    "potion" to "Poción",
+    "rare-candy" to "Caramelo raro",
+    "revive" to "Revivir",
+    "mystery-egg" to "Huevo misterioso",
+)
+
+private val shopItemSprites = mapOf(
+    "potion" to "potion",
+    "rare-candy" to "rare-candy",
+    "revive" to "revive",
+    "mystery-egg" to "lucky-egg",
+)
+
+private val LIVES_MODES = listOf("none" to "Ninguna", "player" to "Por jugador", "group" to "Del grupo")
+private val CAP_MODES = listOf("free" to "Libre", "leader" to "As del líder", "fixed" to "Nivel fijo")
+private val AFTER_BADGE = listOf("roulette" to "Ruleta", "egg" to "Huevo", "none" to "Nada")
+private val ENDINGS = listOf("hall_of_fame" to "Salón de la Fama", "admin" to "Cierra el admin")
 
 @Composable
 fun ReglamentoScreen(
-    onChoose: (RulesChoice) -> Unit, onBack: () -> Unit,
-    initial: Rules? = null, editable: Boolean = true, onChangeRom: (() -> Unit)? = null, busy: Boolean = false,
+    onChoose: (RulesChoice) -> Unit,
+    onBack: () -> Unit,
+    initial: Rules? = null,
+    editable: Boolean = true,
+    onChangeRom: (() -> Unit)? = null,
+    busy: Boolean = false,
 ) {
     val initialPreset = RulesPreset.entries.find { it.id == initial?.preset } ?: RulesPreset.CLASICO
-    var stage by rememberSaveable { mutableIntStateOf(if (initial == null) PRESETS else REVIEW) }
-    var reviewed by rememberSaveable { mutableStateOf(initial != null) }
-    var cursor by rememberSaveable { mutableIntStateOf(if (initial == null) 1 else 0) }
+    var activeTab by rememberSaveable { mutableIntStateOf(0) }
     var base by rememberSaveable { mutableStateOf(initialPreset) }
     var reset by rememberSaveable { mutableStateOf(false) }
-    var livesMode by rememberSaveable { mutableStateOf(initial?.lives?.mode ?: base.lives().mode) }
-    var livesCount by rememberSaveable { mutableIntStateOf(initial?.lives?.count?.takeIf { it > 0 } ?: 3) }
-    var capMode by rememberSaveable { mutableStateOf(initial?.levelCap?.mode ?: base.levelCap().mode) }
-    var capLevel by rememberSaveable { mutableIntStateOf(initial?.levelCap?.level?.takeIf { it > 0 } ?: 50) }
+
+    val initLives = initial?.lives ?: initialPreset.defaultLives()
+    var livesMode by rememberSaveable { mutableStateOf(initLives.mode) }
+    var livesCount by rememberSaveable { mutableIntStateOf(initLives.count.takeIf { it > 0 } ?: 5) }
+
+    val initCap = initial?.levelCap ?: initialPreset.defaultLevelCap()
+    var capMode by rememberSaveable { mutableStateOf(initCap.mode) }
+    var capLevel by rememberSaveable { mutableIntStateOf(initCap.level.takeIf { it > 0 } ?: 50) }
+
     var ending by rememberSaveable { mutableStateOf(initial?.ending ?: "hall_of_fame") }
     var afterBadge by rememberSaveable { mutableStateOf(initial?.afterBadge ?: "roulette") }
-    val savedSlots = initial?.roulette?.takeIf { it.isNotEmpty() } ?: initialPreset.slots()
+
+    val savedSlots = remember(initial, initialPreset) {
+        initial?.roulette?.takeIf { it.isNotEmpty() } ?: initialPreset.defaultRoulette()
+    }
     var slotIds by rememberSaveable { mutableStateOf(ArrayList(savedSlots.map { it.prize })) }
     var weights by rememberSaveable { mutableStateOf(savedSlots.map { it.weight }.toIntArray()) }
 
-    var capturesDraft by rememberSaveable { mutableStateOf(Json.encodeToString(CaptureRules.serializer(), initial?.captureRules ?: CaptureRules())) }
+    val initCaptures = initial?.captureRules ?: initialPreset.defaultCaptureRules()
+    var capturesDraft by rememberSaveable {
+        mutableStateOf(Json.encodeToString(CaptureRules.serializer(), initCaptures))
+    }
     val captures = remember(capturesDraft) { Json.decodeFromString(CaptureRules.serializer(), capturesDraft) }
-    fun setCaptures(value: CaptureRules) { capturesDraft = Json.encodeToString(CaptureRules.serializer(), value) }
-    var badgeCoins by rememberSaveable { mutableIntStateOf(initial?.coins?.badge ?: 300) }
-    var captureCoins by rememberSaveable { mutableIntStateOf(initial?.coins?.capture ?: 20) }
-    val originalShop = initial?.shop ?: ShopRules(open = initialPreset != RulesPreset.ALTOMANDO)
+    fun setCaptures(value: CaptureRules) {
+        capturesDraft = Json.encodeToString(CaptureRules.serializer(), value)
+    }
+
+    val initCoins = initial?.coins ?: initialPreset.defaultCoins()
+    var badgeCoins by rememberSaveable { mutableIntStateOf(initCoins.badge) }
+    var captureCoins by rememberSaveable { mutableIntStateOf(initCoins.capture) }
+
+    val originalShop = initial?.shop ?: initialPreset.defaultShop()
+    val shopCatalogue = remember(originalShop) { (originalShop.items + defaultShopItems).distinctBy { it.item } }
     var shopOpen by rememberSaveable { mutableStateOf(originalShop.open) }
-    val shopCatalogue = remember { (originalShop.items + defaultShopItems).distinctBy { it.item } }
-    var shopProducts by rememberSaveable { mutableStateOf(BooleanArray(shopCatalogue.size) { index ->
-        originalShop.items.any { it.item == shopCatalogue[index].item }
-    }) }
+    var shopProducts by rememberSaveable {
+        mutableStateOf(BooleanArray(shopCatalogue.size) { idx ->
+            originalShop.items.any { it.item == shopCatalogue[idx].item }
+        })
+    }
     var shopPrices by rememberSaveable { mutableStateOf(shopCatalogue.map { it.price }.toIntArray()) }
-    var missions by rememberSaveable { mutableStateOf(initial?.sideRewards?.missions ?: true) }
-    var daily by rememberSaveable { mutableStateOf(initial?.sideRewards?.daily ?: true) }
-    var scratch by rememberSaveable { mutableStateOf(initial?.sideRewards?.scratch ?: true) }
-    var gacha by rememberSaveable { mutableStateOf(initial?.sideRewards?.gacha ?: true) }
-    var gachaPrice by rememberSaveable { mutableIntStateOf(initial?.sideRewards?.gachaPrice ?: 400) }
-    var noLegendaries by rememberSaveable { mutableStateOf(initial?.noLegendaries ?: true) }
+
+    val initSide = initial?.sideRewards ?: initialPreset.defaultSideRewards()
+    var missions by rememberSaveable { mutableStateOf(initSide.missions) }
+    var daily by rememberSaveable { mutableStateOf(initSide.daily) }
+    var scratch by rememberSaveable { mutableStateOf(initSide.scratch) }
+    var gacha by rememberSaveable { mutableStateOf(initSide.gacha) }
+    var gachaPrice by rememberSaveable { mutableIntStateOf(initSide.gachaPrice) }
+    var noLegendaries by rememberSaveable { mutableStateOf(initial?.noLegendaries ?: initialPreset.defaultNoLegendaries()) }
 
     var randomPreset by rememberSaveable { mutableStateOf(RandomPreset.OFF) }
     var randomSettings by rememberSaveable { mutableStateOf(initial?.randomizer?.settings ?: "") }
-    var randomGroup by rememberSaveable { mutableIntStateOf(0) }
-    var randomReturnStage by rememberSaveable { mutableIntStateOf(EDIT) }
+    var expandedRandomGroup by rememberSaveable { mutableIntStateOf(-1) }
     var randomError by rememberSaveable { mutableStateOf("") }
     var personalSeed by rememberSaveable { mutableStateOf(initial?.randomizer?.personal ?: false) }
     var seed by rememberSaveable { mutableIntStateOf(initial?.randomizer?.seed ?: java.security.SecureRandom().nextInt(Int.MAX_VALUE - 1) + 1) }
-    val randomizer = if (initial != null) initial.randomizer else randomSettings.takeIf { it.isNotEmpty() }?.let {
-        RoomRandomizer(seed = seed, version = 2, seedMode = if (personalSeed) "personal" else "shared", settings = it)
+
+    val randomizer = if (initial != null) {
+        initial.randomizer
+    } else {
+        randomSettings.takeIf { it.isNotEmpty() }?.let {
+            RoomRandomizer(seed = seed, version = 2, seedMode = if (personalSeed) "personal" else "shared", settings = it)
+        }
     }
+
     val context = LocalContext.current
     val randomScope = rememberCoroutineScope()
     val settingsPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -165,7 +170,6 @@ fun ReglamentoScreen(
             }
         }
     }
-
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null && randomSettings.isNotEmpty()) randomScope.launch {
             randomError = ""
@@ -193,37 +197,39 @@ fun ReglamentoScreen(
         randomPreset = RandomPreset.CUSTOM
     }
 
-    fun go(page: Int) { stage = page; cursor = if (page == PRESETS) base.ordinal else 0 }
-
     fun selectPreset(preset: RulesPreset) {
         base = preset
         reset = initial != null
-        livesMode = preset.lives().mode
-        livesCount = preset.lives().count.takeIf { it > 0 } ?: 3
-        capMode = preset.levelCap().mode
-        capLevel = 50
+        val defLives = preset.defaultLives()
+        livesMode = defLives.mode
+        livesCount = defLives.count.takeIf { it > 0 } ?: 5
+        val defCap = preset.defaultLevelCap()
+        capMode = defCap.mode
+        capLevel = defCap.level.takeIf { it > 0 } ?: 50
         ending = "hall_of_fame"
         afterBadge = "roulette"
-        slotIds = ArrayList(preset.slots().map { it.prize })
-        weights = preset.slots().map { it.weight }.toIntArray()
-        setCaptures(CaptureRules())
-        badgeCoins = 300
-        captureCoins = 20
-        shopOpen = preset != RulesPreset.ALTOMANDO
+        val defSlots = preset.defaultRoulette()
+        slotIds = ArrayList(defSlots.map { it.prize })
+        weights = defSlots.map { it.weight }.toIntArray()
+        setCaptures(preset.defaultCaptureRules())
+        val defCoins = preset.defaultCoins()
+        badgeCoins = defCoins.badge
+        captureCoins = defCoins.capture
+        val defShop = preset.defaultShop()
+        shopOpen = defShop.open
         shopProducts = BooleanArray(shopCatalogue.size) { index ->
-            defaultShopItems.any { it.item == shopCatalogue[index].item }
+            defShop.items.any { it.item == shopCatalogue[index].item }
         }
         shopPrices = shopCatalogue.map { entry ->
-            defaultShopItems.firstOrNull { it.item == entry.item }?.price ?: entry.price
+            defShop.items.firstOrNull { it.item == entry.item }?.price ?: entry.price
         }.toIntArray()
-        missions = true
-        daily = true
-        scratch = true
-        gacha = true
-        gachaPrice = 400
-        noLegendaries = true
-        reviewed = true
-        go(REVIEW)
+        val defSide = preset.defaultSideRewards()
+        missions = defSide.missions
+        daily = defSide.daily
+        scratch = defSide.scratch
+        gacha = defSide.gacha
+        gachaPrice = defSide.gachaPrice
+        noLegendaries = preset.defaultNoLegendaries()
     }
 
     fun choice(): RulesChoice {
@@ -231,285 +237,673 @@ fun ReglamentoScreen(
         val cap = LevelCapRule(capMode, if (capMode == "fixed") capLevel else 0)
         val keep = initial != null && !reset
         val slots = slotIds.zip(weights.toList(), ::RouletteSlot)
+        val currentShop = ShopRules(
+            open = shopOpen,
+            items = shopCatalogue.mapIndexedNotNull { idx, product ->
+                ShopEntry(product.item, shopPrices[idx]).takeIf { shopProducts[idx] }
+            },
+        )
+        val currentSide = SideRewards(missions, daily, scratch, gacha, gachaPrice)
+        val currentCoins = CoinRules(badgeCoins, captureCoins)
+
         return RulesChoice(
-            base, lives.takeIf { keep || it != base.lives() }, cap.takeIf { keep || it != base.levelCap() },
-            ending.takeIf { keep || it != "hall_of_fame" }, afterBadge.takeIf { keep || it != "roulette" },
-            slots.takeIf { it != (if (keep) savedSlots else base.slots()) }, resetPreset = reset,
-            captureRules = captures.takeIf { it != (if (keep) initial?.captureRules else CaptureRules()) },
-            coins = CoinRules(badgeCoins, captureCoins).takeIf { it != (if (keep) initial?.coins else CoinRules()) },
-            shop = ShopRules(shopOpen, shopCatalogue.mapIndexedNotNull { index, product ->
-                ShopEntry(product.item, shopPrices[index]).takeIf { shopProducts[index] }
-            })
-                .takeIf { it != (if (keep) initial?.shop else ShopRules(open = base != RulesPreset.ALTOMANDO)) },
-            sideRewards = SideRewards(missions, daily, scratch, gacha, gachaPrice)
-                .takeIf { it != (if (keep) initial?.sideRewards else SideRewards()) },
+            preset = base,
+            lives = lives.takeIf { keep || it != base.defaultLives() },
+            levelCap = cap.takeIf { keep || it != base.defaultLevelCap() },
+            ending = ending.takeIf { keep || it != "hall_of_fame" },
+            afterBadge = afterBadge.takeIf { keep || it != "roulette" },
+            roulette = slots.takeIf { it != (if (keep) savedSlots else base.defaultRoulette()) },
+            resetPreset = reset,
+            captureRules = captures.takeIf { it != (if (keep) initial?.captureRules else base.defaultCaptureRules()) },
+            coins = currentCoins.takeIf { it != (if (keep) initial?.coins else base.defaultCoins()) },
+            shop = currentShop.takeIf { it != (if (keep) initial?.shop else base.defaultShop()) },
+            sideRewards = currentSide.takeIf { it != (if (keep) initial?.sideRewards else base.defaultSideRewards()) },
             randomizer = randomizer.takeIf { initial == null },
-            noLegendaries = noLegendaries.takeIf { it != (if (keep) initial?.noLegendaries else true) },
+            noLegendaries = noLegendaries.takeIf { it != (if (keep) initial?.noLegendaries else base.defaultNoLegendaries()) },
         )
     }
 
-    val back: () -> Unit = {
-        when (stage) {
-            RANDOM_ADVANCED -> go(RANDOMIZER)
-            RANDOMIZER -> go(randomReturnStage)
-            WEIGHTS, CAPTURES, ECONOMY -> go(EDIT)
-            EDIT -> go(REVIEW)
-            PRESETS -> if (reviewed) go(REVIEW) else onBack()
-            else -> onBack()
-        }
-    }
-    val rows = when (stage) {
-        PRESETS -> RulesPreset.entries.map { preset ->
-            OptionRow("preset-${preset.id}", preset.title.uppercase()) { selectPreset(preset) }
-        }
-        REVIEW -> buildList {
-            if (editable) {
-                add(OptionRow("advanced", "EDITAR REGLAS") { go(EDIT) })
-                if (initial == null) add(OptionRow("randomizer", "RANDOMIZADO") {
-                    randomReturnStage = REVIEW
-                    go(RANDOMIZER)
-                })
-                add(OptionRow("presets", "CAMBIAR REGLAMENTO") { go(PRESETS) })
-                onChangeRom?.let { add(OptionRow("rom", "CAMBIAR ROM", act = it)) }
-                add(OptionRow("create", if (initial == null) "ACEPTAR Y CREAR" else "GUARDAR REGLAS") {
-                    if (!busy) onChoose(choice())
-                })
-            }
-            add(OptionRow("back", "VOLVER", act = onBack))
-        }
-        EDIT -> buildList {
-            add(OptionRow("lives", "VIDAS", LIVES_MODES.label(livesMode), step = { livesMode = LIVES_MODES.next(livesMode, it) }) {})
-            if (livesMode != "none") add(OptionRow("livescount", "NÚMERO DE VIDAS", "$livesCount",
-                step = { livesCount = (livesCount + it).coerceIn(1, 20) }) {})
-            add(OptionRow("cap", "NIVEL MÁXIMO", CAP_MODES.label(capMode), step = { capMode = CAP_MODES.next(capMode, it) }) {})
-            if (capMode == "fixed") add(OptionRow("caplevel", "NIVEL", "$capLevel",
-                step = { capLevel = (capLevel + it).coerceIn(5, 100) }) {})
-            add(OptionRow("ending", "FINAL", ENDINGS.label(ending), step = { ending = ENDINGS.next(ending, it) }) {})
-            add(OptionRow("after-badge", "TRAS MEDALLA", AFTER_BADGE.label(afterBadge),
-                step = { afterBadge = AFTER_BADGE.next(afterBadge, it) }) {})
-            add(OptionRow("capture-rules", "CAPTURAS Y COMBATE") { go(CAPTURES) })
-            add(OptionRow("economy-rules", "ECONOMÍA Y MINIJUEGOS") { go(ECONOMY) })
-            if (initial == null) add(OptionRow("randomizer", "RANDOMIZADO") {
-                randomReturnStage = EDIT
-                go(RANDOMIZER)
-            })
-            if (afterBadge == "roulette") add(OptionRow("weights", "EDITAR RULETA") { go(WEIGHTS) })
-            add(OptionRow("review", "REVISAR REGLAS") { go(REVIEW) })
-        }
-        CAPTURES -> listOf(
-            yesNo("first", "PRIMER ENCUENTRO", captures.firstOnly) { setCaptures(captures.copy(firstOnly = it)) },
-            yesNo("duplicates", "EXCEPCIÓN POR REPETIDOS", captures.duplicates) { setCaptures(captures.copy(duplicates = it)) },
-            yesNo("shiny", "EXCEPCIÓN POR SHINY", captures.shiny) { setCaptures(captures.copy(shiny = it)) },
-            yesNo("nicknames", "APODOS OBLIGATORIOS", captures.nicknames) { setCaptures(captures.copy(nicknames = it)) },
-            yesNo("battle-items", "OBJETOS EN COMBATE", captures.battleItems) { setCaptures(captures.copy(battleItems = it)) },
-            yesNo("set-mode", "COMBATE EN MODO FIJO", captures.setMode) { setCaptures(captures.copy(setMode = it)) },
-            OptionRow("done-captures", "VOLVER A REGLAS") { go(EDIT) },
-        )
-        RANDOMIZER -> buildList {
-            RandomPreset.entries.filter { it != RandomPreset.CUSTOM }.forEach { preset ->
-                val title = if (randomPreset == preset) "${preset.title} ✓" else preset.title
-                add(OptionRow("random-preset-${preset.name.lowercase()}", title) { pickRandomPreset(preset) })
-            }
-            if (randomPreset == RandomPreset.CUSTOM) add(OptionRow("random-custom", "PERSONALIZADO ✓") {})
-            add(OptionRow("random-import", "IMPORTAR PRESET .RNQS") { settingsPicker.launch(arrayOf("*/*")) })
-            if (randomSettings.isNotEmpty()) {
-                add(OptionRow("random-export", "GUARDAR PRESET .RNQS") { exportPicker.launch("lockemon-esmeralda.rnqs") })
-                add(OptionRow("random-seed-mode", "TIPO DE SEMILLA",
-                    if (personalSeed) "POR JUGADOR" else "COMPARTIDA", step = { personalSeed = !personalSeed }) {})
-            }
-            randomGroups.forEachIndexed { index, title ->
-                add(OptionRow("random-group-$index", title) {
-                    randomGroup = index
-                    go(RANDOM_ADVANCED)
-                })
-            }
-            add(OptionRow("done-randomizer", if (randomReturnStage == REVIEW) "VOLVER AL RESUMEN" else "VOLVER A REGLAS") {
-                go(randomReturnStage)
-            })
-        }
-        RANDOM_ADVANCED -> randomRows(randomGroup, randomSettings.takeIf { it.isNotEmpty() }?.let(ZxSettings::decode)
-            ?: ZxSettings.blank(), ::editRandomSettings) +
-            OptionRow("done-random-section", "VOLVER A RANDOMIZADO") { go(RANDOMIZER) }
-        ECONOMY -> buildList {
-            add(yesNo("shop", "ABRIR LA TIENDA", shopOpen) { shopOpen = it })
-            add(yesNo("missions", "MISIONES", missions) { missions = it })
-            add(yesNo("daily", "RETO DIARIO", daily) { daily = it })
-            add(yesNo("scratch", "RASCA Y GANA", scratch) { scratch = it })
-            add(yesNo("gacha", "GACHAPÓN", gacha) { gacha = it })
-            add(yesNo("no-legendaries", "EXCLUIR LEGENDARIOS DE PREMIOS", noLegendaries) { noLegendaries = it })
-            if (shopOpen) shopCatalogue.forEachIndexed { index, product ->
-                val title = shopItemNames[product.item] ?: product.item
-                add(yesNo("stock-${product.item}", "VENDER ${title.uppercase()}", shopProducts[index]) { enabled ->
-                    shopProducts = shopProducts.copyOf().also { it[index] = enabled }
-                })
-            }
-            add(OptionRow("done-economy", "VOLVER A REGLAS") { go(EDIT) })
-        }
-        else -> slotIds.mapIndexed { i, id ->
-            OptionRow("prize-$i", prizeNames[id] ?: id, weights[i].toString(), step = { delta ->
-                val next = (weights[i] + delta).coerceIn(0, 9)
-                if (next > 0 || weights.indices.any { it != i && weights[it] > 0 }) {
-                    weights = weights.copyOf().also { it[i] = next }
-                }
-            }) {}
-        } + OptionRow("done-weights", "VOLVER A REGLAS") { go(EDIT) }
-    }
-    val current = cursor.coerceIn(rows.indices)
-    fun activate(row: OptionRow) { if (row.value != null) row.step(1) else row.act() }
-    BackHandler(onBack = back)
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(stage) { focus.requestFocus() }
+    BackHandler(onBack = onBack)
 
-    Column(Modifier.fillMaxSize().background(GbaMenuSky).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val tabColors = listOf(Section.ADMIN.color, Section.PARTIDA.color, Section.PREMIOS.color)
+    val activeColor = tabColors[activeTab]
+    val liveLifeLabel = if (livesMode == "none") "Sin vidas" else "$livesCount vidas (${LIVES_MODES.first { it.first == livesMode }.second.lowercase()})"
+    val liveRandomLabel = if (initial != null) {
+        if (initial.randomizer != null) "Randomizado · ${if (initial.randomizer.personal) "individual" else "semilla ${initial.randomizer.seed}"}" else "Esmeralda original"
+    } else if (randomSettings.isEmpty()) {
+        "Original"
+    } else {
+        "${randomPreset.title} · ${if (personalSeed) "individual" else "semilla $seed"}"
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(GbaMenuSky).padding(8.dp).testTag("reglamento"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         GbaWindow(modifier = Modifier.fillMaxWidth()) {
-            Column {
-                if (initial == null) {
-                    Text("PASO 3/3 · REGLAS", style = MaterialTheme.typography.bodyMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(
+                        if (initial == null) "PASO 3/3 · CONFIGURAR SALA" else "REGLAMENTO DEL LOCKE",
+                        style = gbaText(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatusPill(base.title, Section.ADMIN.color)
                 }
-                Text(when (stage) {
-                    PRESETS -> "ELIGE EL REGLAMENTO"
-                    REVIEW -> "REGLAMENTO DEL LOCKE"
-                    EDIT -> "EDITAR REGLAS"
-                    CAPTURES -> "CAPTURAS Y COMBATE"
-                    RANDOMIZER -> "RANDOMIZADO DE SALA"
-                    RANDOM_ADVANCED -> randomGroups[randomGroup]
-                    ECONOMY -> "ECONOMÍA Y MINIJUEGOS"
-                    else -> "PESOS DE LA RULETA"
-                }, style = gbaText())
+                Text(
+                    "$liveLifeLabel · $liveRandomLabel",
+                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF424E47)),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
-        GbaWindow(modifier = Modifier.fillMaxWidth().weight(1f, fill = false).testTag("reglamento")
-            .focusRequester(focus).focusable().gbaKeys(
-                onUp = { cursor = (current - 1).coerceAtLeast(0) },
-                onDown = { cursor = (current + 1).coerceAtMost(rows.lastIndex) },
-                onLeft = { rows[current].step(-1) },
-                onRight = { rows[current].step(1) },
-                onA = { activate(rows[current]) },
-                onB = back,
-            )) {
-            androidx.compose.runtime.key(stage) {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    if (stage == REVIEW) {
-                        rows.forEachIndexed { i, row -> OptionLine(row, i == current) { cursor = i; activate(row) } }
-                        val lifeText = if (livesMode == "none") "Ninguna" else "$livesCount · ${LIVES_MODES.label(livesMode).lowercase()}"
-                        val capText = if (capMode == "fixed") "$capLevel" else CAP_MODES.label(capMode).lowercase()
-                        TabCard("REGLAS DE JUEGO", Section.ADMIN.color, Modifier.fillMaxWidth()) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ItemSprite("card-key", 30)
-                                Column {
-                                    Text(base.title, style = gbaText())
-                                    Text("Juego · Pokémon Esmeralda", style = gbaText())
+
+        SmallTabs(
+            labels = listOf("REGLAS", "RANDOM", "ECONOMÍA"),
+            selected = activeTab,
+            color = activeColor,
+            tag = { "rules-tab-$it" },
+            fillWidth = true,
+            onSelect = { activeTab = it },
+        )
+
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            when (activeTab) {
+                0 -> RulesTabContent(
+                    base = base,
+                    editable = editable,
+                    isEditExisting = initial != null,
+                    livesMode = livesMode,
+                    livesCount = livesCount,
+                    capMode = capMode,
+                    capLevel = capLevel,
+                    afterBadge = afterBadge,
+                    ending = ending,
+                    captures = captures,
+                    onSelectPreset = ::selectPreset,
+                    onLivesMode = { livesMode = it },
+                    onLivesCount = { livesCount = it },
+                    onCapMode = { capMode = it },
+                    onCapLevel = { capLevel = it },
+                    onAfterBadge = { afterBadge = it },
+                    onEnding = { ending = it },
+                    onCaptures = ::setCaptures,
+                    onChangeRom = onChangeRom,
+                )
+                1 -> RandomizerTabContent(
+                    existingRandomizer = initial?.randomizer,
+                    isExistingRoom = initial != null,
+                    editable = editable,
+                    randomPreset = randomPreset,
+                    randomSettings = randomSettings,
+                    randomError = randomError,
+                    personalSeed = personalSeed,
+                    seed = seed,
+                    expandedGroup = expandedRandomGroup,
+                    onSelectPreset = ::pickRandomPreset,
+                    onSeedMode = { personalSeed = it },
+                    onSeedChange = { seed = it },
+                    onRerollSeed = { seed = java.security.SecureRandom().nextInt(Int.MAX_VALUE - 1) + 1 },
+                    onImport = { settingsPicker.launch(arrayOf("*/*")) },
+                    onExport = { exportPicker.launch("lockemon-esmeralda.rnqs") },
+                    onToggleGroup = { id -> expandedRandomGroup = if (expandedRandomGroup == id) -1 else id },
+                    onEditSettings = ::editRandomSettings,
+                )
+                else -> EconomyTabContent(
+                    editable = editable,
+                    badgeCoins = badgeCoins,
+                    captureCoins = captureCoins,
+                    missions = missions,
+                    daily = daily,
+                    scratch = scratch,
+                    gacha = gacha,
+                    gachaPrice = gachaPrice,
+                    noLegendaries = noLegendaries,
+                    shopOpen = shopOpen,
+                    shopCatalogue = shopCatalogue,
+                    shopProducts = shopProducts,
+                    shopPrices = shopPrices,
+                    showRoulette = afterBadge == "roulette",
+                    slotIds = slotIds,
+                    weights = weights,
+                    onBadgeCoins = { badgeCoins = it },
+                    onCaptureCoins = { captureCoins = it },
+                    onMissions = { missions = it },
+                    onDaily = { daily = it },
+                    onScratch = { scratch = it },
+                    onGacha = { gacha = it },
+                    onGachaPrice = { gachaPrice = it },
+                    onNoLegendaries = { noLegendaries = it },
+                    onShopOpen = { shopOpen = it },
+                    onToggleProduct = { idx, enabled -> shopProducts = shopProducts.copyOf().also { it[idx] = enabled } },
+                    onPriceChange = { idx, price -> shopPrices = shopPrices.copyOf().also { it[idx] = price } },
+                    onWeightChange = { idx, next ->
+                        if (next > 0 || weights.indices.any { it != idx && weights[it] > 0 }) {
+                            weights = weights.copyOf().also { it[idx] = next }
+                        }
+                    },
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RoomAction("VOLVER", "option-back", onBack, Modifier.weight(1f), enabled = !busy)
+            if (editable) {
+                RoomAction(
+                    label = if (initial == null) "CREAR SALA" else "GUARDAR REGLAS",
+                    tag = "option-create",
+                    onClick = { if (!busy) onChoose(choice()) },
+                    modifier = Modifier.weight(1.4f),
+                    tone = Section.DIARIO.color,
+                    enabled = !busy,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RulesTabContent(
+    base: RulesPreset,
+    editable: Boolean,
+    isEditExisting: Boolean,
+    livesMode: String,
+    livesCount: Int,
+    capMode: String,
+    capLevel: Int,
+    afterBadge: String,
+    ending: String,
+    captures: CaptureRules,
+    onSelectPreset: (RulesPreset) -> Unit,
+    onLivesMode: (String) -> Unit,
+    onLivesCount: (Int) -> Unit,
+    onCapMode: (String) -> Unit,
+    onCapLevel: (Int) -> Unit,
+    onAfterBadge: (String) -> Unit,
+    onEnding: (String) -> Unit,
+    onCaptures: (CaptureRules) -> Unit,
+    onChangeRom: (() -> Unit)?,
+) {
+    val accent = Section.ADMIN.color
+    Text("ESTILO DEL LOCKE", style = gbaText(), modifier = Modifier.padding(horizontal = 4.dp))
+    RulesPreset.entries.forEach { preset ->
+        PresetCard(
+            tag = "option-preset-${preset.id}",
+            icon = preset.icon,
+            title = preset.title,
+            blurb = preset.blurb,
+            selected = base == preset,
+            accent = accent,
+            highlights = preset.highlights,
+            enabled = editable,
+            onClick = { onSelectPreset(preset) },
+        )
+    }
+
+    TabCard("REGLAS BÁSICAS", accent, Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ChipSelector("lives-mode", "Vidas", LIVES_MODES, livesMode, accent, editable, onLivesMode)
+            if (livesMode != "none") {
+                GbaStepperRow(
+                    tag = "lives-count",
+                    title = "Número de vidas",
+                    valueText = "$livesCount",
+                    canDecrement = livesCount > 1,
+                    canIncrement = livesCount < 20,
+                    enabled = editable,
+                    icon = "potion",
+                    subtitle = if (isEditExisting) "Al cambiar esta regla se reinician los contadores activos." else null,
+                    onStep = { d -> onLivesCount((livesCount + d).coerceIn(1, 20)) },
+                )
+            }
+            ChipSelector("cap-mode", "Nivel máximo", CAP_MODES, capMode, accent, editable, onCapMode)
+            if (capMode == "fixed") {
+                GbaStepperRow(
+                    tag = "cap-level",
+                    title = "Tope fijo de nivel",
+                    valueText = "Nv. $capLevel",
+                    canDecrement = capLevel > 5,
+                    canIncrement = capLevel < 100,
+                    enabled = editable,
+                    icon = "rare-candy",
+                    onStep = { d -> onCapLevel((capLevel + d * 5).coerceIn(5, 100)) },
+                )
+            }
+            ChipSelector("after-badge", "Tras cada medalla", AFTER_BADGE, afterBadge, accent, editable, onAfterBadge)
+            ChipSelector("ending", "Final del locke", ENDINGS, ending, accent, editable, onEnding)
+        }
+    }
+
+    TabCard("CAPTURAS Y COMBATE", accent, Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            GbaToggleRow(
+                "capture-first", "Primer encuentro por ruta", captures.firstOnly, accent,
+                "Solo cuenta el primer Pokémon salvaje de cada zona.", editable, "poke-ball",
+            ) { onCaptures(captures.copy(firstOnly = it)) }
+            GbaToggleRow(
+                "capture-duplicates", "Cláusula de repetidos", captures.duplicates, accent,
+                "Ignora especies o líneas evolutivas ya capturadas.", editable,
+            ) { onCaptures(captures.copy(duplicates = it)) }
+            GbaToggleRow(
+                "capture-shiny", "Excepción por shiny", captures.shiny, accent,
+                "Permite capturar cualquier variocolor aunque no sea primero.", editable,
+            ) { onCaptures(captures.copy(shiny = it)) }
+            GbaToggleRow(
+                "capture-nicknames", "Apodos obligatorios", captures.nicknames, accent,
+                "Cada captura debe llevar mote.", editable,
+            ) { onCaptures(captures.copy(nicknames = it)) }
+            GbaToggleRow(
+                "capture-battle-items", "Objetos en combate", captures.battleItems, accent,
+                "Permite usar pociones o curas de mochila durante un combate.", editable,
+            ) { onCaptures(captures.copy(battleItems = it)) }
+            GbaToggleRow(
+                "capture-set-mode", "Combate en modo Fijo", captures.setMode, accent,
+                "Sin cambio gratuito tras debilitar al Pokémon rival.", editable,
+            ) { onCaptures(captures.copy(setMode = it)) }
+
+            Text("Normas adicionales del grupo", style = gbaText(), modifier = Modifier.padding(top = 6.dp))
+            if (editable) {
+                GbaTextField(
+                    value = captures.notes,
+                    onValueChange = { if (it.length <= 2000) onCaptures(captures.copy(notes = it)) },
+                    modifier = Modifier.fillMaxWidth().testTag("capture-notes"),
+                    contentDescription = "Normas adicionales del grupo",
+                    singleLine = false,
+                    minLines = 2,
+                )
+            } else {
+                Text(
+                    captures.notes.ifBlank { "Sin normas adicionales." },
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag("capture-notes"),
+                )
+            }
+        }
+    }
+
+    if (editable && onChangeRom != null) {
+        RoomAction("CAMBIAR ARCHIVO ROM (.GBA)", "option-change-rom", onChangeRom, Modifier.fillMaxWidth())
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RandomizerTabContent(
+    existingRandomizer: RoomRandomizer?,
+    isExistingRoom: Boolean,
+    editable: Boolean,
+    randomPreset: RandomPreset,
+    randomSettings: String,
+    randomError: String,
+    personalSeed: Boolean,
+    seed: Int,
+    expandedGroup: Int,
+    onSelectPreset: (RandomPreset) -> Unit,
+    onSeedMode: (Boolean) -> Unit,
+    onSeedChange: (Int) -> Unit,
+    onRerollSeed: () -> Unit,
+    onImport: () -> Unit,
+    onExport: () -> Unit,
+    onToggleGroup: (Int) -> Unit,
+    onEditSettings: (String) -> Unit,
+) {
+    val accent = Section.PARTIDA.color
+    if (isExistingRoom) {
+        TabCard("RANDOMIZADO DE LA SALA", accent, Modifier.fillMaxWidth()) {
+            if (existingRandomizer == null) {
+                Text("Esta sala juega con Pokémon Esmeralda original (sin randomizar).", style = gbaText())
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (existingRandomizer.personal) "Semilla individual por jugador (base ${existingRandomizer.seed})"
+                        else "Semilla compartida · ${existingRandomizer.seed}",
+                        style = gbaText(),
+                    )
+                    val summary = remember(existingRandomizer.settings) {
+                        existingRandomizer.settings?.let(::summarizeRandomSettings) ?: listOfNotNull(
+                            "Iniciales al azar".takeIf { existingRandomizer.starters },
+                            "Salvajes al azar".takeIf { existingRandomizer.wild },
+                        )
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        summary.forEach { StatusPill(it, lerpColorLight(accent)) }
+                    }
+                    Text(
+                        "La semilla y los ajustes del randomizado quedan fijados al crear la sala.",
+                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF48524C)),
+                    )
+                }
+            }
+        }
+        return
+    }
+
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("PERFIL DE RANDOMIZADO", style = gbaText(), modifier = Modifier.padding(horizontal = 4.dp))
+        if (randomPreset == RandomPreset.CUSTOM) {
+            StatusPill("PERSONALIZADO", accent, Modifier.testTag("random-custom-badge"))
+        }
+    }
+
+    RandomPreset.entries.filter { it != RandomPreset.CUSTOM }.forEach { preset ->
+        PresetCard(
+            tag = "option-random-preset-${preset.name.lowercase()}",
+            icon = preset.icon,
+            title = preset.title,
+            blurb = preset.subtitle,
+            selected = randomPreset == preset,
+            accent = accent,
+            badge = preset.badge,
+            highlights = preset.highlights,
+            enabled = editable,
+            onClick = { onSelectPreset(preset) },
+        )
+    }
+
+    TabCard("SEMILLA Y ARCHIVO .RNQS", accent, Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (randomSettings.isNotEmpty()) {
+                ChipSelector(
+                    tagPrefix = "seed-mode",
+                    label = "Modo de semilla",
+                    options = listOf(false to "Compartida", true to "Por jugador"),
+                    selectedKey = personalSeed,
+                    accent = accent,
+                    enabled = editable,
+                    onSelect = onSeedMode,
+                )
+                if (!personalSeed) {
+                    var seedText by rememberSaveable(seed) { mutableStateOf(seed.toString()) }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GbaTextField(
+                            value = seedText,
+                            onValueChange = { next ->
+                                val parsed = next.toIntOrNull()
+                                if (next.length <= 10 && (next.isEmpty() || parsed != null && parsed > 0)) {
+                                    seedText = next
+                                    if (parsed != null) onSeedChange(parsed)
                                 }
-                            }
-                            SummaryRule("potion", "Vidas · $lifeText")
-                            SummaryRule("poke-ball", "Nivel máximo · $capText")
-                            SummaryRule("town-map", "Final · ${ENDINGS.label(ending).lowercase()}")
-                            SummaryRule("coin-case", "Tras cada medalla · ${AFTER_BADGE.label(afterBadge).lowercase()}")
-                            val houseRules = listOf(
-                                if (captures.firstOnly) "Primer encuentro por zona" else "Capturas libres",
-                                if (captures.duplicates) "Excepción por repetidos" else null,
-                                if (captures.shiny) "Excepción por shiny" else null,
-                                if (captures.nicknames) "Apodos obligatorios" else null,
-                                if (!captures.battleItems) "Sin objetos en combate" else null,
-                                if (captures.setMode) "Combate en modo fijo" else null,
-                            ).filterNotNull()
-                            houseRules.forEach { Text(it, style = gbaText()) }
-                            if (captures.notes.isNotBlank()) Text(captures.notes, style = gbaText())
-                            Text("Monedas · $badgeCoins ₽ por medalla y $captureCoins ₽ por captura", style = gbaText())
-                            Text(if (shopOpen) "Tienda abierta" else "Tienda cerrada", style = gbaText())
-                            val activities = listOfNotNull(
-                                "Misiones".takeIf { missions }, "Reto diario".takeIf { daily },
-                                "Rasca y gana".takeIf { scratch }, "Gachapón ($gachaPrice ₽)".takeIf { gacha },
+                            },
+                            modifier = Modifier.weight(1f).testTag("random-seed-input"),
+                            contentDescription = "Semilla compartida",
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        )
+                        RoomAction("AZAR", "random-reroll", onRerollSeed, enabled = editable)
+                    }
+                }
+            } else {
+                Text(
+                    "Con «Original» no se modifica tu ROM de Esmeralda. Elige un perfil o importa un .rnqs.",
+                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF48524C)),
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RoomAction("IMPORTAR .RNQS", "random-import", onImport, Modifier.weight(1f), enabled = editable)
+                if (randomSettings.isNotEmpty()) {
+                    RoomAction("EXPORTAR .RNQS", "random-export", onExport, Modifier.weight(1f), enabled = editable)
+                }
+            }
+            if (randomError.isNotEmpty()) {
+                Text(randomError, style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFB02A2A)))
+            }
+        }
+    }
+
+    val decodedSettings = remember(randomSettings) {
+        randomSettings.takeIf { it.isNotEmpty() }?.let(ZxSettings::decode) ?: ZxSettings.blank()
+    }
+
+    if (randomSettings.isNotEmpty()) {
+        TabCard("CALIDAD DE VIDA (ESMERALDA)", accent, Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                qolControls(decodedSettings, onEditSettings).forEach { control ->
+                    GbaToggleRow(
+                        tag = "zx-${control.id}",
+                        title = control.label,
+                        checked = control.checked,
+                        accent = accent,
+                        subtitle = control.subtitle,
+                        enabled = editable,
+                        onToggle = control.onToggle,
+                    )
+                }
+            }
+        }
+    }
+
+    Text("AJUSTES AVANZADOS POR SECCIÓN", style = gbaText(), modifier = Modifier.padding(horizontal = 4.dp))
+    val groups = buildRandomGroups(decodedSettings, onEditSettings)
+    groups.forEach { group ->
+        val badgeText = if (group.activeCount == 0) "Original" else "${group.activeCount} activas"
+        ExpandableSection(
+            tag = "random-group-${group.id}",
+            title = group.title,
+            icon = group.icon,
+            accent = accent,
+            summaryBadge = badgeText,
+            expanded = expandedGroup == group.id,
+            onToggle = { onToggleGroup(group.id) },
+        ) {
+            group.controls.forEach { control ->
+                RandomControlView(control, accent, editable)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RandomControlView(control: RandomControl, accent: Color, editable: Boolean) {
+    when (control) {
+        is RandomControl.Toggle -> GbaToggleRow(
+            tag = "zx-${control.id}",
+            title = control.label,
+            checked = control.checked,
+            accent = accent,
+            subtitle = control.subtitle,
+            enabled = editable,
+            onToggle = control.onToggle,
+        )
+        is RandomControl.Chips -> ChipSelector(
+            tagPrefix = "zx-${control.id}",
+            label = control.label,
+            options = control.options,
+            selectedKey = control.selectedIndex,
+            accent = accent,
+            enabled = editable,
+            onSelect = control.onSelect,
+        )
+        is RandomControl.Stepper -> GbaStepperRow(
+            tag = "zx-${control.id}",
+            title = control.label,
+            valueText = "${control.value}${control.unit}",
+            canDecrement = control.value > control.range.first,
+            canIncrement = control.value < control.range.last,
+            enabled = editable,
+            subtitle = control.subtitle,
+            onStep = control.onStep,
+        )
+    }
+}
+
+@Composable
+private fun EconomyTabContent(
+    editable: Boolean,
+    badgeCoins: Int,
+    captureCoins: Int,
+    missions: Boolean,
+    daily: Boolean,
+    scratch: Boolean,
+    gacha: Boolean,
+    gachaPrice: Int,
+    noLegendaries: Boolean,
+    shopOpen: Boolean,
+    shopCatalogue: List<ShopEntry>,
+    shopProducts: BooleanArray,
+    shopPrices: IntArray,
+    showRoulette: Boolean,
+    slotIds: List<String>,
+    weights: IntArray,
+    onBadgeCoins: (Int) -> Unit,
+    onCaptureCoins: (Int) -> Unit,
+    onMissions: (Boolean) -> Unit,
+    onDaily: (Boolean) -> Unit,
+    onScratch: (Boolean) -> Unit,
+    onGacha: (Boolean) -> Unit,
+    onGachaPrice: (Int) -> Unit,
+    onNoLegendaries: (Boolean) -> Unit,
+    onShopOpen: (Boolean) -> Unit,
+    onToggleProduct: (Int, Boolean) -> Unit,
+    onPriceChange: (Int, Int) -> Unit,
+    onWeightChange: (Int, Int) -> Unit,
+) {
+    val accent = Section.PREMIOS.color
+
+    TabCard("MONEDAS Y ACTIVIDADES", accent, Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            GbaStepperRow(
+                tag = "economy-coins-badge",
+                title = "Monedas por medalla",
+                valueText = "$badgeCoins ₽",
+                canDecrement = badgeCoins > 0,
+                canIncrement = badgeCoins < 10_000,
+                enabled = editable,
+                icon = "amulet-coin",
+                onStep = { d -> onBadgeCoins((badgeCoins + d * 50).coerceIn(0, 10_000)) },
+            )
+            GbaStepperRow(
+                tag = "economy-coins-capture",
+                title = "Monedas por captura",
+                valueText = "$captureCoins ₽",
+                canDecrement = captureCoins > 0,
+                canIncrement = captureCoins < 1_000,
+                enabled = editable,
+                onStep = { d -> onCaptureCoins((captureCoins + d * 5).coerceIn(0, 1_000)) },
+            )
+            GbaToggleRow("economy-missions", "Misiones por medalla", missions, accent, enabled = editable, onToggle = onMissions)
+            GbaToggleRow("economy-daily", "Reto diario", daily, accent, enabled = editable, onToggle = onDaily)
+            GbaToggleRow("economy-scratch", "Rasca y gana", scratch, accent, enabled = editable, onToggle = onScratch)
+            GbaToggleRow("economy-gacha", "Gachapón de huevos", gacha, accent, enabled = editable, onToggle = onGacha)
+            if (gacha) {
+                GbaStepperRow(
+                    tag = "economy-gacha-price",
+                    title = "Precio del gachapón",
+                    valueText = "$gachaPrice ₽",
+                    canDecrement = gachaPrice > 0,
+                    canIncrement = gachaPrice < 10_000,
+                    enabled = editable,
+                    icon = "lucky-egg",
+                    onStep = { d -> onGachaPrice((gachaPrice + d * 50).coerceIn(0, 10_000)) },
+                )
+            }
+            GbaToggleRow(
+                "economy-no-legendaries",
+                "Excluir legendarios de premios",
+                noLegendaries,
+                accent,
+                "Evita legendarios en gachapón o ruleta.",
+                editable,
+                onToggle = onNoLegendaries,
+            )
+        }
+    }
+
+    TabCard("TIENDA DE SALA", accent, Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            GbaToggleRow("economy-shop-open", "Abrir tienda de sala", shopOpen, accent, enabled = editable, icon = "coin-case", onToggle = onShopOpen)
+            if (shopOpen) {
+                shopCatalogue.forEachIndexed { idx, product ->
+                    val name = shopItemNames[product.item] ?: product.item
+                    val sprite = shopItemSprites[product.item]
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFFF0EFE8), RoundedCornerShape(6.dp))
+                            .border(1.5.dp, GbaShadow, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        GbaToggleRow(
+                            tag = "economy-stock-${product.item}",
+                            title = "Vender $name",
+                            checked = shopProducts[idx],
+                            accent = accent,
+                            enabled = editable,
+                            icon = sprite,
+                        ) { onToggleProduct(idx, it) }
+                        if (shopProducts[idx]) {
+                            GbaStepperRow(
+                                tag = "economy-price-${product.item}",
+                                title = "Precio de $name",
+                                valueText = "${shopPrices[idx]} ₽",
+                                canDecrement = shopPrices[idx] >= 50,
+                                canIncrement = shopPrices[idx] < 20_000,
+                                enabled = editable,
+                                onStep = { d -> onPriceChange(idx, (shopPrices[idx] + d * 50).coerceIn(0, 20_000)) },
                             )
-                            if (activities.isNotEmpty()) Text(activities.joinToString(" · "), style = gbaText())
-                            if (randomizer != null) {
-                                val seedLabel = if (randomizer.personal) "Semilla por jugador" else "Semilla compartida ${randomizer.seed}"
-                                Text("Randomizado · $seedLabel", style = gbaText())
-                            }
                         }
                     }
-                    if (stage == CAPTURES) {
-                        RuleInput("Normas adicionales del grupo", captures.notes, numeric = false) {
-                            if (it.length <= 2000) setCaptures(captures.copy(notes = it))
-                        }
-                    }
-                    if (stage == RANDOMIZER && randomError.isNotEmpty()) Text(randomError, style = gbaText())
-                    if (stage == RANDOMIZER && randomSettings.isNotEmpty() && !personalSeed) {
-                        var seedText by rememberSaveable { mutableStateOf(seed.toString()) }
-                        RuleInput("Semilla compartida", seedText, numeric = true) { next ->
-                            val parsed = next.toIntOrNull()
-                            if (next.length <= 10 && (next.isEmpty() || parsed != null && parsed > 0)) {
-                                seedText = next
-                                if (parsed != null) seed = parsed
-                            }
-                        }
-                    }
-                    if (stage == ECONOMY) {
-                        RuleAmount("Monedas por medalla", badgeCoins) { badgeCoins = it }
-                        RuleAmount("Monedas por captura", captureCoins) { captureCoins = it }
-                        if (gacha) RuleAmount("Precio del gachapón", gachaPrice) { gachaPrice = it }
-                        if (shopOpen) shopCatalogue.forEachIndexed { index, product ->
-                            if (shopProducts[index]) androidx.compose.runtime.key(product.item) {
-                                RuleAmount("Precio de ${shopItemNames[product.item] ?: product.item}", shopPrices[index]) { amount ->
-                                    shopPrices = shopPrices.copyOf().also { it[index] = amount }
-                                }
-                            }
-                        }
-                    }
-                    if (stage != REVIEW) rows.forEachIndexed { i, row -> OptionLine(row, i == current) { cursor = i; activate(row) } }
                 }
             }
         }
-        val hint = when (stage) {
-            PRESETS -> RulesPreset.entries[current].blurb
-            EDIT -> if (initial != null) "Al cambiar la regla de vidas se reinician los contadores de quienes siguen en juego." else null
-            RANDOMIZER -> "Se genera desde tu Esmeralda original. La semilla y las opciones quedan fijadas al crear la sala."
-            CAPTURES -> "El grupo aplica estas reglas durante la partida."
-            WEIGHTS -> "Un peso mayor aumenta la probabilidad. Cero desactiva el premio."
-            else -> null
+    }
+
+    if (showRoulette) {
+        val totalWeight = weights.sum().coerceAtLeast(1)
+        TabCard("PESOS DE LA RULETA", accent, Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Peso 0 desactiva el premio. A mayor peso, mayor probabilidad tras cada medalla.",
+                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF48524C)),
+                )
+                slotIds.forEachIndexed { idx, id ->
+                    val w = weights[idx]
+                    val pct = (w * 100f / totalWeight).toInt()
+                    val canDecrease = w > 0 && (w > 1 || weights.indices.any { it != idx && weights[it] > 0 })
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        GbaStepperRow(
+                            tag = "roulette-weight-$id",
+                            title = prizeNames[id] ?: id,
+                            valueText = "$w",
+                            canDecrement = canDecrease,
+                            canIncrement = w < 9,
+                            enabled = editable,
+                            icon = prizeSprites[id],
+                            trailingBadge = "$pct%",
+                            onStep = { d -> onWeightChange(idx, (w + d).coerceIn(0, 9)) },
+                        )
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .background(Color(0xFFE2E2DC), RoundedCornerShape(4.dp))
+                                .border(1.dp, GbaShadow, RoundedCornerShape(4.dp)),
+                        ) {
+                            if (w > 0) {
+                                Box(
+                                    Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth((w.toFloat() / totalWeight.toFloat()).coerceIn(0.05f, 1f))
+                                        .background(accent, RoundedCornerShape(4.dp)),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
-        if (hint != null) TextBox(Modifier.fillMaxWidth()) { Text(hint, style = gbaText()) }
     }
 }
 
-@Composable
-private fun SummaryRule(sprite: String, description: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ItemSprite(sprite, 24)
-        Text(description, style = gbaText())
-    }
-}
-
-internal val shopItemNames = mapOf(
-    "potion" to "Poción", "rare-candy" to "Caramelo raro",
-    "revive" to "Revivir", "mystery-egg" to "Huevo misterioso",
+private fun lerpColorLight(color: Color): Color = Color(
+    red = color.red + (1f - color.red) * 0.65f,
+    green = color.green + (1f - color.green) * 0.65f,
+    blue = color.blue + (1f - color.blue) * 0.65f,
+    alpha = 1f,
 )
-
-private fun yesNo(id: String, title: String, enabled: Boolean, change: (Boolean) -> Unit) =
-    OptionRow(id, title, if (enabled) "SÍ" else "NO", step = { change(!enabled) }) {}
-
-@Composable
-private fun RuleAmount(label: String, value: Int, change: (Int) -> Unit) {
-    var draft by rememberSaveable { mutableStateOf(value.toString()) }
-    LaunchedEffect(value) { if (draft.toIntOrNull() != value) draft = value.toString() }
-    RuleInput(label, draft, numeric = true) { next ->
-        if (next.isEmpty() || next.toIntOrNull()?.let { it in 0..100_000 } == true && next.length <= 6) {
-            draft = next
-            change(next.toIntOrNull() ?: 0)
-        }
-    }
-}
-
-@Composable
-private fun RuleInput(label: String, value: String, numeric: Boolean, edit: (String) -> Unit) {
-    Text(label, style = gbaText(), modifier = Modifier.padding(top = 8.dp))
-    GbaTextField(
-        value = value,
-        onValueChange = edit,
-        modifier = Modifier.fillMaxWidth(),
-        contentDescription = label,
-        singleLine = numeric,
-        minLines = if (numeric) 1 else 3,
-        keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text),
-    )
-}

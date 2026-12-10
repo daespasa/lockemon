@@ -1,162 +1,144 @@
 package dev.lockemon.ui.sala
 
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.dabomstew.pkrandom.MiscTweak
+import com.dabomstew.pkrandom.Settings
 import dev.lockemon.data.LivesRule
+import dev.lockemon.data.RoomRandomizer
+import dev.lockemon.data.Rules
 import dev.lockemon.data.RulesChoice
 import dev.lockemon.data.RulesPreset
-import dev.lockemon.data.Rules
+import dev.lockemon.game.ZxSettings
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
-@OptIn(ExperimentalTestApi::class)
 class ReglamentoScreenTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun tap(tag: String) = compose.onNodeWithTag("option-$tag").performSemanticsAction(SemanticsActions.OnClick)
+    private fun tapTag(tag: String) {
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
+    }
 
     @Test
-    fun choosingPresetReturnsIt() {
+    fun choosingPresetReturnsItWithoutOverrides() {
         var chosen: RulesChoice? = null
         compose.setContent { ReglamentoScreen({ chosen = it }, {}) }
-        tap("preset-altomando")
-        compose.onNodeWithText("Alto Mando").assertExists()
-        compose.onNodeWithText("Vidas · 3 · por jugador").assertExists()
+        tapTag("option-preset-altomando")
+        compose.onNodeWithTag("option-preset-altomando").assertIsSelected()
+        compose.onNodeWithText("5 vidas (por jugador) · Original").assertExists()
         assertEquals(null, chosen)
-        tap("create")
+        compose.onNodeWithTag("option-create").performClick()
         assertEquals(RulesChoice(RulesPreset.ALTOMANDO), chosen)
     }
 
     @Test
-    fun advancedOptionsBuildOverrides() {
+    fun livesStepperHiddenWithoutLivesAndBuildsOverride() {
         var chosen: RulesChoice? = null
         compose.setContent { ReglamentoScreen({ chosen = it }, {}) }
-        tap("preset-clasico")
-        tap("advanced")
-        compose.onNodeWithText("NINGUNA").assertExists()
-        tap("lives") // NINGUNA -> POR JUGADOR, empieza en 3
-        compose.onNodeWithText("POR JUGADOR").assertExists()
-        tap("livescount"); tap("livescount")
-        compose.onNodeWithText("5").assertExists()
-        tap("review")
-        compose.onNodeWithText("Vidas · 5 · por jugador").assertExists()
-        tap("create")
-        assertEquals(RulesChoice(RulesPreset.CLASICO, lives = LivesRule("player", 5)), chosen)
+        compose.onNodeWithTag("lives-count").assertDoesNotExist()
+        tapTag("lives-mode-player")
+        compose.onNodeWithTag("lives-count").assertExists()
+        tapTag("lives-count-inc")
+        compose.onNodeWithTag("option-create").performClick()
+        assertEquals(RulesChoice(RulesPreset.CLASICO, lives = LivesRule("player", 6)), chosen)
     }
 
     @Test
-    fun livesCountHiddenWithoutLives() {
-        compose.setContent { ReglamentoScreen({}, {}) }
-        tap("preset-clasico")
-        tap("advanced")
-        compose.onNodeWithTag("option-livescount").assertDoesNotExist()
-        tap("lives")
-        compose.onNodeWithTag("option-livescount").assertExists()
-    }
-
-    @Test
-    fun unchangedAdvancedSendsPresetOnly() {
+    fun unchangedScreenSendsClasicoPresetOnly() {
         var chosen: RulesChoice? = null
         compose.setContent { ReglamentoScreen({ chosen = it }, {}) }
-        tap("preset-clasico")
-        tap("advanced")
-        tap("review")
-        tap("create")
+        compose.onNodeWithText("PASO 3/3 · CONFIGURAR SALA").assertExists()
+        compose.onNodeWithTag("option-create").performClick()
         assertEquals(RulesChoice(RulesPreset.CLASICO), chosen)
     }
 
     @Test
-    fun storedRulesCanBeReviewedAndEditedAfterCreation() {
+    fun storedRulesCanBeEditedWhileRandomizerIsReadOnly() {
         var chosen: RulesChoice? = null
-        val saved = Rules(lives = LivesRule("group", 6), afterBadge = "egg")
+        val saved = Rules(
+            lives = LivesRule("group", 6),
+            afterBadge = "egg",
+            randomizer = RoomRandomizer(seed = 42, version = 2, seedMode = "personal", settings = RandomPreset.ROUTES.settings().toString()),
+        )
         compose.setContent { ReglamentoScreen({ chosen = it }, {}, initial = saved) }
-        compose.onNodeWithText("Vidas · 6 · del grupo").assertExists()
-        tap("advanced")
-        tap("after-badge")
-        tap("review")
-        compose.onNodeWithText("Tras cada medalla · nada").assertExists()
-        tap("create")
+        compose.onNodeWithText("6 vidas (del grupo) · Randomizado · individual").assertExists()
+        tapTag("after-badge-none")
+        compose.onNodeWithTag("rules-tab-1").performClick()
+        compose.onNodeWithText("RANDOMIZADO DE LA SALA").assertExists()
+        compose.onNodeWithText("Semilla individual por jugador (base 42)").assertExists()
+        compose.onNodeWithTag("option-random-preset-routes").assertDoesNotExist()
+        compose.onNodeWithTag("option-create").performClick()
         assertEquals("none", chosen?.afterBadge)
         assertEquals(saved.lives, chosen?.lives)
     }
 
     @Test
-    fun adminEditsCaptureRulesAndRemovesShopStock() {
+    fun captureAndEconomyChangesBuildOverridesAndPresetsResetDefaults() {
         var chosen: RulesChoice? = null
         compose.setContent { ReglamentoScreen({ chosen = it }, {}, initial = Rules()) }
-        tap("advanced")
-        tap("capture-rules")
-        tap("duplicates")
-        compose.onNode(hasSetTextAction()).performTextInput("Sin repetir MTs.")
-        tap("done-captures")
-        tap("economy-rules")
-        tap("stock-potion")
-        tap("done-economy")
-        tap("review")
-        tap("create")
+        tapTag("capture-duplicates")
+        compose.onNodeWithTag("capture-notes").performScrollTo().performTextInput("Sin repetir MTs.")
+
+        compose.onNodeWithTag("rules-tab-2").performClick()
+        tapTag("economy-stock-potion")
+        compose.onNodeWithTag("option-create").performClick()
         assertEquals(false, chosen?.captureRules?.duplicates)
         assertEquals("Sin repetir MTs.", chosen?.captureRules?.notes)
-        assertEquals(listOf("rare-candy", "revive", "mystery-egg"), chosen?.shop?.items?.map { it.item })
+        assertEquals(listOf("rare-candy", "mystery-egg"), chosen?.shop?.items?.map { it.item })
+
+        // Cambiar al preset Tranquila restablece monedas y catálogo
+        compose.onNodeWithTag("rules-tab-0").performClick()
+        tapTag("option-preset-tranquila")
+        compose.onNodeWithTag("rules-tab-2").performClick()
+        compose.onNodeWithText("400 ₽").assertExists()
+        compose.onNodeWithTag("economy-price-revive").assertExists()
     }
 
     @Test
-    fun randomPresetCanBeEditedWithIndividualSeeds() {
+    fun randomPresetAndContextualHidingWork() {
         var chosen: RulesChoice? = null
         compose.setContent { ReglamentoScreen({ chosen = it }, {}) }
-        tap("preset-clasico")
-        tap("advanced")
-        tap("randomizer")
-        tap("random-preset-routes")
-        tap("random-seed-mode")
-        tap("random-group-1")
-        tap("zx-Excluir legendarios salvajes")
-        tap("done-random-section")
-        tap("done-randomizer")
-        tap("review")
-        tap("create")
-        val options = requireNotNull(chosen?.randomizer)
-        val settings = dev.lockemon.game.ZxSettings.decode(requireNotNull(options.settings))
+        compose.onNodeWithTag("rules-tab-1").performClick()
+
+        // Con Original, Calidad de vida y sub-opciones dependientes de salvajes no se muestran
+        compose.onNodeWithTag("zx-qol-dex").assertDoesNotExist()
+        tapTag("random-group-1")
+        compose.onNodeWithTag("zx-wild-no-leg").assertDoesNotExist()
+        tapTag("zx-wild-mod-1")
+        compose.onNodeWithTag("zx-wild-no-leg").assertExists()
+
+        // Seleccionar Equilibrado + semilla individual y editar una opción
+        tapTag("option-random-preset-routes")
+        compose.onNodeWithTag("zx-qol-dex").assertExists()
+        tapTag("seed-mode-true")
+        tapTag("zx-wild-no-leg")
+        compose.onNodeWithTag("random-custom-badge").assertExists()
+
+        compose.onNodeWithTag("option-create").performClick()
+        val options = assertNotNull(chosen?.randomizer)
+        val settings = ZxSettings.decode(assertNotNull(options.settings))
         assertEquals(2, options.version)
         assertEquals(true, options.personal)
-        assertEquals(false, settings.isBlockWildLegendaries)
-        assertEquals(com.dabomstew.pkrandom.Settings.StartersMod.RANDOM_WITH_TWO_EVOLUTIONS, settings.startersMod)
+        assertFalse(settings.isBlockWildLegendaries)
+        assertEquals(Settings.StartersMod.RANDOM_WITH_TWO_EVOLUTIONS, settings.startersMod)
+        assertTrue((settings.currentMiscTweaks and MiscTweak.NATIONAL_DEX_AT_START.value) != 0)
     }
 
     @Test
-    fun backReturns() {
+    fun backButtonInvokesOnBack() {
         var back = 0
         compose.setContent { ReglamentoScreen({}, { back++ }) }
-        compose.onNodeWithTag("reglamento").performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Escape) }
+        compose.onNodeWithTag("option-back").performClick()
         assertEquals(1, back)
-    }
-
-    @Test
-    fun reviewExposesRandomizerDirectlyAndRuleAmountResetsOnPresetChange() {
-        compose.setContent { ReglamentoScreen({}, {}) }
-        compose.onNodeWithText("PASO 3/3 · REGLAS").assertExists()
-        tap("preset-clasico")
-        compose.onNodeWithTag("option-randomizer").assertExists()
-        tap("randomizer")
-        compose.onNodeWithText("RANDOMIZADO DE SALA").assertExists()
-        tap("done-randomizer")
-        compose.onNodeWithText("REGLAMENTO DEL LOCKE").assertExists()
-        tap("advanced")
-        tap("economy-rules")
-        compose.onNodeWithContentDescription("Monedas por medalla").performTextReplacement("777")
-        compose.onNodeWithText("777").assertExists()
-        tap("done-economy")
-        tap("review")
-        tap("presets")
-        tap("preset-altomando")
-        tap("advanced")
-        tap("economy-rules")
-        compose.onNodeWithContentDescription("Monedas por medalla").assertTextContains("300")
     }
 }

@@ -20,6 +20,9 @@ class ZxSettingsTest {
     fun presetsRoundTripThroughTheDesktopFileFormat() {
         for (preset in RandomPreset.entries) {
             val encoded = preset.settings().toString()
+            assert(Regex("^[A-Za-z0-9+/]{76,1024}={0,2}$").matches(encoded)) {
+                "Base64 incompatible con rules.js para ${preset.name}: len=${encoded.length}"
+            }
             val out = ByteArrayOutputStream()
             ZxSettings.write(encoded, out)
             assertEquals(encoded, ZxSettings.read(ByteArrayInputStream(out.toByteArray())).toString())
@@ -27,6 +30,31 @@ class ZxSettingsTest {
                 ZxSettings.read(ByteArrayInputStream(out.toByteArray() + 0))
             }
         }
+    }
+
+    @Test
+    fun calibratedPresetsEnableQoLAndSafetyProtections() {
+        val balanced = RandomPreset.ROUTES.settings()
+        val full = RandomPreset.LEAGUE.settings()
+        val chaos = RandomPreset.CHAOS.settings()
+
+        listOf(balanced, full, chaos).forEach { s ->
+            assert(s.isChangeImpossibleEvolutions)
+            assert(s.isRemoveTimeBasedEvolutions)
+            assert(s.isBlockWildLegendaries)
+            assert(s.isTrainersBlockLegendaries)
+            assert(s.isTrainersBlockEarlyWonderGuard)
+            assert(s.isUseMinimumCatchRate)
+            assert((s.currentMiscTweaks and com.dabomstew.pkrandom.MiscTweak.NATIONAL_DEX_AT_START.value) != 0)
+            assert((s.currentMiscTweaks and com.dabomstew.pkrandom.MiscTweak.FASTEST_TEXT.value) != 0)
+        }
+        assertEquals(com.dabomstew.pkrandom.Settings.StartersMod.RANDOM_WITH_TWO_EVOLUTIONS, balanced.startersMod)
+        assertEquals(com.dabomstew.pkrandom.Settings.TrainersMod.TYPE_THEMED_ELITE4_GYMS, full.trainersMod)
+        assertFalse(full.isAllowWonderGuard)
+        assert(full.isBanTrappingAbilities && full.isBanNegativeAbilities)
+        assertFalse(chaos.isAllowWonderGuard)
+        assert(chaos.isBanTrappingAbilities && chaos.isBanNegativeAbilities)
+        assert(chaos.isBalanceShopPrices && chaos.isBanOPShopItems)
     }
 
     @Test

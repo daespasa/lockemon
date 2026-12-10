@@ -35,13 +35,17 @@ data class CoinRules(val badge: Int = 300, val capture: Int = 20)
 @Serializable
 data class ShopEntry(val item: String, val price: Int)
 
-@Serializable
-data class ShopRules(val open: Boolean = true, val items: List<ShopEntry> = defaultShopItems)
-
 val defaultShopItems = listOf(
     ShopEntry("potion", 300), ShopEntry("rare-candy", 1200),
     ShopEntry("revive", 1500), ShopEntry("mystery-egg", 3000),
 )
+
+val defaultClasicoShopItems = listOf(
+    ShopEntry("potion", 300), ShopEntry("rare-candy", 1200), ShopEntry("mystery-egg", 3000),
+)
+
+@Serializable
+data class ShopRules(val open: Boolean = true, val items: List<ShopEntry> = defaultClasicoShopItems)
 
 @Serializable
 data class RoomRandomizer(
@@ -94,11 +98,72 @@ data class RankEntry(val member: String, val place: Int, val badges: Int = 0, va
 @Serializable
 data class RoomResult(val reason: String = "", val winner: String = "", val ranking: List<RankEntry> = emptyList())
 
-/** Reglamentos de serie (los mismos ids que `server/pb_hooks/lib/rules.js`). */
-enum class RulesPreset(val id: String, val title: String, val blurb: String) {
-    TRANQUILA("tranquila", "Ruta tranquila", "Sin vidas ni nivel máximo."),
-    CLASICO("clasico", "Nuzlocke clásico", "El de siempre."),
-    ALTOMANDO("altomando", "Alto Mando", "Tres vidas. Sin tienda."),
+/** Reglamentos de serie (los mismos ids y valores que `server/pb_hooks/lib/rules.js`). */
+enum class RulesPreset(
+    val id: String,
+    val title: String,
+    val blurb: String,
+    val icon: String,
+    val highlights: List<String>,
+) {
+    TRANQUILA(
+        "tranquila",
+        "Ruta tranquila",
+        "Sin vidas ni tope de nivel. Tienda con Revivir y ruleta sin castigos.",
+        "oran-berry",
+        listOf("Sin vidas", "Nivel libre", "Con Revivir", "Sin castigos"),
+    ),
+    CLASICO(
+        "clasico",
+        "Nuzlocke clásico",
+        "1.ª captura por ruta, tope del líder, sin Revivir en tienda y ruleta equilibrada.",
+        "poke-ball",
+        listOf("Tope líder", "Sin Revivir", "Objetos en combate", "Ruleta mixta"),
+    ),
+    ALTOMANDO(
+        "altomando",
+        "Hardcore",
+        "Modo Fijo, sin objetos en combate, 5 vidas, sin tienda ni Revivir.",
+        "master-ball",
+        listOf("5 vidas", "Modo Fijo", "Sin objetos", "Sin tienda"),
+    );
+
+    fun defaultLives(): LivesRule = if (this == ALTOMANDO) LivesRule("player", 5) else LivesRule("none", 0)
+    fun defaultLevelCap(): LevelCapRule = if (this == TRANQUILA) LevelCapRule("free", 0) else LevelCapRule("leader", 0)
+    fun defaultCaptureRules(): CaptureRules = when (this) {
+        TRANQUILA -> CaptureRules(nicknames = false)
+        CLASICO -> CaptureRules()
+        ALTOMANDO -> CaptureRules(battleItems = false, setMode = true)
+    }
+    fun defaultCoins(): CoinRules = when (this) {
+        TRANQUILA -> CoinRules(badge = 400, capture = 30)
+        CLASICO -> CoinRules(badge = 300, capture = 20)
+        ALTOMANDO -> CoinRules(badge = 250, capture = 15)
+    }
+    fun defaultShop(): ShopRules = when (this) {
+        TRANQUILA -> ShopRules(open = true, items = listOf(
+            ShopEntry("potion", 250), ShopEntry("rare-candy", 1000),
+            ShopEntry("revive", 1500), ShopEntry("mystery-egg", 2500),
+        ))
+        CLASICO -> ShopRules(open = true, items = defaultClasicoShopItems)
+        ALTOMANDO -> ShopRules(open = false, items = defaultClasicoShopItems)
+    }
+    fun defaultSideRewards(): SideRewards = when (this) {
+        TRANQUILA -> SideRewards(gachaPrice = 300)
+        CLASICO -> SideRewards()
+        ALTOMANDO -> SideRewards(missions = true, daily = true, scratch = false, gacha = false, gachaPrice = 500)
+    }
+    fun defaultNoLegendaries(): Boolean = this != TRANQUILA
+    fun defaultRoulette(): List<RouletteSlot> = listOf(
+        RouletteSlot("rare-candy", 2),
+        RouletteSlot("mystery-egg", if (this == TRANQUILA) 2 else 1),
+        RouletteSlot("revive", when (this) { TRANQUILA -> 2; CLASICO -> 1; ALTOMANDO -> 0 }),
+        RouletteSlot("coins-300", 2),
+        RouletteSlot("lose-item", when (this) { TRANQUILA -> 0; CLASICO -> 1; ALTOMANDO -> 2 }),
+        RouletteSlot("random-pokemon", 1),
+        RouletteSlot("nothing", when (this) { TRANQUILA -> 0; CLASICO -> 2; ALTOMANDO -> 3 }),
+        RouletteSlot("random-tm", when (this) { ALTOMANDO -> 1; else -> 2 }),
+    )
 }
 
 /** Lo que el jugador elige al crear la sala: un reglamento de serie y, si toca opciones avanzadas, sus cambios. */

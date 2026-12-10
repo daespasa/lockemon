@@ -19,19 +19,18 @@ const CLASICO = {
     items: [
       { item: "potion", price: 300 },
       { item: "rare-candy", price: 1200 },
-      { item: "revive", price: 1500 },
       { item: "mystery-egg", price: 3000 },
     ],
   },
   roulette: [
     { prize: "rare-candy", weight: 2 },
     { prize: "mystery-egg", weight: 1 },
-    { prize: "revive", weight: 2 },
+    { prize: "revive", weight: 1 },
     { prize: "coins-300", weight: 2 },
     { prize: "lose-item", weight: 1 },
     { prize: "random-pokemon", weight: 1 },
     { prize: "nothing", weight: 2 },
-    { prize: "random-tm", weight: 1 },
+    { prize: "random-tm", weight: 2 },
   ],
 };
 
@@ -43,13 +42,29 @@ const PRESETS = {
   tranquila: Object.assign(copy(CLASICO), {
     preset: "tranquila",
     levelCap: { mode: "free", level: 0 },
-    roulette: withWeights(CLASICO, { "lose-item": 0, nothing: 0 }),
+    captureRules: Object.assign(copy(CLASICO.captureRules), { nicknames: false }),
+    coins: Object.assign(copy(CLASICO.coins), { badge: 400, capture: 30 }),
+    shop: {
+      open: true,
+      items: [
+        { item: "potion", price: 250 },
+        { item: "rare-candy", price: 1000 },
+        { item: "revive", price: 1500 },
+        { item: "mystery-egg", price: 2500 },
+      ],
+    },
+    sideRewards: Object.assign(copy(CLASICO.sideRewards), { gachaPrice: 300 }),
+    noLegendaries: false,
+    roulette: withWeights(CLASICO, { "mystery-egg": 2, revive: 2, "lose-item": 0, nothing: 0 }),
   }),
   altomando: Object.assign(copy(CLASICO), {
     preset: "altomando",
-    lives: { mode: "player", count: 3 },
+    lives: { mode: "player", count: 5 },
+    captureRules: Object.assign(copy(CLASICO.captureRules), { battleItems: false, setMode: true }),
+    coins: Object.assign(copy(CLASICO.coins), { badge: 250, capture: 15 }),
     shop: Object.assign(copy(CLASICO.shop), { open: false }),
-    roulette: withWeights(CLASICO, { "lose-item": 3, nothing: 3 }),
+    sideRewards: { missions: true, daily: true, scratch: false, gacha: false, gachaPrice: 500 },
+    roulette: withWeights(CLASICO, { revive: 0, "lose-item": 2, nothing: 3, "random-tm": 1 }),
   }),
 };
 

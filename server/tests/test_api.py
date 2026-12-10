@@ -357,7 +357,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(rules["captureRules"]["notes"], "Sin legendarios en el equipo.")
         self.assertFalse(rules["captureRules"]["duplicates"])
         self.assertEqual(rules["coins"]["badge"], 10)
-        self.assertEqual(rules["coins"]["capture"], 20)
+        self.assertEqual(rules["coins"]["capture"], 15)
         self.assertEqual(call("POST", path, {"randomizer": {**randomizer, "seed": 2}}, tok)[0], 400)
         self.assertEqual(call("POST", path, {"overrides": {"sideRewards": {"gachaPrice": -1}}}, tok)[0], 400)
 
@@ -390,8 +390,19 @@ class ApiTest(unittest.TestCase):
 
     def test_room_preset_altomando_gives_player_lives(self):
         _, _, r = self.room_with_rules({"preset": "altomando"})
-        self.assertEqual(self.get("rooms", r["room"])["rules"]["lives"], {"mode": "player", "count": 3})
-        self.assertEqual(self.get("members", r["member"])["lives"], 3)
+        rules = self.get("rooms", r["room"])["rules"]
+        self.assertEqual(rules["lives"], {"mode": "player", "count": 5})
+        self.assertFalse(rules["captureRules"]["battleItems"])
+        self.assertTrue(rules["captureRules"]["setMode"])
+        self.assertEqual(self.get("members", r["member"])["lives"], 5)
+
+    def test_room_preset_shop_items_differ_by_preset(self):
+        _, _, rc = self.room_with_rules({"preset": "clasico"})
+        _, _, rt = self.room_with_rules({"preset": "tranquila"})
+        clasico_items = [it["item"] for it in self.get("rooms", rc["room"])["rules"]["shop"]["items"]]
+        tranquila_items = [it["item"] for it in self.get("rooms", rt["room"])["rules"]["shop"]["items"]]
+        self.assertNotIn("revive", clasico_items)
+        self.assertIn("revive", tranquila_items)
 
     def test_room_group_lives(self):
         _, _, r = self.room_with_rules({"preset": "clasico", "overrides": {"lives": {"mode": "group", "count": 5}}})
@@ -403,7 +414,7 @@ class ApiTest(unittest.TestCase):
         for body in ({"lives": 99}, {"eliminated": False}, {"hall_of_fame": True}, {"usage": {"1": 5}}):
             s, _ = call("PATCH", f"/api/collections/members/records/{r['member']}", body, tok)
             self.assertNotEqual(s, 200, body)
-        self.assertEqual(self.get("members", r["member"])["lives"], 3)
+        self.assertEqual(self.get("members", r["member"])["lives"], 5)
 
     def join_room(self, room_id):
         # Como superusuario: /api/lockemon/join tiene límite de 5 cada 10 s (3_rate_limits.js).
@@ -439,7 +450,7 @@ class ApiTest(unittest.TestCase):
         s, out = call("POST", f"/api/lockemon/rooms/{r['room']}/rules", {"preset": "altomando"}, tok)
         self.assertEqual(s, 200, out)
         self.assertEqual(self.get("rooms", r["room"])["rules"]["preset"], "altomando")
-        self.assertEqual(self.get("members", r["member"])["lives"], 3)
+        self.assertEqual(self.get("members", r["member"])["lives"], 5)
 
     def test_rules_can_change_after_start(self):
         _, tok, r = self.room_with_rules()
@@ -449,7 +460,7 @@ class ApiTest(unittest.TestCase):
         s, out = call("POST", f"/api/lockemon/rooms/{r['room']}/rules", {"preset": "altomando"}, tok)
         self.assertEqual(s, 200, out)
         self.assertEqual(out["rules"]["preset"], "altomando")
-        self.assertEqual(self.get("members", r["member"])["lives"], 3)
+        self.assertEqual(self.get("members", r["member"])["lives"], 5)
         self.assertEqual(len(self.events(r["room"], "capture")), 1)
 
     def test_editing_unrelated_rules_preserves_lives(self):
@@ -459,7 +470,7 @@ class ApiTest(unittest.TestCase):
         s, _ = call("POST", f"/api/lockemon/rooms/{r['room']}/rules",
                     {"preset": "altomando", "overrides": {"afterBadge": "none"}}, tok)
         self.assertEqual(s, 200)
-        self.assertEqual(self.get("members", r["member"])["lives"], 2)
+        self.assertEqual(self.get("members", r["member"])["lives"], 4)
 
     def test_medal_spin_is_private_and_replay_returns_same_prize(self):
         _, tok, r = self.room_with_rules({"overrides": {"roulette": [
@@ -553,11 +564,11 @@ class ApiTest(unittest.TestCase):
     def test_player_lives_and_elimination(self):
         _, tok, r = self.room_with_rules({"preset": "altomando"})
         m = r["member"]
-        self.upload(tok, m, self.summary(party=self.mons(1, 2, 3, 4)))
-        for alive, lives in (((1, 3, 4), 2), ((1, 4), 1), ((1,), 0)):
+        self.upload(tok, m, self.summary(party=self.mons(1, 2, 3, 4, 5, 6)))
+        for alive, lives in (((1, 3, 4, 5, 6), 4), ((1, 4, 5, 6), 3), ((1, 5, 6), 2), ((1, 6), 1), ((1,), 0)):
             self.upload(tok, m, self.summary(party=self.mons(*alive)))
             self.assertEqual(self.get("members", m)["lives"], lives)
-        self.assertEqual(len(self.events(r["room"], "life_lost")), 3)
+        self.assertEqual(len(self.events(r["room"], "life_lost")), 5)
         self.assertEqual(len(self.events(r["room"], "eliminated")), 1)
         self.assertTrue(self.get("members", m)["eliminated"])
         room = self.get("rooms", r["room"])
@@ -613,7 +624,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(len(self.events(r["room"], "death")), 1)
         self.assertEqual(self.events(r["room"], "life_lost"), [])
         self.assertEqual(self.get("rooms", r["room"])["result"], before)
-        self.assertEqual(self.get("members", r["member"])["lives"], 3)
+        self.assertEqual(self.get("members", r["member"])["lives"], 5)
 
     def test_usage_counts_party_species(self):
         _, tok, r = self.room_with_rules()
