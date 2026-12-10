@@ -62,7 +62,7 @@ test("roadmap features are not advertised as available", async ({ page }) => {
   const claims = await page.locator("main section:not(#lo-que-viene):not(#preguntas)").allTextContents();
   expect(claims.join(" ")).not.toMatch(/\b(?:torneo\w*|combate\w*|iOS|Google Play)\b/i);
   const roadmap = page.locator("#lo-que-viene");
-  await expect(roadmap).toContainText("Disponible en Lockemon 0.2.5 para Android.");
+  await expect(roadmap).toContainText("Disponible en Lockemon 0.2.6 para Android.");
   await expect(roadmap.getByText("Tienda y retos", { exact: true })).toBeVisible();
   await expect(roadmap.getByText("Reglamento avanzado", { exact: true })).toBeVisible();
   const randomizer = roadmap.locator("li").filter({ hasText: "Randomizado de Esmeralda" });
@@ -224,7 +224,7 @@ test("header Beta and source download links meet 44px touch target height", asyn
   const betaNav = page.locator(".nav-wide").getByRole("link", { name: "Beta" });
   const betaNavBox = await betaNav.boundingBox();
   expect(betaNavBox?.height).toBeGreaterThanOrEqual(44);
-  const sourceLink = page.locator("#beta").getByRole("link", { name: "Código fuente de Lockemon 0.2.5" });
+  const sourceLink = page.locator("#beta").getByRole("link", { name: "Código fuente de Lockemon 0.2.6" });
   const sourceBox = await sourceLink.boundingBox();
   expect(sourceBox?.height).toBeGreaterThanOrEqual(44);
 });
