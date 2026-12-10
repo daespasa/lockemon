@@ -433,3 +433,33 @@ body:has(.hero) .site-footer { margin-top: 0; }
 }
 
 @keyframes screen-on { from { clip-path: inset(49% 0); } to { clip-path: inset(0 -5px -5px); } }
+
+@media (prefers-color-scheme: dark) {
+  :root { --cream: #162e28; }
+  .hero-actions p { color: #b8d6c4; }
+  .compatibility { color: #b3c9bd; }
+  .steps li::before {
+    background: #213a2f;
+    color: var(--gold);
+    border-bottom-color: #547d67;
+  }
+  .steps h3,
+  .modalities h3,
+  .beta-highlights h3,
+  .coming-next h3,
+  .questions dt { color: #d8eedb; }
+  .steps p,
+  .modalities p,
+  .beta-release,
+  .beta-highlights p { color: #d2ddd5; }
+  .modalities, .coming-next { border-top-color: #324c41; }
+  .modalities li,
+  .beta-highlights li {
+    background: #1b2a25;
+    border-color: #466a5b;
+    box-shadow: 4px 4px 0 rgb(0 0 0 / 0.45);
+  }
+  .backstory #proyecto, .backstory #equipo { border-top-color: #466957; }
+  .backstory a { color: #8fdab0; }
+  .beta-grid .beta-panel { color: #eef3ea; }
+}

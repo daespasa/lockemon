@@ -24,7 +24,10 @@ import Window from "./Window.astro";
 
 <style>
   :global(.beta-panel) { width: min(100%, 34rem); }
-  [data-beta-count] { color: #233d2c; }
+  [data-beta-count] { color: var(--beta-count-ink, #233d2c); }
+  @media (prefers-color-scheme: dark) {
+    [data-beta-count] { color: #c7e6d1; }
+  }
   [data-beta-count][data-changed] { animation: changed .5s steps(2) 1; }
   @keyframes changed { 50% { color: var(--ink); background: var(--tag); } }
   #beta-status:empty { display: none; }

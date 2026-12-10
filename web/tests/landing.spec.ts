@@ -251,3 +251,43 @@ test("footer credits Randomizer ZX and copy clarifies external emulator behavior
   await expect(partida).not.toContainText("importa tu guardado");
   await expect(page.locator("#preguntas")).toContainText("La sincronización automática funciona en el emulador integrado");
 });
+
+test("dark color scheme opts out of auto-dark and maintains readable contrast", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  page.on("response", (res) => {
+    if (res.status() >= 400 && !res.url().includes("/api/lockemon/beta")) {
+      errors.push(`${res.status()} ${res.url()}`);
+    }
+  });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute("content", "light dark");
+  await expect(page.locator('meta[name="darkreader-lock"]')).toHaveCount(1);
+  const darkColors = await page.evaluate(() => ({
+    htmlBg: getComputedStyle(document.documentElement).backgroundColor,
+    htmlInk: getComputedStyle(document.documentElement).color,
+    heroBg: getComputedStyle(document.querySelector(".hero-copy")!).backgroundColor,
+    heroInk: getComputedStyle(document.querySelector(".hero-copy")!).color,
+    cardBg: getComputedStyle(document.querySelector(".beta-highlights li")!).backgroundColor,
+    cardInk: getComputedStyle(document.querySelector(".beta-highlights li p")!).color,
+    betaInk: getComputedStyle(document.querySelector(".beta-panel")!).color,
+  }));
+  expect(darkColors.htmlBg).toBe("rgb(19, 29, 26)");
+  expect(darkColors.htmlInk).toBe("rgb(238, 243, 234)");
+  expect(darkColors.heroBg).toBe("rgb(22, 46, 40)");
+  expect(darkColors.heroInk).toBe("rgb(238, 243, 234)");
+  expect(darkColors.cardBg).toBe("rgb(27, 42, 37)");
+  expect(darkColors.cardInk).toBe("rgb(210, 221, 213)");
+  expect(darkColors.betaInk).toBe("rgb(238, 243, 234)");
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(overflow).toBe(false);
+
+  await page.goto("/aviso-legal/");
+  const legalBg = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  expect(legalBg).toBe("rgb(19, 29, 26)");
+  expect(errors).toEqual([]);
+});

@@ -113,4 +113,12 @@ const links = [
     .logo { width: 120px; }
     summary { padding-inline: 8px; }
   }
+  @media (prefers-color-scheme: dark) {
+    .nav-menu nav {
+      background: #182924;
+      color: #eef3ea;
+      border-color: #5a856d;
+    }
+    .nav-menu nav a:is(:hover, :focus-visible) { background: #243d35; }
+  }
 </style>
