@@ -24,7 +24,7 @@ function memberAction(e, action) {
       if (user === owner && successor) room.set("owner", successor.getString("user"));
       if (!others.length) {
         room.set("invite_code", "");
-        if (!isFinished(room)) finishRoom(tx, room, null, "admin");
+        if (!isFinished(room)) finishRoom(tx, room, null, "admin", user);
       }
       removeMember(tx, room, actor);
       return;

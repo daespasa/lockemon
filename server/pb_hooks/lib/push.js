@@ -45,6 +45,7 @@ function enqueue(app, record, field) {
   if (!$os.getenv("PUSH_SECRET")) return;
   if (field === "event" && !Object.prototype.hasOwnProperty.call(eventText, record.getString("kind"))) return;
   try {
+    if (field === "edit" && json(record.get("op")).op === "remove_item") return;
     const row = new Record(app.findCollectionByNameOrId("push_outbox"));
     row.set(field, record.id);
     app.save(row);
@@ -56,7 +57,8 @@ function enqueue(app, record, field) {
 function deliver(app, row) {
   if (row.getString("event")) {
     const event = app.findRecordById("events", row.getString("event"));
-    const actor = app.findRecordById("members", event.getString("member")).getString("user");
+    const actor = json(event.get("payload")).actor_user ||
+      app.findRecordById("members", event.getString("member")).getString("user");
     const msg = message(app, event);
     sendInBatches(recipients(app, msg.room, actor), msg);
   } else {

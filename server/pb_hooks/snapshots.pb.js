@@ -218,13 +218,13 @@ onRecordCreateExecute((e) => {
             r.set("room", room.id);
             r.set("member", m.id);
             r.set("kind", "eliminated");
-            r.set("payload", {});
+            r.set("payload", { actor_user: member.getString("user") });
             app.save(r);
           });
         }
-        if (winner) finishRoom(app, room, winner, "hall_of_fame");
+        if (winner) finishRoom(app, room, winner, "hall_of_fame", member.getString("user"));
         else if (groupOut || (all.length && all.every((m) => m.id === member.id ? member.getBool("eliminated") : m.getBool("eliminated")))) {
-          finishRoom(app, room, null, "all_eliminated");
+          finishRoom(app, room, null, "all_eliminated", member.getString("user"));
         }
       }
       const old = app.findRecordsByFilter("snapshots", "member = {:m}", "-@rowid", 1000, KEEP, { m: member.id });

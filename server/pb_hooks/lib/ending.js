@@ -9,7 +9,7 @@ const lastSummary = (app, memberId) => {
 };
 
 // reason: "hall_of_fame" | "all_eliminated" | "admin". winnerId: id del miembro ganador o null.
-const finishRoom = (app, room, winnerId, reason) => {
+const finishRoom = (app, room, winnerId, reason, actorUserId) => {
   const members = app.findRecordsByFilter("members", "room = {:r}", "", 0, 0, { r: room.id });
   const rows = members.map((m) => {
     const summary = lastSummary(app, m.id);
@@ -61,7 +61,7 @@ const finishRoom = (app, room, winnerId, reason) => {
     ev.set("room", room.id);
     ev.set("member", winnerId || rows[0].member.id);
     ev.set("kind", "locke_end");
-    ev.set("payload", { reason: reason, winner: winnerId || "" });
+    ev.set("payload", { reason: reason, winner: winnerId || "", actor_user: actorUserId });
     app.save(ev);
   }
 };

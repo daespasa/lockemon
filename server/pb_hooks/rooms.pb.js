@@ -34,7 +34,7 @@ routerAdd("POST", "/api/lockemon/rooms/{id}/close", (e) => {
   try { room = e.app.findRecordById("rooms", e.request.pathValue("id")); } catch (_) { throw new NotFoundError("Sala desconocida"); }
   if (room.getStringSlice("admins").indexOf(e.auth.id) < 0) throw new ForbiddenError("Solo el admin cierra el locke");
   if (isFinished(room)) throw new ApiError(409, "El locke ya ha terminado");
-  e.app.runInTransaction((tx) => finishRoom(tx, tx.findRecordById("rooms", room.id), null, "admin"));
+  e.app.runInTransaction((tx) => finishRoom(tx, tx.findRecordById("rooms", room.id), null, "admin", e.auth.id));
   return e.json(200, { ok: true });
 }, $apis.requireAuth());
 

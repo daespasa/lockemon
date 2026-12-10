@@ -269,22 +269,27 @@ class ApiTest(unittest.TestCase):
                                     (peer, peer_token, "one"), (peer, peer_token, "two")]:
             status, row = call("POST", path, {"user": user["id"], "token": prefix + suffix}, token)
             self.assertEqual(status, 200, row)
-        self.upload(owner, room["member"], self.summary())
-        self.upload(owner, room["member"], self.summary(party=[self.mon(42)]))
+        self.upload(owner, room["member"], self.summary(badges=1))
+        self.upload(owner, room["member"], self.summary(party=[self.mon(42)], badges=1))
         result = self.send_edit(owner, room["room"], member, {"op": "give_item", "item": 13, "qty": 1})
         self.assertEqual(result[0], 200, result[1])
+        room_path = f"/api/lockemon/rooms/{room['room']}"
+        self.assertEqual(call("POST", room_path + "/admins", {"member": member, "admin": True}, owner)[0], 200)
+        self.assertEqual(call("POST", room_path + "/close", {}, peer_token)[0], 200)
         self.assertEqual(call("POST", "/api/crons/push-outbox", {}, self.admin)[0], 204)
         for _ in range(30):
             with urllib.request.urlopen(os.environ["LOCKEMON_PUSH_CAPTURE"], timeout=2) as response:
                 notices = json.load(response)
             notices = [notice for notice in notices if notice["room"] == room["room"]]
-            if any("capturó" in n["body"] for n in notices) and any("recompensa" in n["body"] for n in notices):
+            if all(any(phrase in n["body"] for n in notices) for phrase in ("capturó", "recompensa", "ha terminado")):
                 break
             time.sleep(.1)
         for phrase in ("capturó", "recompensa"):
             matching = [n for n in notices if phrase in n["body"]]
             self.assertEqual(len(matching), 1, notices)
             self.assertCountEqual(matching[0]["tokens"], [prefix + "one", prefix + "two"])
+        endings = [n for n in notices if n["body"] == "El locke ha terminado"]
+        self.assertEqual([n["tokens"] for n in endings], [[prefix + "actor"]])
 
     def test_backup_is_latest_readable_and_private(self):
         _, owner, room = self.room_via_api()
