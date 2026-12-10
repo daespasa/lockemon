@@ -311,16 +311,16 @@ internal fun buildRandomGroups(s: Settings, changed: (String) -> Unit): List<Ran
                 s.setLimitMainGameLegendaries(it)
             })
             add(toggle("static-limit-600", "Limitar especies de 600 pts", s.isLimit600) { s.setLimit600(it) })
-            add(toggle("static-level-mod", "Modificar nivel de fijos", s.isStaticLevelModified) {
-                s.setStaticLevelModified(it)
-            })
-            if (s.isStaticLevelModified) {
-                add(stepper("static-level-pct", "Ajuste de nivel", s.staticLevelModifier, -50..50, 5, "%") {
-                    s.setStaticLevelModifier(it)
-                })
-            }
             add(toggle("static-music", "Ajustar música al legendario", s.isCorrectStaticMusic) {
                 s.setCorrectStaticMusic(it)
+            })
+        }
+        add(toggle("static-level-mod", "Modificar nivel de fijos", s.isStaticLevelModified) {
+            s.setStaticLevelModified(it)
+        })
+        if (s.isStaticLevelModified) {
+            add(stepper("static-level-pct", "Ajuste de nivel", s.staticLevelModifier, -50..50, 5, "%") {
+                s.setStaticLevelModifier(it)
             })
         }
         add(chips(
@@ -345,6 +345,7 @@ internal fun buildRandomGroups(s: Settings, changed: (String) -> Unit): List<Ran
     val g0Active = listOf(
         s.startersMod != Settings.StartersMod.UNCHANGED,
         s.staticPokemonMod != Settings.StaticPokemonMod.UNCHANGED,
+        s.isStaticLevelModified,
         s.inGameTradesMod != Settings.InGameTradesMod.UNCHANGED,
     ).count { it }
 
@@ -362,22 +363,22 @@ internal fun buildRandomGroups(s: Settings, changed: (String) -> Unit): List<Ran
             add(toggle("wild-no-leg", "Excluir legendarios salvajes", s.isBlockWildLegendaries) {
                 s.setBlockWildLegendaries(it)
             })
-            add(toggle("wild-items", "Objetos equipados en salvajes", s.isRandomizeWildPokemonHeldItems) {
-                s.setRandomizeWildPokemonHeldItems(it)
+        }
+        add(toggle("wild-items", "Objetos equipados en salvajes", s.isRandomizeWildPokemonHeldItems) {
+            s.setRandomizeWildPokemonHeldItems(it)
+        })
+        if (s.isRandomizeWildPokemonHeldItems) {
+            add(toggle("wild-ban-items", "Excluir objetos malos", s.isBanBadRandomWildPokemonHeldItems) {
+                s.setBanBadRandomWildPokemonHeldItems(it)
             })
-            if (s.isRandomizeWildPokemonHeldItems) {
-                add(toggle("wild-ban-items", "Excluir objetos malos", s.isBanBadRandomWildPokemonHeldItems) {
-                    s.setBanBadRandomWildPokemonHeldItems(it)
-                })
-            }
-            add(toggle("wild-level-mod", "Modificar nivel salvaje", s.isWildLevelsModified) {
-                s.setWildLevelsModified(it)
+        }
+        add(toggle("wild-level-mod", "Modificar nivel salvaje", s.isWildLevelsModified) {
+            s.setWildLevelsModified(it)
+        })
+        if (s.isWildLevelsModified) {
+            add(stepper("wild-level-pct", "Nivel salvaje", s.wildLevelModifier, -50..50, 5, "%") {
+                s.setWildLevelModifier(it)
             })
-            if (s.isWildLevelsModified) {
-                add(stepper("wild-level-pct", "Nivel salvaje", s.wildLevelModifier, -50..50, 5, "%") {
-                    s.setWildLevelModifier(it)
-                })
-            }
         }
         add(toggle(
             "wild-catch-rate",
@@ -391,8 +392,12 @@ internal fun buildRandomGroups(s: Settings, changed: (String) -> Unit): List<Ran
             })
         }
     }
-    val g1Active = (if (s.wildPokemonMod != Settings.WildPokemonMod.UNCHANGED) 1 else 0) +
-        (if (s.isUseMinimumCatchRate) 1 else 0)
+    val g1Active = listOf(
+        s.wildPokemonMod != Settings.WildPokemonMod.UNCHANGED,
+        s.isRandomizeWildPokemonHeldItems,
+        s.isWildLevelsModified,
+        s.isUseMinimumCatchRate,
+    ).count { it }
 
     // Grupo 2: Entrenadores
     val g2 = buildList {
@@ -400,10 +405,12 @@ internal fun buildRandomGroups(s: Settings, changed: (String) -> Unit): List<Ran
             "trainers-mod", "Equipos rivales", s.trainersMod,
             0 to "Originales", 1 to "Al azar", 2 to "Distribuidos", 4 to "Temáticos", 5 to "Líderes/Liga",
         ) { s.setTrainersMod(*it) })
-        if (s.trainersMod != Settings.TrainersMod.UNCHANGED) {
+        if (s.trainersMod != Settings.TrainersMod.UNCHANGED || s.startersMod != Settings.StartersMod.UNCHANGED) {
             add(toggle("tr-rival", "El rival conserva su inicial", s.isRivalCarriesStarterThroughout) {
                 s.setRivalCarriesStarterThroughout(it)
             })
+        }
+        if (s.trainersMod != Settings.TrainersMod.UNCHANGED) {
             add(toggle("tr-strength", "Mantener fuerza similar", s.isTrainersUsePokemonOfSimilarStrength) {
                 s.setTrainersUsePokemonOfSimilarStrength(it)
             })
@@ -416,17 +423,6 @@ internal fun buildRandomGroups(s: Settings, changed: (String) -> Unit): List<Ran
             add(toggle("tr-no-wg", "Evitar Superguarda al inicio", s.isTrainersBlockEarlyWonderGuard) {
                 s.setTrainersBlockEarlyWonderGuard(it)
             })
-            add(toggle("tr-better-moves", "Mejorar movimientos rivales", s.isBetterTrainerMovesets) {
-                s.setBetterTrainerMovesets(it)
-            })
-            add(toggle("tr-evolved", "Forzar evoluciones completas", s.isTrainersForceFullyEvolved) {
-                s.setTrainersForceFullyEvolved(it)
-            })
-            if (s.isTrainersForceFullyEvolved) {
-                add(stepper("tr-evolved-lvl", "Nivel mínimo de evolución", s.trainersForceFullyEvolvedLevel, 30..65) {
-                    s.setTrainersForceFullyEvolvedLevel(it)
-                })
-            }
             add(stepper("tr-e4-unique", "Pokémon únicos del Alto Mando", s.eliteFourUniquePokemonNumber, 0..6) {
                 s.setEliteFourUniquePokemonNumber(it)
             })
@@ -439,36 +435,47 @@ internal fun buildRandomGroups(s: Settings, changed: (String) -> Unit): List<Ran
             add(stepper("tr-add-reg", "Extra en entrenadores", s.additionalRegularTrainerPokemon, 0..5) {
                 s.setAdditionalRegularTrainerPokemon(it)
             })
-            add(toggle("tr-items-boss", "Objetos en equipos de jefes", s.isRandomizeHeldItemsForBossTrainerPokemon) {
-                s.setRandomizeHeldItemsForBossTrainerPokemon(it)
-            })
-            add(toggle("tr-items-imp", "Objetos en equipos de rivales", s.isRandomizeHeldItemsForImportantTrainerPokemon) {
-                s.setRandomizeHeldItemsForImportantTrainerPokemon(it)
-            })
-            add(toggle("tr-items-reg", "Objetos en entrenadores", s.isRandomizeHeldItemsForRegularTrainerPokemon) {
-                s.setRandomizeHeldItemsForRegularTrainerPokemon(it)
-            })
-            if (s.isRandomizeHeldItemsForBossTrainerPokemon ||
-                s.isRandomizeHeldItemsForImportantTrainerPokemon ||
-                s.isRandomizeHeldItemsForRegularTrainerPokemon
-            ) {
-                add(toggle("tr-consumable", "Solo objetos consumibles", s.isConsumableItemsOnlyForTrainers) {
-                    s.setConsumableItemsOnlyForTrainers(it)
-                })
-                add(toggle("tr-sensible", "Solo objetos adecuados", s.isSensibleItemsOnlyForTrainers) {
-                    s.setSensibleItemsOnlyForTrainers(it)
-                })
-                add(toggle("tr-highest", "Objeto solo al de mayor nivel", s.isHighestLevelGetsItemsForTrainers) {
-                    s.setHighestLevelGetsItemsForTrainers(it)
-                })
-            }
-            add(toggle("tr-names", "Aleatorizar nombres", s.isRandomizeTrainerNames) {
-                s.setRandomizeTrainerNames(it)
-            })
-            add(toggle("tr-classes", "Aleatorizar clases", s.isRandomizeTrainerClassNames) {
-                s.setRandomizeTrainerClassNames(it)
+        }
+        add(toggle("tr-better-moves", "Mejorar movimientos rivales", s.isBetterTrainerMovesets) {
+            s.setBetterTrainerMovesets(it)
+        })
+        add(toggle("tr-evolved", "Forzar evoluciones completas", s.isTrainersForceFullyEvolved) {
+            s.setTrainersForceFullyEvolved(it)
+        })
+        if (s.isTrainersForceFullyEvolved) {
+            add(stepper("tr-evolved-lvl", "Nivel mínimo de evolución", s.trainersForceFullyEvolvedLevel, 30..65) {
+                s.setTrainersForceFullyEvolvedLevel(it)
             })
         }
+        add(toggle("tr-items-boss", "Objetos en equipos de jefes", s.isRandomizeHeldItemsForBossTrainerPokemon) {
+            s.setRandomizeHeldItemsForBossTrainerPokemon(it)
+        })
+        add(toggle("tr-items-imp", "Objetos en equipos de rivales", s.isRandomizeHeldItemsForImportantTrainerPokemon) {
+            s.setRandomizeHeldItemsForImportantTrainerPokemon(it)
+        })
+        add(toggle("tr-items-reg", "Objetos en entrenadores", s.isRandomizeHeldItemsForRegularTrainerPokemon) {
+            s.setRandomizeHeldItemsForRegularTrainerPokemon(it)
+        })
+        if (s.isRandomizeHeldItemsForBossTrainerPokemon ||
+            s.isRandomizeHeldItemsForImportantTrainerPokemon ||
+            s.isRandomizeHeldItemsForRegularTrainerPokemon
+        ) {
+            add(toggle("tr-consumable", "Solo objetos consumibles", s.isConsumableItemsOnlyForTrainers) {
+                s.setConsumableItemsOnlyForTrainers(it)
+            })
+            add(toggle("tr-sensible", "Solo objetos adecuados", s.isSensibleItemsOnlyForTrainers) {
+                s.setSensibleItemsOnlyForTrainers(it)
+            })
+            add(toggle("tr-highest", "Objeto solo al de mayor nivel", s.isHighestLevelGetsItemsForTrainers) {
+                s.setHighestLevelGetsItemsForTrainers(it)
+            })
+        }
+        add(toggle("tr-names", "Aleatorizar nombres", s.isRandomizeTrainerNames) {
+            s.setRandomizeTrainerNames(it)
+        })
+        add(toggle("tr-classes", "Aleatorizar clases", s.isRandomizeTrainerClassNames) {
+            s.setRandomizeTrainerClassNames(it)
+        })
         add(toggle("tr-level-mod", "Modificar niveles de entrenadores", s.isTrainersLevelModified) {
             s.setTrainersLevelModified(it)
         })
@@ -482,6 +489,9 @@ internal fun buildRandomGroups(s: Settings, changed: (String) -> Unit): List<Ran
     }
     val g2Active = listOf(
         s.trainersMod != Settings.TrainersMod.UNCHANGED,
+        s.isBetterTrainerMovesets,
+        s.isTrainersForceFullyEvolved,
+        s.isRandomizeHeldItemsForBossTrainerPokemon || s.isRandomizeHeldItemsForImportantTrainerPokemon || s.isRandomizeHeldItemsForRegularTrainerPokemon,
         s.isTrainersLevelModified,
         s.isDoubleBattleMode,
         s.isShinyChance,
@@ -753,7 +763,6 @@ internal fun buildRandomGroups(s: Settings, changed: (String) -> Unit): List<Ran
             s.isLimitPokemon = true
             s.currentRestrictions = GenRestrictions(if (enable) allowed or 128 else allowed and 128.inv())
         })
-        add(toggle("misc-race", "Modo carrera de ZX", s.isRaceMode) { s.setRaceMode(it) })
         listOf(
             "misc-pc" to (MiscTweak.RANDOMIZE_PC_POTION to "Cambiar la poción del PC"),
             "misc-type-chart" to (MiscTweak.UPDATE_TYPE_EFFECTIVENESS to "Actualizar tabla de tipos"),
@@ -769,7 +778,6 @@ internal fun buildRandomGroups(s: Settings, changed: (String) -> Unit): List<Ran
         }
     }
     val g6Active = (if ((allowed and 7) != 7) 1 else 0) +
-        (if (s.isRaceMode) 1 else 0) +
         listOf(
             MiscTweak.RANDOMIZE_PC_POTION,
             MiscTweak.UPDATE_TYPE_EFFECTIVENESS,

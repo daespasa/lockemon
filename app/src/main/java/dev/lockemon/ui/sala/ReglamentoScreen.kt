@@ -773,19 +773,19 @@ private fun EconomyTabContent(
                 title = "Monedas por medalla",
                 valueText = "$badgeCoins ₽",
                 canDecrement = badgeCoins > 0,
-                canIncrement = badgeCoins < 10_000,
+                canIncrement = badgeCoins < 100_000,
                 enabled = editable,
                 icon = "amulet-coin",
-                onStep = { d -> onBadgeCoins((badgeCoins + d * 50).coerceIn(0, 10_000)) },
+                onStep = { d -> onBadgeCoins((badgeCoins + d * 50).coerceIn(0, 100_000)) },
             )
             GbaStepperRow(
                 tag = "economy-coins-capture",
                 title = "Monedas por captura",
                 valueText = "$captureCoins ₽",
                 canDecrement = captureCoins > 0,
-                canIncrement = captureCoins < 1_000,
+                canIncrement = captureCoins < 100_000,
                 enabled = editable,
-                onStep = { d -> onCaptureCoins((captureCoins + d * 5).coerceIn(0, 1_000)) },
+                onStep = { d -> onCaptureCoins((captureCoins + d * 5).coerceIn(0, 100_000)) },
             )
             GbaToggleRow("economy-missions", "Misiones por medalla", missions, accent, enabled = editable, onToggle = onMissions)
             GbaToggleRow("economy-daily", "Reto diario", daily, accent, enabled = editable, onToggle = onDaily)
@@ -797,10 +797,10 @@ private fun EconomyTabContent(
                     title = "Precio del gachapón",
                     valueText = "$gachaPrice ₽",
                     canDecrement = gachaPrice > 0,
-                    canIncrement = gachaPrice < 10_000,
+                    canIncrement = gachaPrice < 100_000,
                     enabled = editable,
                     icon = "lucky-egg",
-                    onStep = { d -> onGachaPrice((gachaPrice + d * 50).coerceIn(0, 10_000)) },
+                    onStep = { d -> onGachaPrice((gachaPrice + d * 50).coerceIn(0, 100_000)) },
                 )
             }
             GbaToggleRow(
@@ -843,9 +843,9 @@ private fun EconomyTabContent(
                                 title = "Precio de $name",
                                 valueText = "${shopPrices[idx]} ₽",
                                 canDecrement = shopPrices[idx] >= 50,
-                                canIncrement = shopPrices[idx] < 20_000,
+                                canIncrement = shopPrices[idx] < 100_000,
                                 enabled = editable,
-                                onStep = { d -> onPriceChange(idx, (shopPrices[idx] + d * 50).coerceIn(0, 20_000)) },
+                                onStep = { d -> onPriceChange(idx, (shopPrices[idx] + d * 50).coerceIn(0, 100_000)) },
                             )
                         }
                     }

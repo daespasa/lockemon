@@ -141,4 +141,40 @@ class ReglamentoScreenTest {
         compose.onNodeWithTag("option-back").performClick()
         assertEquals(1, back)
     }
+
+    @Test
+    fun highEconomyValuesPreserveLargeAmountsOnDecrement() {
+        var chosen: RulesChoice? = null
+        val saved = Rules(
+            coins = dev.lockemon.data.CoinRules(badge = 50_000, capture = 2_500),
+            shop = dev.lockemon.data.ShopRules(open = true, items = listOf(dev.lockemon.data.ShopEntry("potion", 35_000))),
+        )
+        compose.setContent { ReglamentoScreen({ chosen = it }, {}, initial = saved) }
+        compose.onNodeWithTag("rules-tab-2").performClick()
+        tapTag("economy-coins-badge-dec")
+        tapTag("economy-coins-capture-dec")
+        tapTag("economy-price-potion-dec")
+        compose.onNodeWithTag("option-create").performClick()
+        assertEquals(49_950, chosen?.coins?.badge)
+        assertEquals(2_495, chosen?.coins?.capture)
+        assertEquals(34_950, chosen?.shop?.items?.single()?.price)
+    }
+
+    @Test
+    fun independentWildFlagsStayEditableAfterResettingWildModAndRaceModeRemoved() {
+        var chosen: RulesChoice? = null
+        compose.setContent { ReglamentoScreen({ chosen = it }, {}) }
+        compose.onNodeWithTag("rules-tab-1").performClick()
+        tapTag("option-random-preset-chaos")
+        tapTag("random-group-1")
+        tapTag("zx-wild-mod-0")
+        compose.onNodeWithTag("zx-wild-items").assertExists()
+        tapTag("zx-wild-items")
+        tapTag("random-group-6")
+        compose.onNodeWithTag("zx-misc-race").assertDoesNotExist()
+        compose.onNodeWithTag("option-create").performClick()
+        val settings = ZxSettings.decode(assertNotNull(chosen?.randomizer?.settings))
+        assertEquals(Settings.WildPokemonMod.UNCHANGED, settings.wildPokemonMod)
+        assertFalse(settings.isRandomizeWildPokemonHeldItems)
+    }
 }
