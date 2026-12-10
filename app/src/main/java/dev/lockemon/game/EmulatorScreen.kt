@@ -161,7 +161,7 @@ private class GameSession(
 }
 
 internal fun restoreCloudSave(file: AtomicFile, backup: CloudSave) {
-    require(SaveFile.parse(backup.bytes)?.saveIndex == backup.saveIndex) {
+    require(SaveFile.parseAny(backup.bytes)?.saveIndex == backup.saveIndex) {
         "El guardado de la nube no es válido. Tu partida local sigue disponible."
     }
     writeSave(file, backup.bytes, replacing = true)

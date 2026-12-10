@@ -59,7 +59,23 @@ class Pokemon(
 }
 
 @Serializable
-enum class GameVersion(val gameCode: String) { EMERALD_ES("BPES") }
+enum class GameVersion(val gameCode: String, internal val profile: GameProfile) {
+    EMERALD_ES("BPES", GameProfile.EMERALD),
+    EMERALD_EN("BPEE", GameProfile.EMERALD),
+    EMERALD("BPE", GameProfile.EMERALD),
+    RUBY("AXV", GameProfile.RUBY_SAPPHIRE),
+    SAPPHIRE("AXP", GameProfile.RUBY_SAPPHIRE),
+    FIRE_RED("BPR", GameProfile.FIRE_RED_LEAF_GREEN),
+    LEAF_GREEN("BPG", GameProfile.FIRE_RED_LEAF_GREEN);
+
+    companion object {
+        fun fromGameCode(code: String): GameVersion? {
+            if (code.length != 4 || code.last() !in "DEFIJS") return null
+            return entries.firstOrNull { it.gameCode == code }
+                ?: entries.firstOrNull { it.gameCode == code.take(3) }
+        }
+    }
+}
 
 @Serializable
 data class BagSlot(val item: Int, val quantity: Int)

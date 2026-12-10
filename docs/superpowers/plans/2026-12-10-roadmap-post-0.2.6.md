@@ -42,7 +42,7 @@
 | 3 | Reacciones rápidas en el Diario | `feat/diario-reacciones` | `m017_event_reactions.js` | [x] Implementada, revisión cruzada pendiente |
 | 4A | Torneos V1 (cuadro, copiar a Showdown y duelos) | `feat/torneos-showdown` | `m018_tournaments.js` | [x] Implementada y API desplegada en Contabo |
 | 4B | Torneos V2 (Showdown propio + combate nativo) | `feat/torneos-showdown` | — | [x] Combate y espectador nativos con motor privado en Contabo |
-| 5 | Más juegos Gen 3 (`BPEE` + Rojo Fuego / Verde Hoja) | `feat/gen3-mas-juegos` | — | [ ] Pendiente |
+| 5 | Ediciones principales de Pokémon para GBA | `feat/gen3-mas-juegos` | `m019_gen3_games.js` | [ ] Implementada. Falta jugar y restaurar en dispositivo |
 | 6 | Calidad de vida del emulador (controles y SAF opcional) | `feat/emulador-qol` | — | [ ] Pendiente |
 | 7 | Verificación completa en servidor, lint a 0 y sesión segura | `chore/endurecimiento-y-lint` | — | [ ] Pendiente |
 
@@ -144,13 +144,16 @@ corresponden al diseño inicial.
 
 ---
 
-## Entrega 5 — Más juegos Gen 3 (`BPEE` + Rojo Fuego / Verde Hoja)
+## Entrega 5 — Ediciones principales de Pokémon para GBA
 
-**Objetivo:** ampliar la compatibilidad de salas más allá de Esmeralda español (`BPES` rev 0).
+**Objetivo:** crear salas, jugar y sincronizar las ediciones oficiales de Rubí, Zafiro, Esmeralda, Rojo Fuego y Verde Hoja. El importador admite revisiones de cartucho registradas por No-Intro. La aceptación en dispositivo incluye arrancar, guardar, volver a abrir y restaurar al menos un juego por formato de SRAM.
+
+Después de validar GBA, la siguiente ampliación es Nintendo DS. Boundless Black 2 será la única ROM hack admitida.
 
 - **`core-gen3`:**
   - Extraer `GameProfile` en `SaveFile.kt`, `SaveReader.kt`, `SaveEditor.kt` y `PokemonCodec.kt` separando:
     - Esmeralda (`BPES`, `BPEE`): `SaveBlock1` / `SaveBlock2`, flags de medallas `0x867`, `FLAG_SYS_GAME_CLEAR = 0x864`, offset Guardería `0x3030`.
+    - Rubí / Zafiro (`AXV` / `AXP`): SRAM con tamaños propios y sin cifrado de mochila ni dinero.
     - Rojo Fuego / Verde Hoja (`BPRS`, `BPRE`, `BPGS`, `BPGE`): tamaños propios de `SaveBlock1`/`SaveBlock2` (verificar contra `pret/pokefirered` `save.h`/`global.h`), offsets de medallas, Salón de la Fama, mochila por bolsillo y Guardería.
   - Añadir tests JVM cubriendo parsing/escritura de ambos perfiles y exportación Showdown.
 - **Servidor (`server/pb_hooks/lib/`):**

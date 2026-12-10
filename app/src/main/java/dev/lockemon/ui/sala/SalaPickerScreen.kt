@@ -29,6 +29,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.lockemon.data.RoomDto
+import dev.lockemon.data.gameVersion
+import dev.lockemon.gen3.GameVersion
 import dev.lockemon.data.RoomEmblem
 import dev.lockemon.data.RoomMode
 import dev.lockemon.data.RoomSetup
@@ -50,8 +52,16 @@ private const val IDENTITY = 4
 /** Ficha de una sala. Solo lo que ya está en la caché local: la lista no hace una petición por sala. */
 data class RoomCard(val room: RoomDto, val players: Int?, val badges: Int?, val playSeconds: Long?) {
     val time: String get() = playSeconds?.let { "%d:%02d".format(it / 3600, it / 60 % 60) } ?: "-:--"
+    val gameName: String get() = when (room.gameVersion) {
+        GameVersion.RUBY -> "Rubí"
+        GameVersion.SAPPHIRE -> "Zafiro"
+        GameVersion.FIRE_RED -> "Rojo Fuego"
+        GameVersion.LEAF_GREEN -> "Verde Hoja"
+        else -> "Esmeralda"
+    }
+
     val description: String get() =
-        "Sala ${room.name}, Esmeralda, jugadores ${players ?: "sin datos"}, medallas ${badges ?: "sin datos"}, tiempo $time"
+        "Sala ${room.name}, $gameName, jugadores ${players ?: "sin datos"}, medallas ${badges ?: "sin datos"}, tiempo $time"
 
     companion object {
         fun of(room: RoomDto, cached: RoomState?): RoomCard {
@@ -149,7 +159,7 @@ fun SalaPickerScreen(
                                 Text(card.room.name.uppercase(), style = gbaText())
                             }
                             Text(card.room.access.title, style = gbaText())
-                            Text("JUEGO  ESMERALDA", style = gbaText())
+                            Text("JUEGO  ${card.gameName.uppercase()}", style = gbaText())
                             if (card.room.access != RoomMode.SOLO) Text("JUGADORES  ${card.players ?: "-"}", style = gbaText())
                             Text("MEDALLAS  ${card.badges ?: "-"}", style = gbaText())
                             Text("TIEMPO  ${card.time}", style = gbaText())

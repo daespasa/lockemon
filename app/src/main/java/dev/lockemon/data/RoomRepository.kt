@@ -5,6 +5,7 @@ import androidx.room.withTransaction
 import dev.lockemon.game.restoreCloudSave
 
 import dev.lockemon.gen3.SaveSummary
+import dev.lockemon.gen3.GameVersion
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -41,9 +42,12 @@ data class RoomDto(
     @SerialName("group_lives") val groupLives: Int? = null,
     val mode: String = "",
     val emblem: String = "",
+    val game: String = "emerald-es",
 )
 
 val RoomDto.access: RoomMode get() = RoomMode.from(mode)
+
+val RoomDto.gameVersion: GameVersion get() = GameVersion.fromGameCode(game) ?: GameVersion.EMERALD_ES
 
 val RoomDto.finished: Boolean get() = status == "finished"
 
@@ -126,15 +130,19 @@ private data class SnapshotRecord(val summary: JsonElement? = null)
 class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun create(setup: RoomSetup, romSha1: String, rules: RulesChoice): String {
+    suspend fun create(setup: RoomSetup, romSha1: String, rules: RulesChoice, game: String = "emerald-es"): String {
         // Un servidor anterior solo conoce la ruta original y crearía una sala privada.
-        val path = if (setup.mode == RoomMode.PRIVATE && setup.emblem == RoomEmblem.LEAF) "/api/lockemon/rooms"
-            else "/api/lockemon/rooms/create"
+        val path = when {
+            game != "emerald-es" -> "/api/lockemon/rooms/gen3"
+            setup.mode == RoomMode.PRIVATE && setup.emblem == RoomEmblem.LEAF -> "/api/lockemon/rooms"
+            else -> "/api/lockemon/rooms/create"
+        }
         val result = pb.post(path, buildJsonObject {
             put("name", setup.name)
             put("mode", setup.mode.id)
             put("emblem", setup.emblem.id)
             put("rom_sha1", romSha1)
+            if (game != "emerald-es") put("game", game)
             put("rules", rules.toJson())
         })
         return result.getValue("room").jsonPrimitive.content

@@ -42,9 +42,10 @@ def call(method, path, body=None, token=None):
 
 
 
-def emerald_sav(summary, previous=None):
+def emerald_sav(summary, previous=None, profile=None):
     """Genera sectores sintéticos en memoria para el contrato de subida."""
-    sizes = [3884, 3968, 3968, 3968, 3848] + [3968] * 8 + [2000]
+    small, large, flags_offset, first_badge, clear = profile or (3884, 15752, 0x1270, 0x867, 0x864)
+    sizes = [small, 3968, 3968, 3968, large - 3968 * 3] + [3968] * 8 + [2000]
     sram = bytearray(0x20010)
     for slot, data in enumerate((summary, previous)):
         if data is None:
@@ -53,11 +54,11 @@ def emerald_sav(summary, previous=None):
         seconds = data.get("playSeconds", 0)
         struct.pack_into("<HHHBB", sections[0], 0x0A, data.get("trainerId", 1),
                          data.get("secretId", 2), seconds // 3600, seconds // 60 % 60, seconds % 60)
-        flags = list(range(0x867, 0x867 + data.get("badges", 0)))
+        flags = list(range(first_badge, first_badge + data.get("badges", 0)))
         if data.get("hallOfFame", False):
-            flags.append(0x864)
+            flags.append(clear)
         for flag in flags:
-            offset = 0x1270 + flag // 8
+            offset = flags_offset + flag // 8
             sections[1 + offset // 3968][offset % 3968] |= 1 << (flag % 8)
         for i, section in enumerate(sections):
             start = slot * 0xE000 + ((i + 3 + slot) % 14) * 0x1000
@@ -419,6 +420,32 @@ class ApiTest(unittest.TestCase):
         endings = [n for n in notices if n["body"] == "El locke ha terminado"]
         self.assertEqual([n["tokens"] for n in endings], [[prefix + "actor"]])
         self.assertEqual([n["recipient"] for n in endings], [actor["id"]])
+
+    def test_gba_room_checks_save_layout_and_restores_backup(self):
+        for game, profile in (
+            ("BPEE", (0xF2C, 0x3D88, 0x1270, 0x867, 0x864)),
+            ("AXPS", (0x890, 0x3AC0, 0x1220, 0x807, 0x804)),
+            ("BPRS", (0xF24, 0x3D68, 0xEE0, 0x820, 0x82C)),
+        ):
+            with self.subTest(game=game):
+                _, token = self.user()
+                status, room = call("POST", "/api/lockemon/rooms/gen3",
+                                    {"name": game, "rom_sha1": "b" * 40, "game": game}, token)
+                self.assertEqual(status, 200, room)
+                self.created.append(("rooms", room["room"]))
+                _, record = call("GET", f"/api/collections/rooms/records/{room['room']}", token=token)
+                self.assertEqual(record["game"], game)
+                summary = {"saveIndex": 3, **self.summary(badges=2, hall_of_fame=True)}
+                if game != "BPEE":
+                    self.assertEqual(send_snapshot(token, room["member"], summary)[0], 400)
+                save = emerald_sav(summary, profile=profile)
+                status, created = send_snapshot(token, room["member"], summary, save)
+                self.assertEqual(status, 200, created)
+                path = f"/api/lockemon/rooms/{room['room']}/backup"
+                request = urllib.request.Request(BASE + path, headers={"Authorization": token})
+                with urllib.request.urlopen(request) as backup:
+                    self.assertEqual(backup.headers["X-Lockemon-Save-Index"], "3")
+                    self.assertEqual(backup.read(), save)
 
     def test_backup_is_latest_readable_and_private(self):
         _, owner, room = self.room_via_api()

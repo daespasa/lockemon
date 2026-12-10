@@ -6,6 +6,7 @@ import dev.lockemon.data.PendingEdit
 import dev.lockemon.data.PocketBaseException
 import dev.lockemon.gen3.EditResult
 import dev.lockemon.gen3.GameData
+import dev.lockemon.gen3.GameVersion
 import dev.lockemon.gen3.SaveEditor
 import dev.lockemon.gen3.SaveFile
 import java.io.File
@@ -20,17 +21,17 @@ import kotlinx.coroutines.withContext
  * Sin partida legible (aún no ha guardado) no se toca nada y las ediciones siguen pendientes.
  */
 suspend fun applyPending(
-    sav: AtomicFile, edits: List<PendingEdit>, data: GameData, write: (ByteArray) -> Unit,
+    sav: AtomicFile, edits: List<PendingEdit>, data: GameData, version: GameVersion = GameVersion.EMERALD_ES, write: (ByteArray) -> Unit,
 ): List<Pair<String, EditResult>> = withContext(Dispatchers.IO) {
     if (edits.isEmpty()) return@withContext emptyList()
     val current = try {
         if (sav.baseFile.exists() || File(sav.baseFile.path + ".bak").exists()) sav.readFully() else null
     } catch (e: IOException) { null } ?: return@withContext emptyList()
-    val out = SaveEditor.apply(current, edits.map { it.edit }, data) ?: return@withContext emptyList()
+    val out = SaveEditor.apply(current, edits.map { it.edit }, data, version = version) ?: return@withContext emptyList()
     var results = out.results
     if (results.any { it == EditResult.Applied }) {
         write(out.sram)
-        val back = try { SaveFile.parse(sav.readFully()) } catch (e: IOException) { null }
+        val back = try { SaveFile.parse(sav.readFully(), version) } catch (e: IOException) { null }
         if (back == null) results = results.map { if (it == EditResult.Applied) EditResult.Failed("write_failed") else it }
     }
     edits.map { it.id }.zip(results)
@@ -43,7 +44,7 @@ suspend fun applyPending(
  */
 suspend fun syncPending(
     sav: AtomicFile, fetch: suspend () -> List<PendingEdit>, ack: suspend (String, EditResult) -> Unit,
-    data: GameData, write: (ByteArray) -> Unit,
+    data: GameData, version: GameVersion = GameVersion.EMERALD_ES, write: (ByteArray) -> Unit,
 ) {
     val ledger = File(sav.baseFile.path + ".acks")
     suspend fun unacked() = withContext(Dispatchers.IO) { if (ledger.exists()) ledger.readLines().filter { it.isNotBlank() }.toSet() else emptySet() }
@@ -55,7 +56,7 @@ suspend fun syncPending(
         waiting = waiting - id
         keep(waiting)
     }
-    val results = applyPending(sav, fetch().filter { it.id !in alreadyApplied }, data, write)
+    val results = applyPending(sav, fetch().filter { it.id !in alreadyApplied }, data, version, write)
     waiting = waiting + results.filter { it.second == EditResult.Applied }.map { it.first }
     keep(waiting)
     for ((id, result) in results) {

@@ -3,6 +3,7 @@ package dev.lockemon.ui.torneos
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -48,7 +49,9 @@ class TournamentBattleWindowTest {
             compose.setContent { TournamentBattleWindow("match", null, repository, {}) }
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("battle-move-0").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("battle-move-0").performClick()
-            compose.waitUntil(5_000) { played.get() }
+            compose.waitUntil(5_000) {
+                played.get() && compose.onAllNodesWithText("Combate terminado").fetchSemanticsNodes().isNotEmpty()
+            }
             compose.onNodeWithText("Combate terminado").assertIsDisplayed()
             compose.onNodeWithText("Zapdos usó Thunderbolt.").assertIsDisplayed()
         }

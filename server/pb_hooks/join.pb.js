@@ -12,6 +12,12 @@ const createRoom = (e) => {
   const mode = body.mode === undefined ? "private" : body.mode;
   if (!["private", "public", "solo"].includes(mode)) throw new BadRequestError("mode: valor desconocido");
   const rules = resolveRules(body.rules);
+  const { profileFor } = require(`${__hooks}/lib/gen3_progress.js`);
+  const game = body.game === undefined ? "emerald-es" : body.game;
+  if (typeof game !== "string" || !profileFor(game)) throw new BadRequestError("Juego de Pokémon GBA no admitido");
+  if (rules.randomizer && !["emerald-es", "BPES"].includes(game)) {
+    throw new BadRequestError("El randomizador admite Esmeralda en español");
+  }
   const sha1 = typeof body.rom_sha1 === "string" ? body.rom_sha1 : "";
   if (!/^[0-9a-fA-F]{40}$/.test(sha1)) throw new BadRequestError("rom_sha1: 40 caracteres hexadecimales");
   if (rules.randomizer && sha1.toLowerCase() === "fe1558a3dcb0360ab558969e09b690888b846dd9") {
@@ -30,7 +36,7 @@ const createRoom = (e) => {
     room.set("name", name);
     room.set("emblem", emblem);
     room.set("mode", mode);
-    room.set("game", "emerald-es");
+    room.set("game", game);
     room.set("rom_sha1", sha1.toLowerCase());
     room.set("invite_code", code);
     room.set("owner", e.auth.id);
@@ -47,6 +53,7 @@ const createRoom = (e) => {
 };
 routerAdd("POST", "/api/lockemon/rooms", createRoom, $apis.requireAuth());
 routerAdd("POST", "/api/lockemon/rooms/create", createRoom, $apis.requireAuth());
+routerAdd("POST", "/api/lockemon/rooms/gen3", createRoom, $apis.requireAuth());
 
 routerAdd("POST", "/api/lockemon/join", (e) => {
   const { addMember } = require(`${__hooks}/lib/members.js`);

@@ -75,16 +75,17 @@ class SnapshotUploader internal constructor(
     private val memberId: String,
     private val growth: (Int) -> GrowthRate,
     private val schedule: suspend () -> Unit,
+    private val version: GameVersion = GameVersion.EMERALD_ES,
 ) {
     private val userId = requireNotNull(pb.session).userId
 
     companion object {
-        fun forMember(context: Context, pb: PocketBaseClient, db: LocalDb, memberId: String, growth: (Int) -> GrowthRate): SnapshotUploader {
+        fun forMember(context: Context, pb: PocketBaseClient, db: LocalDb, memberId: String, version: GameVersion, growth: (Int) -> GrowthRate): SnapshotUploader {
             val userId = requireNotNull(pb.session).userId
             val app = context.applicationContext
-            return SnapshotUploader(pb, db, memberId, growth) {
+            return SnapshotUploader(pb, db, memberId, growth, {
                 SnapshotWorker.enqueue(app, pb.endpoint, userId, memberId)
-            }
+            }, version)
         }
 
         suspend fun resume(context: Context, pb: PocketBaseClient, db: LocalDb) {
@@ -103,7 +104,7 @@ class SnapshotUploader internal constructor(
     private suspend fun persist(sram: ByteArray): Boolean {
         if (pb.session?.userId != userId) return false
         val row = withContext(Dispatchers.Default) {
-            val summary = SaveReader.read(sram, GameVersion.EMERALD_ES, growth) ?: return@withContext null
+            val summary = SaveReader.read(sram, version, growth) ?: return@withContext null
             if (summary.party.isEmpty() && summary.boxes.all { box -> box.all { it == null } }) return@withContext null
             PendingSnapshot(pb.endpoint, userId, memberId, summary.saveIndex,
                 Json.encodeToString(SaveSummary.serializer(), summary), sram)

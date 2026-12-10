@@ -40,7 +40,7 @@ class RomImporterTest {
     }
 
     @Test
-    fun importRejectsOtherGameCodeEvenWithMatchingHash() = runBlocking {
+    fun importRejectsUnknownDumpEvenWithSupportedGameCode() = runBlocking {
         val bytes = fixture("BPEE")
         val result = RomImporter(context).import(uri(bytes), sha1(bytes))
         assertEquals(ImportResult.WrongRom(sha1(bytes)), result)
@@ -56,10 +56,11 @@ class RomImporterTest {
 
     @Test
     fun importCopiesValidRom() = runBlocking {
-        val bytes = fixture("BPES")
+        val bytes = fixture("BPRE")
         val digest = sha1(bytes)
         val expected = File(roms, "$digest.gba")
-        assertEquals(ImportResult.Ok(expected), RomImporter(context).import(uri(bytes), digest))
+        val importer = RomImporter(context, mapOf(digest to "BPRE"))
+        assertEquals(ImportResult.Ok(expected, "BPRE"), importer.import(uri(bytes), digest))
         assertArrayEquals(bytes, expected.readBytes())
         assertEquals(listOf(expected.name), roms.list()?.toList())
     }

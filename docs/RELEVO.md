@@ -420,3 +420,14 @@ Rama `feat/torneos-showdown` basada en la Entrega 3 sin fusionarla en `main`.
 - En producción se aplicó `m018` y se cargaron los hooks de torneos. La API devolvió HTTP 200 en salud y HTTP 401 en la ruta de torneos sin sesión. La red del simulador es interna. El APK público permanece en su versión anterior.
 - Con JDK 17 pasaron **65 pruebas** de Gen 3 y **241 de Android**, con dos omisiones por módulo. Se generó el APK debug. `lintRelease` conserva los 9 errores preexistentes y 41 avisos.
 - En el móvil físico, una variante temporal abrió Torneos, envió el equipo y ejecutó Thunderbolt. El rival sintético respondió por la API. El móvil mostró el resultado y el ganador del cuadro. PocketBase confirmó el torneo y abonó 150 pokédólares. Se retiraron la variante, las instancias temporales y los daemons de Gradle.
+
+## Entrega 5 · Pokémon GBA
+
+Rama `feat/gen3-mas-juegos` basada en la entrega de Torneos. La prioridad siguiente es
+Nintendo DS, después de la prueba real de GBA. Boundless Black 2 será la única ROM hack admitida.
+
+- El importador admite Rubí, Zafiro, Esmeralda, Rojo Fuego y Verde Hoja. El catálogo incluye 48 revisiones oficiales de cartucho que se contrastan por código y SHA-1. Las salas antiguas conservan el identificador `emerald-es`. Las demás usan el código GBA y requieren la migración `m019_gen3_games.js`.
+- Core y PocketBase distinguen los tres formatos de SRAM. Las pruebas sintéticas cubren checksums, copia alterna, lectura de medallas, escritura de recompensas, rechazo de un SAV ajeno al formato, subida y restauración en los tres perfiles. Pasaron 97 pruebas de la API y legal en Docker y la migración se aplicó, se revirtió y volvió a aplicarse.
+- Los mapas y el catálogo de rutas de Esmeralda solo se muestran en sus salas. Quedan pendientes los mapas y nombres de lugares específicos de las otras ediciones. El randomizador integrado sigue ligado a Esmeralda en español.
+- Falta el recorrido con cartuchos reales en Android, desde importar y arrancar hasta guardar, cerrar, reabrir y restaurar la partida. La rama sigue en local.
+- Con JDK 17 pasaron 68 pruebas de Gen 3 y 241 de Android, con dos omisiones por módulo. Se generó el APK debug. La ejecución de `lintRelease` conserva los 9 errores preexistentes y 41 avisos. Se retiraron los contenedores temporales y se detuvo Gradle.

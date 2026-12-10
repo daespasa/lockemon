@@ -43,26 +43,31 @@ object SaveEditor {
 
     private fun u8(b: ByteArray, o: Int) = b[o].toInt() and 0xFF
     private fun u16(b: ByteArray, o: Int) = u8(b, o) or (u8(b, o + 1) shl 8)
-    private fun u32(b: ByteArray, o: Int) = u16(b, o).toLong() or (u16(b, o + 2).toLong() shl 16)
     private fun put16(b: ByteArray, o: Int, v: Int) { b[o] = v.toByte(); b[o + 1] = (v shr 8).toByte() }
 
-    fun apply(sram: ByteArray, edits: List<SaveEdit>, data: GameData, random: Random = Random.Default): EditOutcome? {
-        val save = SaveFile.parse(sram) ?: return null
-        val e = SaveReader.Emerald
+    fun apply(
+        sram: ByteArray,
+        edits: List<SaveEdit>,
+        data: GameData,
+        random: Random = Random.Default,
+        version: GameVersion = GameVersion.EMERALD_ES,
+    ): EditOutcome? {
+        val save = SaveFile.parse(sram, version) ?: return null
+        val profile = version.profile
         val b1 = save.block1.copyOf()
         val st = save.storage.copyOf()
-        val key16 = (u32(save.block2, e.B2_KEY) and 0xFFFF).toInt()
+        val key16 = profile.keyOffset?.let { u16(save.block2, it) } ?: 0
         val trainer = Trainer(
-            u16(save.block2, e.B2_TID).toLong() + u16(save.block2, e.B2_SID).toLong() * 65536,
-            Gen3Charset.decode(save.block2, e.B2_NAME, 7), u8(save.block2, 0x08) and 1,
+            u16(save.block2, 0x0A).toLong() + u16(save.block2, 0x0C).toLong() * 65536,
+            Gen3Charset.decode(save.block2, 0, 7), u8(save.block2, 0x08) and 1,
         )
         val results = edits.map { edit ->
             if (!valid(edit)) return@map EditResult.Failed("invalid")
             when (edit) {
-                is SaveEdit.GiveItem -> changeItem(b1, e, key16, data, edit.item, edit.qty)
-                is SaveEdit.RemoveItem -> changeItem(b1, e, key16, data, edit.item, -edit.qty)
-                is SaveEdit.GivePokemon -> givePokemon(st, e, data, trainer, edit.species, edit.level, egg = false, random)
-                is SaveEdit.GiveEgg -> givePokemon(st, e, data, trainer, edit.species, EGG_LEVEL, egg = true, random)
+                is SaveEdit.GiveItem -> changeItem(b1, profile, key16, data, edit.item, edit.qty)
+                is SaveEdit.RemoveItem -> changeItem(b1, profile, key16, data, edit.item, -edit.qty)
+                is SaveEdit.GivePokemon -> givePokemon(st, data, trainer, edit.species, edit.level, egg = false, random)
+                is SaveEdit.GiveEgg -> givePokemon(st, data, trainer, edit.species, EGG_LEVEL, egg = true, random)
             }
         }
         if (results.none { it == EditResult.Applied }) return EditOutcome(sram, results)
@@ -79,9 +84,9 @@ object SaveEditor {
 
     private class Trainer(val otId: Long, val name: String, val gender: Int)
 
-    private fun changeItem(b1: ByteArray, e: SaveReader.Emerald, key16: Int, data: GameData, item: Int, delta: Int): EditResult {
+    private fun changeItem(b1: ByteArray, profile: GameProfile, key16: Int, data: GameData, item: Int, delta: Int): EditResult {
         val info = data.item(item) ?: return EditResult.Failed("unknown_item")
-        val (offset, slots) = e.POCKETS.first { it.first == info.pocket }.second
+        val (offset, slots) = profile.pockets.first { it.first == info.pocket }.second
         val max = if (info.pocket == "berries") 999 else 99
         fun slot(i: Int) = offset + i * 4
         fun qty(i: Int) = u16(b1, slot(i) + 2) xor key16
@@ -102,12 +107,12 @@ object SaveEditor {
     }
 
     private fun givePokemon(
-        st: ByteArray, e: SaveReader.Emerald, data: GameData, trainer: Trainer,
+        st: ByteArray, data: GameData, trainer: Trainer,
         species: Int, level: Int, egg: Boolean, random: Random,
     ): EditResult {
         val info = data.species(species) ?: return EditResult.Failed("unknown_species")
         val free = (0 until GIFT_BOXES * 30).firstOrNull { i ->
-            val o = e.ST_BOXES + i * BOX_MON
+            val o = GameProfile.BOXES_OFFSET + i * BOX_MON
             (o until o + BOX_MON).all { st[it] == 0.toByte() }
         } ?: return EditResult.Failed("boxes_full")
         val moves = data.learnset(species).filter { it.first <= level }.map { it.second }.distinct().takeLast(4)
@@ -125,7 +130,7 @@ object SaveEditor {
         val metLevel = if (egg) 0 else level
         val origins = metLevel or (VERSION_EMERALD shl 7) or (POKE_BALL shl 11) or (trainer.gender shl 15)
         PokemonCodec.encode(mon, party = false, if (egg) LANGUAGE_JAPANESE else LANGUAGE_SPANISH, origins)
-            .copyInto(st, e.ST_BOXES + free * BOX_MON)
+            .copyInto(st, GameProfile.BOXES_OFFSET + free * BOX_MON)
         return EditResult.Applied
     }
 }

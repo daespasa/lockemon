@@ -18,14 +18,15 @@ onRecordCreateExecute((e) => {
       const { validateSummary } = require(`${__hooks}/lib/snapshot_validation.js`);
       validateSummary(cur);
       const { verifyUploadedProgress, readPreviousProgress } = require(`${__hooks}/lib/snapshot_progress.js`);
-      verifyUploadedProgress(snap, cur);
+      const game = room.getString("game");
+      verifyUploadedProgress(snap, cur, game);
       snap.set("summary", cur);
       snap.set("progress_verified", true);
       const p = app.findRecordsByFilter("snapshots", "member = {:m}", "-@rowid", 1, 0, { m: member.id });
       const prev = p.length ? json(p[0].get("summary")) : null;
       let previousVerified = !!prev && p[0].getBool("progress_verified");
       if (prev && !previousVerified) {
-        const previousProgress = readPreviousProgress(app, p[0]);
+        const previousProgress = readPreviousProgress(app, p[0], game);
         if (previousProgress) {
           Object.assign(prev, previousProgress);
           previousVerified = true;
@@ -238,15 +239,16 @@ onRecordCreateExecute((e) => {
 routerAdd("GET", "/api/lockemon/rooms/{id}/backup", (e) => {
   const { findMembership } = require(`${__hooks}/lib/members.js`);
   const { readStoredSave } = require(`${__hooks}/lib/snapshot_progress.js`);
-  const { readEmeraldProgress } = require(`${__hooks}/lib/emerald_progress.js`);
+  const { readGen3Progress } = require(`${__hooks}/lib/gen3_progress.js`);
   const member = findMembership(e.app, e.request.pathValue("id"), e.auth.id);
   if (!member) throw new ForbiddenError("Solo puedes descargar tu propio guardado");
 
+  const game = e.app.findRecordById("rooms", member.getString("room")).getString("game");
   const snapshots = e.app.findRecordsByFilter("snapshots", "member = {:m} && sav != ''",
     "-@rowid", 10, 0, { m: member.id });
   for (const snapshot of snapshots) {
     const bytes = readStoredSave(e.app, snapshot);
-    const progress = bytes && readEmeraldProgress(bytes);
+    const progress = bytes && readGen3Progress(bytes, game);
     if (!progress) continue;
     const headers = e.response.header();
     headers.set("Cache-Control", "no-store");

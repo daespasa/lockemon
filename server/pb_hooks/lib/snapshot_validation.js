@@ -5,7 +5,7 @@ function validateSummary(summary) {
   if (!record(summary) || !within(summary.saveIndex, 0xffffffff)) {
     throw new BadRequestError("El resumen necesita un saveIndex válido de la partida");
   }
-  for (const [field, max] of Object.entries({ badges: 8, trainerId: 65535, secretId: 65535, undecodable: 428 })) {
+  for (const [field, max] of Object.entries({ badges: 8, trainerId: 65535, secretId: 65535, undecodable: 429 })) {
     if (summary[field] !== undefined && !within(summary[field], max)) {
       throw new BadRequestError("Campo de resumen fuera de rango: " + field);
     }
@@ -34,7 +34,7 @@ function validateSummary(summary) {
     if (!Array.isArray(box)) throw new BadRequestError("Caja no válida");
     validateList(box, 30, validateMon);
   });
-  validateList(summary.daycare, 2, validateMon);
+  validateList(summary.daycare, 3, validateMon);
 }
 
 module.exports = { validateSummary };

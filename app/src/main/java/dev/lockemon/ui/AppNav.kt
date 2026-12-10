@@ -1,5 +1,7 @@
 package dev.lockemon.ui
 
+import dev.lockemon.data.gameVersion
+import dev.lockemon.gen3.GameVersion
 import dev.lockemon.data.TournamentRepository
 import dev.lockemon.gen3.ShowdownExport
 import dev.lockemon.ui.torneos.TournamentsScreen
@@ -154,6 +156,7 @@ private fun AppBody(
     var terms by remember { mutableStateOf<String?>(null) }
     // Partida en curso (SHA-1 de la ROM, miembro). Se guarda para seguir en el juego al girar el móvil.
     var playing by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    var playingVersion by rememberSaveable { mutableStateOf(GameVersion.EMERALD_ES) }
     var playingZx by rememberSaveable { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var leavingRoomId by remember(pb, session) { mutableStateOf<String?>(null) }
@@ -257,9 +260,9 @@ private fun AppBody(
     }
     // Enlace o QR de invitación: se pregunta en cuanto hay sesión y no hay partida abierta (no se corta el juego).
     val invite by PendingInvite.code.collectAsState()
-    fun checkedFile(result: ImportResult): File = when (result) {
-        is ImportResult.Ok -> result.file
-        is ImportResult.WrongRom -> throw IllegalArgumentException("Esta ROM no es la de la sala (Esmeralda en español)")
+    fun requireRom(result: ImportResult): ImportResult.Ok = when (result) {
+        is ImportResult.Ok -> result
+        is ImportResult.WrongRom -> throw IllegalArgumentException("La ROM debe ser una edición original de Pokémon GBA y coincidir con la de la sala")
         ImportResult.NotGba -> throw IllegalArgumentException("Elige una ROM de Game Boy Advance")
     }
     val activePb = pb
@@ -377,6 +380,7 @@ private fun AppBody(
     }
     fun openIntegrated(romHash: String, member: String) {
         playingZx = state?.room?.rules?.randomizer?.version == 2
+        playingVersion = state?.room?.gameVersion ?: GameVersion.EMERALD_ES
         playing = romHash to member
     }
     suspend fun startWithRom(rom: File, member: MemberView, target: ExternalEmulators.Target?) {
@@ -415,7 +419,7 @@ private fun AppBody(
         if (uri != null && room != null && me != null) act {
             val target = externalTarget()
             val options = room.rules?.randomizer
-            val base = checkedFile(importer.import(uri, if (options == null) room.romSha1 else EmeraldRandomizer.BASE_SHA1))
+            val base = requireRom(importer.import(uri, if (options == null) room.romSha1 else EmeraldRandomizer.BASE_SHA1)).file
             val rom = prepareRoomRom(base, room, me.memberId)
             startWithRom(rom, me, target)
         }
@@ -530,8 +534,9 @@ private fun AppBody(
                 val saveData = if (playingZx) randomData else gameData
                 // El remolino se abre sobre el emulador, que arranca a la vez.
                 if (saveData != null) Box(Modifier.fillMaxSize()) {
-                    val uploader = remember(pb, memberId, saveData) {
-                        SnapshotUploader.forMember(context, pb, db, memberId) { saveData.species(it)?.growthRate ?: GrowthRate.MEDIUM_FAST }
+                    val version = playingVersion
+                    val uploader = remember(pb, memberId, saveData, version) {
+                        SnapshotUploader.forMember(context, pb, db, memberId, version) { saveData.species(it)?.growthRate ?: GrowthRate.MEDIUM_FAST }
                     }
                     // La sala no se escucha en partida: se cuenta lo que sigue pendiente tras aplicar al arrancar.
                     var pendingRewards by remember(memberId) { mutableStateOf(0) }
@@ -542,7 +547,7 @@ private fun AppBody(
                             val edits = PendingEditsRepository(pb)
                             syncPending(sav, { edits.pending(memberId) },
                                 { id, result -> edits.ack(id, result == EditResult.Applied, (result as? EditResult.Failed)?.reason) },
-                                saveData) { writeSave(sav, it) }
+                                saveData, version) { writeSave(sav, it) }
                             pendingRewards = edits.pending(memberId).size
                         },
                         pendingRewards = pendingRewards,
@@ -669,13 +674,15 @@ private fun AppBody(
                         "picker" -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
                             { setup, uri, rules -> act {
                                 val options = rules.randomizer
-                                val base = checkedFile(importer.import(uri, if (options == null) null else EmeraldRandomizer.BASE_SHA1))
+                                val imported = requireRom(importer.import(uri, if (options == null) null else EmeraldRandomizer.BASE_SHA1))
+                                val base = imported.file
                                 val romHash = when {
                                     options == null -> base.nameWithoutExtension
                                     options.personal -> importer.preparePersonalRecipe(base, options)
                                     else -> importer.randomize(base, options).nameWithoutExtension
                                 }
-                                roomId = repo.create(setup, romHash, rules)
+                                val code = imported.gameCode
+                                roomId = repo.create(setup, romHash, rules, if (code == "BPES") "emerald-es" else code)
                             } },
                             { settings = true },
                             onRetry = if (listFailed) ({ reload++ }) else null,

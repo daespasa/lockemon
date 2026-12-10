@@ -1,21 +1,21 @@
-const { readEmeraldProgress, SRAM_SIZE, MAX_SAVE_SIZE } = require("./emerald_progress.js");
+const { readGen3Progress, SRAM_SIZE, MAX_SAVE_SIZE } = require("./gen3_progress.js");
 
-function readProgress(open) {
+function readProgress(open, game) {
   const reader = open();
   try {
-    return readEmeraldProgress(toBytes(reader, MAX_SAVE_SIZE + 1));
+    return readGen3Progress(toBytes(reader, MAX_SAVE_SIZE + 1), game);
   } finally {
     reader.close();
   }
 }
 
-function verifyUploadedProgress(snapshot, summary) {
+function verifyUploadedProgress(snapshot, summary, game) {
   const files = snapshot.getUnsavedFiles("sav");
   if (files.length !== 1 || files[0].size < SRAM_SIZE || files[0].size > MAX_SAVE_SIZE) {
-    throw new BadRequestError("Adjunta el archivo SAV de Esmeralda");
+    throw new BadRequestError("Adjunta el archivo SAV de la sala");
   }
-  const progress = readProgress(() => files[0].reader.open());
-  if (!progress) throw new BadRequestError("El archivo SAV de Esmeralda no se puede leer");
+  const progress = readProgress(() => files[0].reader.open(), game);
+  if (!progress) throw new BadRequestError("El archivo SAV de la sala no se puede leer");
   for (const [field, value] of Object.entries(progress)) {
     if (summary[field] !== undefined && summary[field] !== value) {
       throw new BadRequestError("El resumen no coincide con el SAV: " + field);
@@ -45,9 +45,9 @@ function readStoredSave(app, snapshot) {
   }
 }
 
-function readPreviousProgress(app, snapshot) {
+function readPreviousProgress(app, snapshot, game) {
   const bytes = readStoredSave(app, snapshot);
-  return bytes ? readEmeraldProgress(bytes) : null;
+  return bytes ? readGen3Progress(bytes, game) : null;
 }
 
 module.exports = { verifyUploadedProgress, readPreviousProgress, readStoredSave };

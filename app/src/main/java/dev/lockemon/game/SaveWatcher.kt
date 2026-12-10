@@ -53,7 +53,7 @@ class SaveWatcher(
 /** Toda SRAM estable se escribe en local; solo una partida que el parser entiende pasa a [upload]. */
 internal suspend fun persistSram(bytes: ByteArray, write: (ByteArray) -> Unit, upload: suspend (ByteArray) -> Unit) {
     write(bytes)
-    if (SaveFile.parse(bytes) != null) upload(bytes)
+    if (SaveFile.parseAny(bytes) != null) upload(bytes)
 }
 
 /**
@@ -61,8 +61,8 @@ internal suspend fun persistSram(bytes: ByteArray, write: (ByteArray) -> Unit, u
  * `<nombre>.sav.prev`. Una restauración explícita también conserva la versión legible local.
  */
 internal fun keepReadableBackup(sav: File, current: ByteArray?, incoming: ByteArray, replacing: Boolean = false) {
-    if (current == null || (!replacing && SaveFile.parse(incoming) != null)) return
-    if (SaveFile.parse(current) == null) return
+    if (current == null || (!replacing && SaveFile.parseAny(incoming) != null)) return
+    if (SaveFile.parseAny(current) == null) return
     val prev = File(sav.path + ".prev").toPath()
     val tmp = File(sav.path + ".prev.tmp").toPath()
     Files.write(tmp, current)

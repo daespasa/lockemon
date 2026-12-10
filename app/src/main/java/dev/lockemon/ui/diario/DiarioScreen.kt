@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import dev.lockemon.data.RoomMode
 import dev.lockemon.data.access
 import dev.lockemon.data.*
+import dev.lockemon.gen3.GameVersion
 import dev.lockemon.gen3.SaveEdit
 import dev.lockemon.gen3.GameData
 import dev.lockemon.ui.partida.DeathLine
@@ -42,7 +43,9 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlinx.serialization.json.*
 
-private val caps = listOf(15, 19, 24, 29, 31, 33, 42, 46)
+private val emeraldCaps = listOf(15, 19, 24, 29, 31, 33, 42, 46)
+private val rubySapphireCaps = listOf(15, 18, 23, 28, 31, 33, 42, 43)
+private val kantoCaps = listOf(14, 21, 24, 29, 43, 43, 47, 50)
 private fun localTime(created: String) = runCatching {
     Instant.parse(created.replace(' ', 'T')).atZone(ZoneId.systemDefault())
 }.getOrNull()
@@ -79,7 +82,13 @@ fun DiarioScreen(
     val today = LocalDate.now()
     // La creación de la sala inserta el primer evento joined en la misma transacción.
     val start = remember(state.events) { state.events.filter { it.kind == "joined" }.minOfOrNull { it.created }?.let(::localTime)?.toLocalDate() }
-    val location = mine?.summary?.let { data.locationName(it.mapGroup, it.mapNum) }
+    val hasEmeraldMap = state.room.gameVersion in setOf(GameVersion.EMERALD_ES, GameVersion.EMERALD_EN, GameVersion.EMERALD)
+    val caps = when (state.room.gameVersion) {
+        GameVersion.RUBY, GameVersion.SAPPHIRE -> rubySapphireCaps
+        GameVersion.FIRE_RED, GameVersion.LEAF_GREEN -> kantoCaps
+        else -> emeraldCaps
+    }
+    val location = mine?.summary?.takeIf { hasEmeraldMap }?.let { data.locationName(it.mapGroup, it.mapNum) }
     val feed = remember(state.events, today) { state.events.partition { localTime(it.created)?.toLocalDate() == today } }
     val positions = remember(state.room.id) { mutableMapOf<String, Pair<Float, Float>>() }
     SideEffect {
@@ -150,7 +159,7 @@ fun DiarioScreen(
                     if (feed.first.size > 3) RoomAction("VER TODA LA ACTIVIDAD", "full-today", { fullFeed = "today" })
                 }
             }
-            item("map") {
+            if (hasEmeraldMap) item("map") {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     RoomAction("MAPA DE HOENN", "toggle-map", { mapOpen = !mapOpen },
                         Modifier.weight(1f).semantics { stateDescription = if (mapOpen) "Abierto" else "Cerrado" },
@@ -195,7 +204,7 @@ fun DiarioScreen(
             GbaWindow(modifier = Modifier.fillMaxWidth().padding(8.dp)) { LazyColumn(Modifier.testTag("playerSheet"), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                 item("profile") {
                     Text(member.name, style = gbaText())
-                    member.summary?.let { save ->
+                    member.summary?.takeIf { hasEmeraldMap }?.let { save ->
                         data.locationName(save.mapGroup, save.mapNum)?.let { Text(it, style = gbaText()) }
                     }
                     Text("${member.badges} de 8 medallas", style = gbaText())

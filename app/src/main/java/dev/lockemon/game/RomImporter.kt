@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import dev.lockemon.data.RoomRandomizer
 import dev.lockemon.gen3.EmeraldRandomizer
+import dev.lockemon.gen3.GameVersion
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.file.Files
@@ -14,12 +15,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 sealed interface ImportResult {
-    data class Ok(val file: File) : ImportResult
+    data class Ok(val file: File, val gameCode: String) : ImportResult
     data class WrongRom(val sha1: String) : ImportResult
     data object NotGba : ImportResult
 }
 
-class RomImporter(private val context: Context) {
+class RomImporter internal constructor(
+    private val context: Context,
+    private val catalog: Map<String, String>?,
+) {
+    constructor(context: Context) : this(context, null)
+    private val retail by lazy {
+        catalog ?: context.assets.open("gamedata/gen3-retail.txt").bufferedReader().useLines { lines ->
+            lines.filterNot { it.isBlank() || it.startsWith("#") }.associate { line ->
+                line.substringAfter(' ') to line.substringBefore(' ')
+            }
+        }
+    }
+
     suspend fun import(uri: Uri, expectedSha1: String?): ImportResult = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, "roms").also { it.mkdirs() }
         val tmp = File.createTempFile("import-", ".tmp", dir)
@@ -46,10 +59,11 @@ class RomImporter(private val context: Context) {
             }
             if (!code.matches(Regex("[A-Z0-9]{4}"))) return@withContext ImportResult.NotGba
             val sha1 = digest.digest().joinToString("") { "%02x".format(it) }
-            if (code != "BPES" || (expectedSha1 != null && !sha1.equals(expectedSha1, ignoreCase = true))) return@withContext ImportResult.WrongRom(sha1)
+            if (GameVersion.fromGameCode(code) == null || retail[sha1] != code ||
+                (expectedSha1 != null && !sha1.equals(expectedSha1, ignoreCase = true))) return@withContext ImportResult.WrongRom(sha1)
             val file = File(dir, "$sha1.gba")
             Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            ImportResult.Ok(file)
+            ImportResult.Ok(file, code)
         } finally {
             tmp.delete()
         }
