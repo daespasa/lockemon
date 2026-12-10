@@ -29,6 +29,8 @@ import androidx.compose.ui.text.AnnotatedString
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.provider.Settings
 import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
@@ -814,7 +816,7 @@ private fun AppBody(
                                     Section.TORNEOS -> {
                                         val party = me?.summary?.party.orEmpty()
                                         val team = remember(party, gameData) {
-                                            ShowdownExport.team(party.filterNot { it.isEgg }, gameData).takeIf { it.isNotBlank() }
+                                            ShowdownExport.team(party, gameData).takeIf { it.isNotBlank() }
                                         }
                                         TournamentsScreen(
                                             state = current,
@@ -858,6 +860,16 @@ private fun AppBody(
                 MenuOption("ACTIVAR AVISOS", "allow-push") {
                     askPush = false
                     if (android.os.Build.VERSION.SDK_INT >= 33) pushPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                },
+                MenuOption("AJUSTES DE ANDROID", "push-settings") {
+                    askPush = false
+                    try {
+                        context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (_: ActivityNotFoundException) {
+                        error = "Abre Ajustes de Android y busca Lockemon en Notificaciones."
+                    }
                 },
             ), modifier = Modifier.fillMaxWidth(), requestFocusOnStart = true)
         }

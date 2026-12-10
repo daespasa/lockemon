@@ -289,6 +289,7 @@ class AppNavTest {
         ))
         notifications.performClick()
         waitFor(hasTestTag("menu-allow-push"))
+        compose.onNodeWithTag("menu-push-settings").assertIsDisplayed()
     }
 
     @Test

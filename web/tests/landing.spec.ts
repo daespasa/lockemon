@@ -218,7 +218,7 @@ test("mobile menu closes on Escape and returns focus to trigger", async ({ page 
   await expect(trigger).toBeFocused();
   await trigger.click();
   await expect(menu).toHaveAttribute("open", "");
-  await page.locator("main h1").click();
+  await page.mouse.click(10, 790);
   await expect(menu).not.toHaveAttribute("open", "");
 });
 
