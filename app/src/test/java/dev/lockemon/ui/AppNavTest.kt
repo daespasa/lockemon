@@ -261,6 +261,37 @@ class AppNavTest {
     }
 
     @Test
+    @Config(sdk = [33])
+    fun grantingPushInAndroidSettingsUpdatesRegistrationOnResume() {
+        enableTestPush()
+        openRoom()
+        waitFor(hasTestTag("menu-skip-push"))
+        compose.onNodeWithTag("menu-skip-push").performClick()
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
+        org.robolectric.Shadows.shadowOf(org.robolectric.RuntimeEnvironment.getApplication())
+            .grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        compose.waitUntil(10_000) { pushRegistered }
+    }
+
+    @Test
+    @Config(sdk = [33])
+    fun enablingNoticesAgainOffersPermissionAfterSkipping() {
+        enableTestPush()
+        openRoom()
+        waitFor(hasTestTag("menu-skip-push"))
+        compose.onNodeWithTag("menu-skip-push").performClick()
+        compose.onNodeWithTag("menu-options").performClick()
+        val notifications = compose.onNodeWithTag("option-notifications")
+        notifications.performScrollTo().performClick()
+        waitFor(hasTestTag("option-notifications") and SemanticsMatcher.expectValue(
+            androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "NO",
+        ))
+        notifications.performClick()
+        waitFor(hasTestTag("menu-allow-push"))
+    }
+
+    @Test
     fun inviteJoinsWhenLoggedIn() {
         PendingInvite.code.value = "XYZ789"
         compose.setContent(content())

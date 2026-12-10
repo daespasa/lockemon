@@ -77,6 +77,7 @@ fun OptionsScreen(
     onLegal: () -> Unit = {},
     onVersion: () -> Unit = {},
     onLeaveRoom: (() -> Unit)? = null,
+    onEnableNotifications: () -> Unit = {},
 ) {
     var mode by rememberSaveable { mutableIntStateOf(LIST) }
     var cursor by rememberSaveable { mutableIntStateOf(0) }
@@ -101,7 +102,11 @@ fun OptionsScreen(
         OptionRow("vibration", "VIBRACIÓN", yesNo(options.vibration),
             toggle = options.vibration, step = { onChange { o -> o.copy(vibration = !o.vibration) } }, act = {}),
         OptionRow("notifications", "AVISOS", yesNo(options.notifications), toggle = options.notifications,
-            step = { onChange { o -> o.copy(notifications = !o.notifications) } }, act = {}),
+            step = {
+                val enabled = !options.notifications
+                onChange { o -> o.copy(notifications = enabled) }
+                if (enabled) onEnableNotifications()
+            }, act = {}),
         OptionRow("server", "SERVIDOR") { mode = SERVER },
         OptionRow("credits", "CRÉDITOS", act = onCredits),
         OptionRow("legal", "LEGAL", act = onLegal),

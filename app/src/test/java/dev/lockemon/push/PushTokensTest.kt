@@ -40,6 +40,35 @@ class PushTokensTest {
     }
 
     @Test
+    fun accountSwitchRotatesTokenThatAnotherAccountOwns() = runBlocking {
+        var invalidated = false
+        val registrations = mutableListOf<String>()
+        val device = object : PushDevice {
+            override val available = true
+            override fun autoInit(enabled: Boolean) = Unit
+            override suspend fun token() = if (invalidated) "device:new" else "device:old"
+            override suspend fun invalidate() { invalidated = true }
+        }
+        PocketBaseClient("https://lockemon.test", MockEngine { request ->
+            when (request.method) {
+                HttpMethod.Post -> {
+                    val body = (request.body as io.ktor.http.content.TextContent).text
+                    registrations += body
+                    if (body.contains("device:old")) respond("{}", HttpStatusCode.BadRequest) else respond("{}")
+                }
+                HttpMethod.Get -> respond("""{"items":[],"totalPages":1}""")
+                else -> error("Método inesperado")
+            }
+        }).use { pb ->
+            pb.session = Session("fake", "user2")
+            syncPushDevice(pb, device, enabled = true)
+        }
+        assertEquals(true, invalidated)
+        assertEquals(2, registrations.size)
+        assertEquals(true, registrations.last().contains("device:new") && registrations.last().contains("user2"))
+    }
+
+    @Test
     fun duplicateIsIdempotentAndUnregisterDeletesOnlyTheMatchingDevice() = runBlocking {
         var registered = false
         var deleted = false

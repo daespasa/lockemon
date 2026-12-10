@@ -28,6 +28,24 @@ class TournamentBattleWindowTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
+    fun onlyOffersTeamSubmissionWhenThisPlayerHasNotSentOne() {
+        val response = """{"ready":[true,false],"turn":0,"rematch":0,"waiting":false,"history":[]}"""
+        PocketBaseClient("https://fixture.invalid", MockEngine {
+            respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        }).use { pb ->
+            val repository = TournamentRepository(pb)
+            val playerIndex = androidx.compose.runtime.mutableIntStateOf(0)
+            compose.setContent { TournamentBattleWindow("match", "Pikachu", repository, playerIndex.intValue) {} }
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithText("Esperando al rival…").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("battle-team").assertDoesNotExist()
+            compose.runOnIdle { playerIndex.intValue = 1 }
+            compose.onNodeWithTag("battle-team").assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun submitsTheCurrentTurnAndDisplaysTheEngineResult() {
         val played = AtomicBoolean()
         val headers = headersOf(HttpHeaders.ContentType, "application/json")
@@ -46,7 +64,7 @@ class TournamentBattleWindowTest {
             respond(if (played.get()) completed else response, headers = headers)
         }).use { pb ->
             val repository = TournamentRepository(pb)
-            compose.setContent { TournamentBattleWindow("match", null, repository, {}) }
+            compose.setContent { TournamentBattleWindow("match", null, repository) {} }
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("battle-move-0").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("battle-move-0").performClick()
             compose.waitUntil(5_000) {

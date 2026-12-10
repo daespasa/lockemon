@@ -28,6 +28,7 @@ internal fun TournamentBattleWindow(
     match: String,
     team: String?,
     repository: TournamentRepository,
+    playerIndex: Int = -1,
     onClose: () -> Unit,
 ) {
     var state by remember(match) { mutableStateOf<TournamentBattle?>(null) }
@@ -88,8 +89,14 @@ internal fun TournamentBattleWindow(
             if (value != null && value.winner.isNotEmpty()) Text("Combate terminado", style = gbaText())
             else if (value != null && !value.ready.all { it }) {
                 Text("Equipos listos: ${value.ready.count { it }} de 2", style = gbaText())
-                if (team != null) RoomAction("ENVIAR MI EQUIPO", "battle-team",
-                    { action("el equipo") { repository.battle(match, team = team) } }, tone = color, enabled = !busy)
+                when (value.ready.getOrNull(playerIndex)) {
+                    true -> Text("Esperando al rival…", style = gbaText())
+                    false -> if (!team.isNullOrBlank()) {
+                        RoomAction("ENVIAR MI EQUIPO", "battle-team",
+                            { action("el equipo") { repository.battle(match, team = team) } }, tone = color, enabled = !busy)
+                    }
+                    null -> Unit
+                }
             } else if (value?.waiting == true || request?.wait == true) {
                 Text("Esperando al rival…", style = gbaText())
             }

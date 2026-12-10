@@ -80,7 +80,8 @@ internal fun TournamentsScreen(
     fun display(id: String) = state.members.firstOrNull { it.userId == id }?.name ?: "Por determinar"
     playing?.let { match ->
         Dialog(onDismissRequest = { playing = null }) {
-            TournamentBattleWindow(match.id, if (user in listOf(match.first, match.second)) team else null, repository) {
+            val playerIndex = listOf(match.first, match.second).indexOf(user)
+            TournamentBattleWindow(match.id, team, repository, playerIndex) {
                 playing = null
             }
         }

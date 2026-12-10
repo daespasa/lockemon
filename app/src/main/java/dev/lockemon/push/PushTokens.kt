@@ -4,6 +4,7 @@ import android.content.Intent
 import dev.lockemon.data.PocketBaseClient
 import dev.lockemon.data.PocketBaseException
 import dev.lockemon.data.SessionExpiredException
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
@@ -27,6 +28,8 @@ object PendingPushRoom {
     }
 }
 
+private class PushTokenConflict(cause: PocketBaseException) : IOException("El token pertenece a otra sesión", cause)
+
 class PushTokens(private val pb: PocketBaseClient) {
     @Serializable
     private data class TokenRecord(val id: String)
@@ -41,7 +44,8 @@ class PushTokens(private val pb: PocketBaseClient) {
         try {
             pb.create("push_tokens", buildJsonObject { put("user", userId); put("token", token) })
         } catch (e: PocketBaseException) {
-            if (e.status != 400 || records(token).isEmpty()) throw e
+            if (e.status != 400) throw e
+            if (records(token).isEmpty()) throw PushTokenConflict(e)
         }
     }
 
@@ -72,8 +76,22 @@ internal suspend fun syncPushDevice(pb: PocketBaseClient, device: PushDevice, en
     if (!device.available) return
     device.autoInit(enabled)
     val token = device.token() ?: return
+    if (pb.session?.userId != userId) return
     val tokens = PushTokens(pb)
-    if (enabled) tokens.register(userId, token) else tokens.unregister(token)
+    if (!enabled) {
+        tokens.unregister(token)
+        return
+    }
+    try {
+        tokens.register(userId, token)
+    } catch (e: PushTokenConflict) {
+        // Only this installation can obtain a fresh Firebase token. Keep the
+        // old account's record private and let FCM expire the old token.
+        if (pb.session?.userId != userId) return
+        device.invalidate()
+        val replacement = device.token()?.takeUnless { it == token } ?: throw e
+        if (pb.session?.userId == userId) tokens.register(userId, replacement)
+    }
 }
 
 internal suspend fun revokePushDevice(pb: PocketBaseClient, device: PushDevice) {

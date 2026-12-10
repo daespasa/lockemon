@@ -1,5 +1,8 @@
 package dev.lockemon.ui
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.lockemon.data.gameVersion
 import dev.lockemon.gen3.GameVersion
 import dev.lockemon.data.TournamentRepository
@@ -312,6 +315,17 @@ private fun AppBody(
 
     var pushAllowed by remember { mutableStateOf(pushPermissionGranted(context)) }
     var askPush by rememberSaveable { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                pushAllowed = pushPermissionGranted(context)
+                if (pushAllowed) askPush = false
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     val pushPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         pushAllowed = granted
     }
@@ -646,6 +660,12 @@ private fun AppBody(
                             }
                             OptionsScreen(options, ::saveOptions, endpoint, ::leave, { credits = true },
                                 { leave(endpoint) }, onBack = { settings = false }, onLegal = { legal = true }, onVersion = { versionOpen = true },
+                                onEnableNotifications = {
+                                    if (session != null && push.available && !pushPermissionGranted(context)) {
+                                        prefs.edit().putBoolean("asked-push-permission", true).apply()
+                                        askPush = true
+                                    }
+                                },
                                 onClose = current?.takeIf { st -> game != null && !st.room.finished && session?.userId in st.room.admins }
                                     ?.let { st -> { act { repo.close(st.room.id); reload++ } } },
                                 onRules = current?.let { { rulesEdit = game != null; rulesOpen = true } },
@@ -791,18 +811,20 @@ private fun AppBody(
                                             reload++
                                         } },
                                     )
-                                    Section.TORNEOS -> TournamentsScreen(
-                                        state = current,
-                                        repository = remember(pb) { TournamentRepository(pb) },
-                                        user = session?.userId.orEmpty(),
-                                        admin = isAdmin,
-                                        team = me?.summary?.party?.takeIf { it.isNotEmpty() }?.let { party ->
-                                            ShowdownExport.team(party, gameData)
-                                        },
-                                        onCopyTeam = me?.summary?.party?.takeIf { it.isNotEmpty() }?.let { party ->
-                                            { clipboard.setText(AnnotatedString(ShowdownExport.team(party, gameData))) }
-                                        },
-                                    )
+                                    Section.TORNEOS -> {
+                                        val party = me?.summary?.party.orEmpty()
+                                        val team = remember(party, gameData) {
+                                            ShowdownExport.team(party.filterNot { it.isEgg }, gameData).takeIf { it.isNotBlank() }
+                                        }
+                                        TournamentsScreen(
+                                            state = current,
+                                            repository = remember(pb) { TournamentRepository(pb) },
+                                            user = session?.userId.orEmpty(),
+                                            admin = isAdmin,
+                                            team = team,
+                                            onCopyTeam = team?.let { text -> { clipboard.setText(AnnotatedString(text)) } },
+                                        )
+                                    }
                                     Section.ADMIN -> AdminScreen(current, gameData, busy,
                                         onRules = { rulesEdit = true; rulesOpen = true },
                                         onIdentity = if (current.room.owner != session?.userId) null else ({
@@ -826,7 +848,7 @@ private fun AppBody(
             }
         }
     } }
-    if (askPush && session != null && playing == null) Dialog(onDismissRequest = { askPush = false }) {
+    if (askPush && session != null && (playing == null || settings)) Dialog(onDismissRequest = { askPush = false }) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TextBox(Modifier.fillMaxWidth()) {
                 Text("¿Quieres enterarte cuando tus amigos capturen, caigan o ganen medallas?", style = gbaText())
