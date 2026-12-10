@@ -1,5 +1,8 @@
 package dev.lockemon.ui
 
+import dev.lockemon.data.TournamentRepository
+import dev.lockemon.gen3.ShowdownExport
+import dev.lockemon.ui.torneos.TournamentsScreen
 import dev.lockemon.share.inviteText
 import dev.lockemon.share.shareIntent
 import dev.lockemon.share.PendingInvite
@@ -705,7 +708,7 @@ private fun AppBody(
                             val rom = File(context.filesDir, "roms/${current.room.romSha1}.gba")
                             val isAdmin = session?.userId in current.room.admins
                             val sections = buildList {
-                                addAll(listOf(Section.DIARIO, Section.PARTIDA, Section.PREMIOS))
+                                addAll(listOf(Section.DIARIO, Section.PARTIDA, Section.PREMIOS, Section.TORNEOS))
                                 if (isAdmin) add(Section.ADMIN)
                             }
                             val section = sections.firstOrNull { it.ordinal == tab } ?: Section.DIARIO
@@ -777,6 +780,18 @@ private fun AppBody(
                                             }
                                             reload++
                                         } },
+                                    )
+                                    Section.TORNEOS -> TournamentsScreen(
+                                        state = current,
+                                        repository = remember(pb) { TournamentRepository(pb) },
+                                        user = session?.userId.orEmpty(),
+                                        admin = isAdmin,
+                                        team = me?.summary?.party?.takeIf { it.isNotEmpty() }?.let { party ->
+                                            ShowdownExport.team(party, gameData)
+                                        },
+                                        onCopyTeam = me?.summary?.party?.takeIf { it.isNotEmpty() }?.let { party ->
+                                            { clipboard.setText(AnnotatedString(ShowdownExport.team(party, gameData))) }
+                                        },
                                     )
                                     Section.ADMIN -> AdminScreen(current, gameData, busy,
                                         onRules = { rulesEdit = true; rulesOpen = true },

@@ -79,3 +79,20 @@ Si alguien reinstala la app o pierde su partida local, el servidor rechaza sus g
 La migración `m016_push_tokens.js` crea tokens privados y la cola de avisos. PocketBase procesa la cola cada minuto. Cada llamada al puente tiene un plazo de dos segundos y el puente solo escucha en la red privada de Compose, sin puertos publicados. El puente usa una red aparte para salir hacia Firebase. El puente envía mensajes de datos dirigidos a una cuenta. Android verifica la cuenta y el ajuste AVISOS al recibirlos antes de mostrarlos en el canal `room_activity`. Los avisos son de mejor esfuerzo. Si una llamada falla o caduca, no se reenvía el aviso automáticamente.
 
 Para activar el perfil `push` hacen falta el proyecto de Firebase, `app/google-services.json` en la compilación Android y `deploy/fcm-service-account.json` en el servidor (permisos 600). Configura el mismo `PUSH_SECRET` en el entorno de ambos servicios. El puente usa las variables de superusuario de PocketBase para retirar tokens que FCM marca como `UNREGISTERED`. El comando previsto, una vez autorizada la activación, es `docker compose -f docker-compose.servidor.yml --profile push up -d --build` desde `deploy/`. El perfil normal arranca sin los ficheros de Firebase.
+
+## Torneos · motor Showdown privado
+
+Crea una vez la red que comparten PocketBase y el simulador. El motor queda
+en la red interna. El servicio Showdown escucha en loopback para diagnósticos.
+
+```sh
+docker network inspect lockemon-tournament-simulator >/dev/null 2>&1 ||
+  docker network create --internal lockemon-tournament-simulator
+docker compose -p lockemon-showdown -f deploy/docker-compose.showdown.yml up -d --build --wait
+```
+
+Después arranca PocketBase con `deploy/docker-compose.servidor.yml`.
+Android usa la API HTTPS de PocketBase para inscribir equipos, enviar acciones
+y consultar el duelo. PocketBase verifica la pertenencia a la sala, mantiene el
+estado y confirma el resultado del motor. El motor no requiere publicar otro
+puerto ni configurar DNS.

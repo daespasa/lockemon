@@ -1,5 +1,6 @@
 services:
   showdown:
+    image: lockemon-showdown:24c80ee
     build: ../server/showdown
     restart: unless-stopped
     mem_limit: 768m
@@ -14,3 +15,17 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+  tournament-engine:
+    image: lockemon-showdown:24c80ee
+    command: ["node", "tournament-engine.cjs"]
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
+    security_opt:
+      - no-new-privileges:true
+    networks: [tournament_simulator]
+
+networks:
+  tournament_simulator:
+    external: true
+    name: lockemon-tournament-simulator

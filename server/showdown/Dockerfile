@@ -6,6 +6,7 @@ WORKDIR /opt/showdown
 RUN git init && git fetch --depth=1 https://github.com/smogon/pokemon-showdown.git "$SHOWDOWN_REVISION" \
     && git checkout --detach FETCH_HEAD && npm ci && node build \
     && cp config/config-example.js config/config.js && chown -R node:node /opt/showdown
+COPY --chown=node:node tournament-engine.cjs ./
 USER node
 EXPOSE 8000
 CMD ["node", "pokemon-showdown", "start", "--skip-build", "8000"]

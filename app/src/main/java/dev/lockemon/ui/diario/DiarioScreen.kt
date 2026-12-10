@@ -260,6 +260,8 @@ private fun EventLine(event: EventDto, members: List<MemberView>, data: GameData
         "life_lost" -> PixelIcons.minus to "$name pierde una vida. Le quedan ${event.payload["lives"]?.jsonPrimitive?.intOrNull ?: 0}."
         "eliminated" -> PixelIcons.close to "$name está fuera del locke."
         "hall_of_fame" -> PixelIcons.cup to "$name entra en el Salón de la Fama."
+        "duel_win" -> PixelIcons.cup to "$name ganó un duelo del torneo."
+        "tournament_end" -> PixelIcons.cup to "$name ganó el torneo."
         "locke_end" -> PixelIcons.cup to (event.payload["winner"]?.jsonPrimitive?.contentOrNull?.ifBlank { null }
             ?.let { w -> members.firstOrNull { it.memberId == w }?.name?.ifBlank { null } }
             ?.let { "Se acabó el locke. Gana $it." } ?: "Se acabó el locke.")

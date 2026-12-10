@@ -30,6 +30,23 @@ import org.robolectric.annotation.Config
 class GbaComponentsTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test
+    fun fiveRoomTabsFitAt360Dp() {
+        val sections = listOf(Section.DIARIO, Section.PARTIDA, Section.PREMIOS, Section.TORNEOS, Section.ADMIN)
+        compose.setContent {
+            Box(Modifier.width(360.dp)) { SectionTabs(sections, Section.TORNEOS, {}) }
+        }
+        sections.forEach { section ->
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            compose.onNodeWithText(section.label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertTrue(section.label, layouts.isNotEmpty() && layouts.none { it.isLineEllipsized(0) })
+            val bounds = compose.onNodeWithTag("tab-${section.label}").fetchSemanticsNode().boundsInRoot
+            assertTrue(section.label, bounds.width / compose.density.density >= 44)
+            assertTrue(section.label, bounds.height / compose.density.density >= 44)
+        }
+    }
+
     private fun tap() {
         compose.onNodeWithTag("dialogBox").performClick()
         compose.mainClock.advanceTimeByFrame()

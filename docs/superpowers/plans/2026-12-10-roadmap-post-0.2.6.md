@@ -40,8 +40,8 @@
 | 1 | Continuidad de partida y gestión de sala | `feat/continuidad-y-gestion-sala` | — | [x] Aprobada y fusionada en main local |
 | 2 | Notificaciones push (FCM, tareas 1–3) | `feat/notificaciones-push` | `m016_push_tokens.js` | [x] Validada en el móvil y fusionada en main local. VPS pendiente |
 | 3 | Reacciones rápidas en el Diario | `feat/diario-reacciones` | `m017_event_reactions.js` | [x] Implementada, revisión cruzada pendiente |
-| 4A | Torneos V1 (cuadro, copiar a Showdown y duelos) | `feat/torneos-v1` | `m018_tournaments.js` | [ ] Pendiente |
-| 4B | Torneos V2 (Showdown propio + combate nativo) | `feat/showdown-nativo` | — | [ ] Pendiente |
+| 4A | Torneos V1 (cuadro, copiar a Showdown y duelos) | `feat/torneos-showdown` | `m018_tournaments.js` | [x] Implementada y API desplegada en Contabo |
+| 4B | Torneos V2 (Showdown propio + combate nativo) | `feat/torneos-showdown` | — | [x] Combate y espectador nativos con motor privado en Contabo |
 | 5 | Más juegos Gen 3 (`BPEE` + Rojo Fuego / Verde Hoja) | `feat/gen3-mas-juegos` | — | [ ] Pendiente |
 | 6 | Calidad de vida del emulador (controles y SAF opcional) | `feat/emulador-qol` | — | [ ] Pendiente |
 | 7 | Verificación completa en servidor, lint a 0 y sesión segura | `chore/endurecimiento-y-lint` | — | [ ] Pendiente |
@@ -127,6 +127,14 @@ Se divide en dos subentregas independientes para validar el flujo de juego entre
   - Crear `app/src/main/java/dev/lockemon/ui/torneos/TournamentsScreen.kt` (y repositorio correspondiente): listado de torneos, inscripción, cuadro por rondas, confirmación de duelo y botón rápido `COPIAR EQUIPO SHOWDOWN` reutilizando `ShowdownExport.team(save.party, data)`.
 
 ### Entrega 4B — Torneos V2 (servidor Showdown propio + cliente de combate nativo)
+
+La implementación de 4A y 4B se hizo en una sola rama. Para el combate nativo,
+Android usa la API HTTPS de PocketBase y el estado del duelo persiste en la
+base. PocketBase verifica al jugador antes de pedir la simulación al motor en
+una red Docker interna. La pantalla nativa usa los sprites frontales y shiny
+empaquetados. El WebSocket de Showdown está disponible en loopback para
+diagnóstico. Las tareas de WebSocket público y cliente directo descritas abajo
+corresponden al diseño inicial.
 - **Infraestructura (`deploy/`):**
   - Añadir servicio `showdown` en `deploy/docker-compose.yml` y `deploy/docker-compose.servidor.yml` con imagen fijada por versión/digest y formato Gen 3 dinámico por torneo/reglas.
   - Exponer WebSocket seguro en `deploy/caddy/lockemon.caddy` (p. ej. `battle.lockemon.es` o ruta dedicada bajo `api.lockemon.es`) y mecanismo autenticado de retorno de resultado Showdown → PocketBase con secreto compartido en `.env`.

@@ -249,6 +249,113 @@ class ApiTest(unittest.TestCase):
             self.assertEqual(call("POST", path, {"kind": "fire", "active": False}, owner)[0], 200)
         self.assertEqual(call("GET", records, token=peer)[1]["totalItems"], 1)
 
+    def test_tournament_draw_advancement_and_reward(self):
+        owner, owner_token = self.user()
+        room, _ = self.room_with_member(owner)
+        players = {owner["id"]: owner_token}
+        for _ in range(2):
+            user, token = self.user()
+            self.make("members", {"room": room["id"], "user": user["id"], "emulator_mode": "integrated"})
+            players[user["id"]] = token
+        _, outsider = self.user()
+        root = "/api/lockemon/tournaments"
+        request = {"room": room["id"], "name": "Copa", "format": "libre"}
+        self.assertEqual(call("POST", root, request, outsider)[0], 403)
+        self.assertEqual(call("POST", root, {**request, "format": "level_cap"}, owner_token)[0], 400)
+        status, record = call("POST", root, request, owner_token)
+        self.assertEqual(status, 200, record)
+        tournament = f"{root}/{record['id']}"
+        for token in players.values():
+            self.assertEqual(call("POST", tournament + "/entry", {"active": True}, token)[0], 200)
+        self.assertEqual(call("POST", tournament + "/draw", {}, owner_token)[0], 200)
+        matches = "/api/collections/tournament_matches/records"
+        self.assertEqual(call("GET", matches, token=outsider)[1]["items"], [])
+        board = call("GET", matches, token=owner_token)[1]["items"]
+        self.assertEqual(len(board), 3)
+        opening = next(m for m in board if m["round"] == 1 and m["status"] == "pending")
+        for match in (opening, next(m for m in board if m["round"] == 2)):
+            match = call("GET", f"{matches}/{match['id']}", token=owner_token)[1]
+            winner, other = match["player_a"], match["player_b"]
+            path = f"{root}/matches/{match['id']}/result"
+            self.assertEqual(call("POST", path, {"winner": winner}, outsider)[0], 403)
+            self.assertEqual(call("POST", path, {"winner": winner}, players[winner])[0], 200)
+            for _ in range(2):
+                self.assertEqual(call("POST", path, {"winner": winner}, players[other])[0], 200)
+        final = call("GET", f"/api/collections/tournaments/records/{record['id']}", token=owner_token)[1]
+        self.assertEqual((final["status"], final["winner"]), ("finished", winner))
+        balance = call("GET", f"/api/collections/members/records?filter=user='{winner}'", token=self.admin)[1]
+        expected = 300 if winner == opening["player_a"] else 150
+        self.assertEqual(balance["items"][0]["pokedollars"], expected)
+
+    def test_four_player_bracket_requires_cross_confirmation(self):
+        owner, owner_token = self.user()
+        room, _ = self.room_with_member(owner)
+        tokens = {}
+        root = "/api/lockemon/tournaments"
+        status, tournament = call("POST", root, {"room": room["id"], "name": "Copa de cuatro", "format": "libre"}, owner_token)
+        self.assertEqual(status, 200, tournament)
+        for _ in range(4):
+            user, token = self.user()
+            self.make("members", {"room": room["id"], "user": user["id"], "emulator_mode": "integrated"})
+            tokens[user["id"]] = token
+            self.assertEqual(call("POST", f"{root}/{tournament['id']}/entry", {"active": True}, token)[0], 200)
+        self.assertEqual(call("POST", f"{root}/{tournament['id']}/draw", {}, owner_token)[0], 200)
+        matches = "/api/collections/tournament_matches/records"
+        board = call("GET", matches, token=owner_token)[1]["items"]
+        opening = [match for match in board if match["round"] == 1]
+        self.assertEqual(len(opening), 2)
+        self.assertEqual({player for match in opening for player in (match["player_a"], match["player_b"])}, set(tokens))
+        for match in opening:
+            first, second = match["player_a"], match["player_b"]
+            path = f"{root}/matches/{match['id']}/result"
+            for _ in range(2):
+                self.assertEqual(call("POST", path, {"winner": first}, tokens[first])[0], 200)
+            self.assertEqual(call("GET", f"{matches}/{match['id']}", token=owner_token)[1]["status"], "reported")
+            self.assertEqual(call("POST", path, {"winner": second}, tokens[second])[0], 409)
+            self.assertEqual(call("POST", path, {"winner": first}, tokens[second])[0], 200)
+        final_id = next(match["id"] for match in board if match["round"] == 2)
+        final = call("GET", f"{matches}/{final_id}", token=owner_token)[1]
+        self.assertEqual({final["player_a"], final["player_b"]}, {match["player_a"] for match in opening})
+        self.assertEqual(call("POST", f"{root}/matches/{final_id}/result", {"winner": final["player_a"]}, owner_token)[0], 200)
+        completed = call("GET", f"/api/collections/tournaments/records/{tournament['id']}", token=owner_token)[1]
+        self.assertEqual((completed["status"], completed["winner"]), ("finished", final["player_a"]))
+
+    @unittest.skipUnless(os.environ.get("LOCKEMON_TEST_TOURNAMENT_ENGINE"), "No hay simulador aislado")
+    def test_native_battle_confirms_tournament_from_engine_only(self):
+        owner, owner_token = self.user()
+        guest, guest_token = self.user()
+        _, outsider = self.user()
+        room, _ = self.room_with_member(owner)
+        self.make("members", {"room": room["id"], "user": guest["id"], "emulator_mode": "integrated"})
+        root = "/api/lockemon/tournaments"
+        status, record = call("POST", root, {"room": room["id"], "name": "Copa Gen 3", "format": "libre"}, owner_token)
+        self.assertEqual(status, 200, record)
+        for token in (owner_token, guest_token):
+            self.assertEqual(call("POST", f"{root}/{record['id']}/entry", {"active": True}, token)[0], 200)
+        self.assertEqual(call("POST", f"{root}/{record['id']}/draw", {}, owner_token)[0], 200)
+        match = call("GET", "/api/collections/tournament_matches/records", token=owner_token)[1]["items"][0]
+        path = f"{root}/matches/{match['id']}/battle"
+        self.assertEqual(call("POST", path, {}, outsider)[0], 403)
+        self.assertEqual(call("POST", path, {"team": "Especie inexistente\n- Tackle"}, owner_token)[0], 400)
+        self.assertEqual(call("POST", path, {}, owner_token)[1]["ready"], [False, False])
+        self.assertEqual(call("POST", path, {"team": "Zapdos\n- Thunderbolt"}, owner_token)[0], 200)
+        status, view = call("POST", path, {"team": "Squirtle\nLevel: 1\n- Tackle"}, guest_token)
+        self.assertEqual(status, 200, view)
+        self.assertEqual(view["request"]["active"][0]["moves"][0]["move"], "Tackle")
+        self.assertEqual(call("POST", f"{root}/matches/{match['id']}/result", {"winner": guest["id"]}, owner_token)[0], 409)
+        direct = "/api/collections/tournament_battles/records"
+        self.assertIn(call("GET", direct, token=guest_token)[0], (403, 404))
+        stale = {"choice": "move 1", "turn": 1, "rematch": 0}
+        self.assertEqual(call("POST", path, stale, guest_token)[0], 409)
+        for token in (owner_token, guest_token):
+            status, view = call("POST", path, {"choice": "move 1", "turn": 0, "rematch": 0}, token)
+            self.assertEqual(status, 200, view)
+        self.assertEqual(view["winner"], owner["id"])
+        self.assertTrue(any(line.startswith("|move|") for line in view["history"]))
+        self.assertEqual({sprite["number"] for sprite in view["active"]}, {7, 145})
+        final = call("GET", f"/api/collections/tournaments/records/{record['id']}", token=guest_token)[1]
+        self.assertEqual((final["status"], final["winner"]), ("finished", owner["id"]))
+
     def test_push_tokens_are_private_and_unique(self):
         owner, owner_token = self.user()
         _, other_token = self.user()

@@ -17,6 +17,7 @@ services:
       - ${LOCKEMON_RELEASE_HOST_DIR:-./release}:/pb/release:ro
     networks:
       notifications: {}
+      tournament_simulator: {}
       proxy:
         aliases:
           - lockemon-pocketbase
@@ -53,6 +54,9 @@ volumes:
   pb_data:
 
 networks:
+  tournament_simulator:
+    external: true
+    name: lockemon-tournament-simulator
   notifications:
     internal: true
   push_egress: {}

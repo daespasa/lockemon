@@ -28,6 +28,7 @@ enum class Section(val label: String, val color: Color, val icon: String) {
     PARTIDA("PARTIDA", Color(0xFFD85838), "poke-ball"),
     PREMIOS("PREMIOS", Color(0xFFD8A820), "coin-case"),
     ADMIN("ADMIN", Color(0xFF7880A0), "card-key"),
+    TORNEOS("TORNEOS", Color(0xFF495296), "vs-seeker"),
 }
 
 private val Folder = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)
@@ -56,7 +57,7 @@ fun SectionTabs(sections: List<Section>, selected: Section, onSelect: (Section) 
                     val tabShadow = if (tabInk == Color.White) Shadow(Color(0x55000000), Offset(2f, 2f), 0f) else Shadow.None
                     Text(s.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = gbaText().copy(color = tabInk, shadow = tabShadow,
-                            fontSize = gbaText().fontSize * 0.75f, lineHeight = gbaText().lineHeight * 0.75f))
+                            fontSize = gbaText().fontSize * if (sections.size == 5) 0.65f else 0.75f, lineHeight = gbaText().lineHeight * 0.75f))
                 }
             }
         }
