@@ -16,6 +16,7 @@ services:
       # APK de la beta, fuera de pb_public. Solo lectura.
       - ${LOCKEMON_RELEASE_HOST_DIR:-./release}:/pb/release:ro
     networks:
+      notifications: {}
       proxy:
         aliases:
           - lockemon-pocketbase
@@ -26,9 +27,34 @@ services:
       timeout: 5s
       retries: 3
 
+  push:
+    profiles: [push]
+    build:
+      context: ../server/push
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /run/fcm/service-account.json
+    volumes:
+      - type: bind
+        source: ./fcm-service-account.json
+        target: /run/fcm/service-account.json
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [notifications, push_egress]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
 volumes:
   pb_data:
 
 networks:
+  notifications:
+    internal: true
+  push_egress: {}
   proxy:
     external: true
