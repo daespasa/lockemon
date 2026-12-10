@@ -225,7 +225,8 @@ private fun AppBody(
         is ImportResult.WrongRom -> throw IllegalArgumentException("Esta ROM no es la de la sala (Esmeralda en español)")
         ImportResult.NotGba -> throw IllegalArgumentException("Elige una ROM de Game Boy Advance")
     }
-    DisposableEffect(pb) { onDispose { pb.close() } }
+    val activePb = pb
+    DisposableEffect(activePb) { onDispose { activePb.close() } }
     LaunchedEffect(Unit) {
         // La sesión guardada basta para entrar; se renueva después sin hacer esperar a la pantalla.
         try {

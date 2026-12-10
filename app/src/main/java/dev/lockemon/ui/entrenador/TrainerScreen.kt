@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -264,7 +265,7 @@ private fun AvatarPickerGrid(selected: String, onSelect: (String) -> Unit) {
 @Composable
 private fun Banner(id: String, modifier: Modifier) {
     val scene = Banners.getValue(id)
-    Canvas(modifier) {
+    Canvas(modifier.clipToBounds()) {
         val x = size.width / 64f
         val y = size.height / 24f
         fun block(color: Color, left: Int, top: Int, width: Int, height: Int) {

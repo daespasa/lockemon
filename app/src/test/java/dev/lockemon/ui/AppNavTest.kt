@@ -65,6 +65,8 @@ class AppNavTest {
     private val engine = {
         MockEngine { request ->
             when (request.url.encodedPath) {
+                "/api/collections/users/auth-with-password" -> respond(
+                    """{"token":"nuevo","record":{"id":"user1","terms_version":"$userTerms"}}""", headers = json)
                 "/api/collections/users/auth-refresh" -> respond(
                     """{"token":"nuevo","record":{"id":"user1","terms_version":"$userTerms"}}""", headers = json)
                 "/api/lockemon/account/terms" -> {
@@ -359,5 +361,31 @@ class AppNavTest {
         compose.waitUntil(10_000) { sessions.getString("$server/token", null) == null }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("dpad").fetchSemanticsNodes().isEmpty() }
         assertNull(sessions.getString("$server/user", null))
+    }
+
+    @Test
+    fun loginWithDifferentServerKeepsNewClientOpenAndLoadsRooms() {
+        android.provider.Settings.Global.putFloat(context.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        sessions.edit().clear().commit()
+        compose.setContent(content())
+        compose.onNodeWithTag("title").performClick()
+        waitFor(hasTestTag("dialogBox"))
+        compose.onNodeWithTag("dialogBox").performClick() // Intro -> AskAccount
+        compose.onNodeWithTag("dialogBox").performClick() // AskAccount -> SÍ / NO
+        waitFor(hasTestTag("choice-0"))
+        compose.onNodeWithTag("choice-0").performClick() // SÍ
+        compose.onNodeWithTag("dialogBox").performClick() // página 1
+        compose.onNodeWithTag("dialogBox").performClick() // página 2 -> CredentialsWindow
+        waitFor(hasTestTag("email"))
+        compose.onNodeWithTag("email").performTextInput("dani@test.local")
+        compose.onNodeWithTag("password").performTextInput("lockemon1234")
+        compose.onNodeWithTag("advanced").performClick()
+        waitFor(hasTestTag("server"))
+        compose.onNodeWithTag("server").performTextReplacement("https://otro.test")
+        compose.onNodeWithTag("accept").performClick()
+        waitFor(hasText("¡Tu aventura está a punto de comenzar!", substring = true))
+        compose.onNodeWithTag("dialogBox").performClick()
+        waitFor(hasTestTag("room-room1"))
     }
 }
