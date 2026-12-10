@@ -9,8 +9,8 @@ import { chapterIcons } from "../lib/pixels";
 
 const steps = [
   { title: "Crea la sala", text: "Poned las reglas y compartid el código." },
-  { title: "Jugad en paralelo", text: "Cada uno juega en su móvil con su copia de Esmeralda." },
-  { title: "Guarda en el juego", text: "El Diario recoge capturas, muertos y medallas." },
+  { title: "Jugad en paralelo", text: "Cada uno juega en su móvil con su propia copia de un Pokémon de Game Boy Advance." },
+  { title: "Guarda en el juego", text: "El Diario recoge capturas, bajas y medallas del grupo." },
 ];
 const modalities = [
   { title: "Privada con código", text: "Crea una sala cerrada para tu grupo y comparte el código de acceso." },
@@ -18,7 +18,7 @@ const modalities = [
   { title: "Locke en solitario", text: "Empieza un Nuzlocke por tu cuenta con Diario, ruleta y tienda en tu móvil." },
 ];
 const features = [
-  { title: "Diario en directo", media: "diario", height: 444, video: true, caption: "Diario en directo", alt: "Diario de Los de Hoenn con las capturas y medallas del grupo.", text: "Lucía guarda y su Zigzagoon sale en el Diario del grupo." },
+  { title: "Diario en directo", media: "diario", height: 444, video: true, caption: "Diario en directo", alt: "Diario de Los de Hoenn con las capturas y medallas del grupo.", text: "Las capturas, bajas y medallas del grupo aparecen en el Diario. Puedes reaccionar y activar avisos para seguir la actividad." },
   { title: "Reglamento avanzado y vidas", media: "reglamento", height: 308, alt: "Reglamento con vidas, nivel máximo y final del locke.", text: "Elegid un reglamento o ajustad las reglas. Lockemon lleva las vidas, el nivel máximo y el progreso." },
   { title: "Ruleta de medallas", media: "ruleta", height: 370, video: true, caption: "Ruleta de medallas", alt: "Ruleta de premios.", text: "Si el reglamento activa la ruleta, cada medalla nueva te da una tirada." },
   { title: "Recompensas del admin", media: "recompensa", height: 384, alt: "Selector de recompensas con objetos, Pokémon y huevos.", text: "El admin puede mandar objetos, Pokémon o huevos. Quedan pendientes hasta que abras el juego en Lockemon." },
@@ -81,8 +81,8 @@ const chapters = [
 ] as const;
 ---
 <Base
-  title="Lockemon · Nuzlocke en grupo de Pokémon Esmeralda"
-  description="Juega un Nuzlocke de Pokémon Esmeralda en español con tus amigos en Android. Crea una sala, elegid las reglas y seguid las capturas y medallas en el Diario."
+  title="Lockemon · Nuzlocke en grupo de Pokémon GBA"
+  description="Juega un Nuzlocke de Pokémon GBA con tus amigos en Android. Compartid un Diario, recuperad vuestro guardado y disputad torneos con Showdown."
   path="/"
 >
   <section class="hero" id="inicio" data-band="landscape">
@@ -95,7 +95,7 @@ const chapters = [
           <a class="start-button" href="#beta">PULSA START <span class="visually-hidden">para ir a la beta</span></a>
           <p data-beta-count data-beta-prefix="Beta Android">Beta gratuita para Android</p>
         </div>
-        <p class="compatibility">Android · Esmeralda en español</p>
+        <p class="compatibility">Android · Pokémon GBA</p>
       </div>
       <div class="hero-stage">
         <Phone poster="/media/diario.webp" mp4="/media/diario.mp4" webm="/media/diario.webm"
@@ -182,6 +182,22 @@ const chapters = [
       <p class="beta-release">Disponible en Lockemon 0.2.7 para Android.</p>
       <ul class="beta-highlights">
         <li>
+          <h3>Cinco ediciones de GBA</h3>
+          <p>Admite las copias originales de Rubí, Zafiro, Esmeralda, Rojo Fuego y Verde Hoja. El mapa de Hoenn está disponible en las salas de Esmeralda.</p>
+        </li>
+        <li>
+          <h3>Torneos con Showdown</h3>
+          <p>Inscríbete con tu equipo, combate desde Lockemon o sigue un duelo como espectador. Los resultados actualizan el cuadro.</p>
+        </li>
+        <li>
+          <h3>Avisos y reacciones</h3>
+          <p>Reacciona a las novedades del Diario y activa los avisos si quieres saber cuándo avanza el grupo.</p>
+        </li>
+        <li>
+          <h3>Restauración en la nube</h3>
+          <p>Recupera el último guardado sincronizado de tu sala, también si juegas desde otro móvil.</p>
+        </li>
+        <li>
           <h3>Tienda y retos</h3>
           <p>Cada sala tiene una tienda fija y dos artículos diarios rotativos con monedas del juego. Completa misiones por medallas, acepta el reto diario de captura o prueba el rasca y gana y el gachapón de huevos. Los objetos y huevos se aplican al volver al emulador integrado.</p>
         </li>
@@ -198,8 +214,7 @@ const chapters = [
       <div class="coming-next">
         <h3>Lo que viene</h3>
         <ul class="roadmap">
-          <li>Torneos y combates entre los Pokémon que sobrevivan al locke.</li>
-          <li>Más juegos de GBA y, después, de DS.</li>
+          <li>Pokémon para Nintendo DS, tras validar los guardados de GBA en móvil.</li>
           <li>Publicación en Google Play.</li>
         </ul>
       </div>
@@ -241,7 +256,7 @@ const chapters = [
         <TrailSprite activity="nap" />
       </div>
       <dl class="questions">
-      <div><dt>¿Incluye el juego?</dt><dd>Necesitas tu propia ROM de Pokémon Esmeralda en español (BPES).</dd></div>
+      <div><dt>¿Incluye el juego?</dt><dd>Usa tu propia ROM de Rubí, Zafiro, Esmeralda, Rojo Fuego o Verde Hoja.</dd></div>
       <div><dt>¿Hay versión para iOS?</dt><dd>Lockemon está disponible para Android.</dd></div>
       <div><dt>¿Es oficial?</dt><dd>Es un proyecto de fans independiente de Nintendo, Game Freak, Creatures y The Pokémon Company.</dd></div>
       <div><dt>¿Qué pasa con mi partida?</dt><dd>Lockemon lee tu guardado para actualizar el Diario. Si aceptas una recompensa, la aplica al guardado desde el emulador integrado.</dd></div>
