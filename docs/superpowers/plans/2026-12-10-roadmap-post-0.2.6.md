@@ -37,8 +37,8 @@
 
 | # | Entrega | Rama sugerida | Migración | Estado |
 | --- | --- | --- | --- | --- |
-| 1 | Continuidad de partida y gestión de sala | `feat/continuidad-y-gestion-sala` | — | [x] Implementada, revisión cruzada pendiente |
-| 2 | Notificaciones push (FCM, tareas 1–3) | `feat/notificaciones-push` | `m016_push_tokens.js` | [ ] Pendiente |
+| 1 | Continuidad de partida y gestión de sala | `feat/continuidad-y-gestion-sala` | — | [x] Aprobada y fusionada en main local |
+| 2 | Notificaciones push (FCM, tareas 1–3) | `feat/notificaciones-push` | `m016_push_tokens.js` | [x] Tareas 1–3 implementadas, revisión pendiente. Tarea 4 bloqueada |
 | 3 | Reacciones rápidas en el Diario | `feat/diario-reacciones` | `m017_event_reactions.js` | [ ] Pendiente |
 | 4A | Torneos V1 (cuadro, copiar a Showdown y duelos) | `feat/torneos-v1` | `m018_tournaments.js` | [ ] Pendiente |
 | 4B | Torneos V2 (Showdown propio + combate nativo) | `feat/showdown-nativo` | — | [ ] Pendiente |

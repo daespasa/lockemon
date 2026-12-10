@@ -40,7 +40,7 @@
 ### Task 1: Colección de tokens y hook de avisos
 
 **Files:**
-- Create: `server/pb_migrations/9_push_tokens.js`, `server/pb_hooks/push.pb.js`, `server/pb_hooks/lib/push.js`
+- Create: `server/pb_migrations/m016_push_tokens.js`, `server/pb_hooks/push.pb.js`, `server/pb_hooks/lib/push.js`
 - Test: `server/tests/test_api.py`
 
 **Interfaces:**
@@ -53,20 +53,20 @@
     - `send(tokens, msg)` hace `$http.send` POST a `http://push:8080/send` con la cabecera `X-Push-Secret` y `timeout: 2`, y captura y registra cualquier error sin relanzarlo.
   - **Hooks:** `onRecordAfterCreateSuccess` en `events` y en `pending_edits` (este solo al dueño del miembro).
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_push_token_owner_only`: A crea su token; B no puede leerlo ni crear uno con `user = A`.
   - `test_push_token_unique`: crear el mismo token dos veces da 400.
   - `test_event_creation_survives_push_down`: sin servicio `push` en la instancia de pruebas, subir una snapshot que genera una captura responde 200 en menos de 3 s.
-- [ ] **Step 2: Run** con la instancia local (`deploy/README.md`): `LOCKEMON_API=http://localhost:8090 python3 -m unittest discover -s server/tests` → FAIL.
-- [ ] **Step 3: Implement** la migración y los hooks. En el hook se llama a `e.next()` primero; el envío va después y nunca lanza.
-- [ ] **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(server): tokens de avisos y hook que los envía`.
+- [x] **Step 2: Run** con la instancia local (`deploy/README.md`): `LOCKEMON_API=http://localhost:8090 python3 -m unittest discover -s server/tests` → FAIL.
+- [x] **Step 3: Implement** la migración y los hooks. En el hook se llama a `e.next()` primero; los avisos se encolan después y el cron los envía fuera de la petición.
+- [x] **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(server): tokens de avisos y hook que los envía`.
 
 ### Task 2: Servicio `push`
 
 **Files:**
-- Create: `server/push/app.py`, `server/push/Dockerfile`, `server/push/requirements.txt` (`google-auth==2.*`, `requests==2.*`), `server/push/test_app.py`
-- Modify: `deploy/docker-compose.servidor.yml`, `deploy/docker-compose.yml` (servicio `push`, mismo `env_file`, volumen de solo lectura con la cuenta de servicio, sin puertos), `deploy/README.md`
+- Create: `server/push/app.py`, `server/push/Dockerfile`, `server/push/requirements.txt` (dependencias fijadas con hashes), `server/push/test_app.py`
+- Modify: `deploy/docker-compose.servidor.yml`, `deploy/docker-compose.yml` (servicio `push`, perfil opcional `push`, mismo `env_file`, volumen de solo lectura con la cuenta de servicio, sin puertos), `deploy/README.md`
 
 **Interfaces:**
 - Produces:
@@ -75,14 +75,14 @@
   - **Mensaje FCM:** `notification{title, body}` más `data{room}` y `android.notification.channel_id = "room_activity"`.
   - **Tokens inválidos:** los que FCM devuelve con 404/`UNREGISTERED` los borra el servicio en PocketBase con el superusuario (`PB_ADMIN_EMAIL`/`PB_ADMIN_PASSWORD` del mismo `.env`).
 
-- [ ] **Step 1: Write the failing tests** (`unittest` con `requests` simulado):
+- [x] **Step 1: Write the failing tests** (`unittest` con `requests` simulado):
   - un secreto incorrecto da 401;
   - con dos tokens y FCM respondiendo 200 y 404, la respuesta es `sent == 1` e `invalid == [token2]`, y se pide a PocketBase borrar `token2`;
   - el cuerpo enviado a FCM lleva `channel_id = "room_activity"` y `data.room`.
-- [ ] **Step 2: Run** `python3 -m unittest server/push/test_app.py` → FAIL.
-- [ ] **Step 3: Implement** con `http.server` de la stdlib (sin framework). El token OAuth se pide con `google.oauth2.service_account.Credentials` (scope `https://www.googleapis.com/auth/firebase.messaging`) y se reutiliza hasta que caduca. El envío va a `https://fcm.googleapis.com/v1/projects/<project_id>/messages:send`.
-- [ ] **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(server): servicio push con FCM`.
+- [x] **Step 2: Run** `python3 -m unittest server/push/test_app.py` → FAIL.
+- [x] **Step 3: Implement** con `http.server` de la stdlib (sin framework). El token OAuth se pide con `google.oauth2.service_account.Credentials` (scope `https://www.googleapis.com/auth/firebase.messaging`) y se reutiliza hasta que caduca. El envío va a `https://fcm.googleapis.com/v1/projects/<project_id>/messages:send`.
+- [x] **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(server): servicio push con FCM`.
 
 ### Task 3: La app recibe avisos
 
@@ -98,23 +98,23 @@
   - `GameOptions.notifications: Boolean = true`;
   - el intent del aviso lleva el extra `room`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `PushTokensTest` con `pb` falso: `register` dos veces no lanza; `unregister` borra el registro con ese token.
   - `AppNavTest`:
     - `logoutUnregistersToken`: cerrar sesión llama a `unregister`;
     - `notificationsOffUnregisters`: AVISOS en NO llama a `unregister`, y al volver a SÍ, a `register`;
     - `notificationIntentOpensRoom`: arrancar con el extra `room` abre esa sala.
-- [ ] **Step 2: Run** `./gradlew :app:testDebugUnitTest --tests '*PushTokensTest*' --tests '*AppNavTest*'` → FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run** `./gradlew :app:testDebugUnitTest --tests '*PushTokensTest*' --tests '*AppNavTest*'` → FAIL.
+- [x] **Step 3: Implement.**
   - El canal `room_activity` («Actividad de la sala») se crea en `Application`/`MainActivity`.
   - El icono pequeño es `ic_launcher_monochrome`.
   - `onNewToken` registra si hay sesión.
   - El permiso se pide la primera vez que se abre una sala en Android 13 o superior, tras un `TextBox`: «¿Quieres enterarte cuando tus amigos capturen, caigan o ganen medallas?».
   - **Sin `google-services.json`, el build debe seguir funcionando:** aplica el plugin solo si el archivo existe y deja el registro de tokens en no-op.
-- [ ] **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(app): avisos push de la sala`.
+- [x] **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(app): avisos push de la sala`.
 
-### Task 4: Firebase, despliegue y prueba real
+### Task 4: Firebase, despliegue y prueba real · bloqueada por los ficheros de Firebase
 
 - [ ] **Step 1: El usuario** crea el proyecto en Firebase:
   - añade la app Android `dev.lockemon` con la huella SHA-256 de release;
@@ -123,8 +123,8 @@
   - Hasta entonces esta tarea queda bloqueada y se anota en el relevo.
 - [ ] **Step 2:** Con autorización explícita del usuario:
   - copia `server/` y `deploy/` al VPS, la cuenta de servicio con permisos 600 y `PUSH_SECRET` en `.env`;
-  - ejecuta `docker compose -f docker-compose.servidor.yml up -d --build`;
-  - comprueba con `docker compose ps` que `push` está healthy y que la migración 9 se aplicó.
+  - ejecuta `docker compose -f docker-compose.servidor.yml --profile push up -d --build`;
+  - comprueba con `docker compose ps` que `push` está healthy y que la migración 16 se aplicó.
 - [ ] **Step 3:** En el CPH2797 con el release, y con una segunda cuenta en el emulador de Android o en otro móvil:
   - la segunda cuenta da una recompensa → llega el aviso al CPH2797 con la app cerrada;
   - al tocarlo se abre la sala;
