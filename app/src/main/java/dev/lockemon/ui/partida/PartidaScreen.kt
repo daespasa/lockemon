@@ -88,7 +88,9 @@ private val PAGES = listOf("EQUIPO", "CAJAS", "MOCHILA", "MUERTOS")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PartidaScreen(state: RoomState, data: GameData, onRules: (() -> Unit)? = null) {
+fun PartidaScreen(
+    state: RoomState, data: GameData, onRestore: (() -> Unit)? = null, onRules: (() -> Unit)? = null,
+) {
     val member = state.members.firstOrNull { it.isMe }
     val save = member?.summary
     var tab by rememberSaveable(state.room.id) { mutableIntStateOf(0) }
@@ -100,6 +102,9 @@ fun PartidaScreen(state: RoomState, data: GameData, onRules: (() -> Unit)? = nul
         onRules?.let {
             RoomAction("REGLAMENTO DEL LOCKE", "partida-rules", it, Modifier.fillMaxWidth(),
                 icon = { ItemSprite("card-key", 24) })
+        }
+        onRestore?.let {
+            RoomAction("RESTAURAR ÚLTIMO GUARDADO", "partida-restore", it, Modifier.fillMaxWidth())
         }
         Box(Modifier.padding(vertical = 10.dp)) {
             SmallTabs(PAGES, tab, color, { "page-${PAGES[it]}" }) { tab = it }

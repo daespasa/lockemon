@@ -1,5 +1,8 @@
 package dev.lockemon.game
 
+import dev.lockemon.data.CloudSave
+import dev.lockemon.gen3.SaveFile
+
 import androidx.compose.ui.platform.testTag
 import dev.lockemon.ui.gba.gbaText
 import dev.lockemon.ui.gba.GbaWindow
@@ -157,11 +160,23 @@ private class GameSession(
     suspend fun awaitWrites() = writer.join()
 }
 
-internal fun writeSave(file: AtomicFile, bytes: ByteArray) {
+internal fun restoreCloudSave(file: AtomicFile, backup: CloudSave) {
+    require(SaveFile.parse(backup.bytes)?.saveIndex == backup.saveIndex) {
+        "El guardado de la nube no es válido. Tu partida local sigue disponible."
+    }
+    writeSave(file, backup.bytes, replacing = true)
+}
+
+internal fun hasLocalSave(file: File): Boolean = file.exists() || File(file.path + ".bak").exists()
+
+internal fun writeSave(file: AtomicFile, bytes: ByteArray, replacing: Boolean = false) {
     val current = try {
-        if (file.baseFile.exists() || File(file.baseFile.path + ".bak").exists()) file.readFully() else null
-    } catch (e: IOException) { null }
-    keepReadableBackup(file.baseFile, current, bytes)
+        if (hasLocalSave(file.baseFile)) file.readFully() else null
+    } catch (e: IOException) {
+        if (replacing) throw e
+        null
+    }
+    keepReadableBackup(file.baseFile, current, bytes, replacing)
     val stream = file.startWrite()
     try {
         stream.write(bytes)
@@ -219,7 +234,7 @@ fun EmulatorScreen(
             if (exiting) return@LaunchedEffect
             preparingSave { prepareSave(file) }
             val initial = withContext(Dispatchers.IO) {
-                if (file.baseFile.exists() || File(sramFile.path + ".bak").exists()) file.readFully() else null
+                if (hasLocalSave(sramFile)) file.readFully() else null
             }
             val config = GLRetroViewData(context).apply {
                 coreFilePath = "libmgba_libretro_android.so"

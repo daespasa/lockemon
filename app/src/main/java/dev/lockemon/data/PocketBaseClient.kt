@@ -11,6 +11,7 @@ import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.utils.io.jvm.javaio.copyTo
 import io.ktor.utils.io.readUTF8Line
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.Closeable
 import java.io.IOException
@@ -31,6 +32,8 @@ const val PUBLIC_SERVER = "https://api.lockemon.es"
 data class Session(val token: String, val userId: String) {
     override fun toString() = "Session(userId=$userId)"
 }
+
+internal class CloudSave(val saveIndex: Long, val bytes: ByteArray)
 
 data class RealtimeEvent(val topic: String, val action: String, val record: JsonObject)
 
@@ -96,6 +99,30 @@ class PocketBaseClient internal constructor(
         Session(response.getValue("token").jsonPrimitive.content,
             response.getValue("record").jsonObject.getValue("id").jsonPrimitive.content)
             .also { session = it; termsVersion = response.termsOfRecord() }
+    }
+
+    suspend fun requestPasswordReset(email: String): Unit = withContext(Dispatchers.IO) {
+        http.post("$endpoint/api/collections/users/request-password-reset") {
+            timeout { requestTimeoutMillis = 15_000 }
+            jsonBody(buildJsonObject { put("email", email) })
+        }.checkStatus()
+    }
+
+    internal suspend fun backup(roomId: String): CloudSave? = withContext(Dispatchers.IO) {
+        require(roomId.matches(Regex("[a-z0-9]{1,15}")))
+        http.prepareGet("$endpoint/api/lockemon/rooms/$roomId/backup") {
+            authenticate()
+            timeout { requestTimeoutMillis = 15_000 }
+        }.execute { response ->
+            if (response.status == HttpStatusCode.NotFound) return@execute null
+            response.checkStatus()
+            val index = response.headers["X-Lockemon-Save-Index"]?.toLongOrNull()
+                ?.takeIf { it in 0..0xffffffffL } ?: throw IOException("El respaldo no tiene un índice válido")
+            val output = ByteArrayOutputStream()
+            response.bodyAsChannel().copyTo(output, 262_145L)
+            if (output.size() !in 131_072..262_144) throw IOException("El respaldo tiene un tamaño inválido")
+            CloudSave(index, output.toByteArray())
+        }
     }
 
     /** Renueva el token de [session] (PocketBase `auth-refresh`); 401 si ha caducado o se revocó. */

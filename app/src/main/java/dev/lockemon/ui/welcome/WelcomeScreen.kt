@@ -31,7 +31,9 @@ import androidx.compose.ui.platform.LocalAutofill
 import androidx.compose.ui.platform.LocalAutofillTree
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -74,6 +76,7 @@ fun WelcomeScreen(
     login: suspend (server: String, email: String, password: String) -> Unit,
     onDone: () -> Unit,
     onExit: () -> Unit,
+    resetPassword: (suspend (server: String, email: String) -> Unit)? = null,
 ) {
     ImmersiveWhileShown()
     var flow by rememberSaveable(stateSaver = WelcomeFlow.Saver) { mutableStateOf(WelcomeFlow(server)) }
@@ -82,6 +85,8 @@ fun WelcomeScreen(
     // La contraseña no va al estado guardado: tras girar el móvil se vuelve a escribir.
     var password by remember { mutableStateOf("") }
     var leaving by remember { mutableStateOf(false) }
+    var resetting by remember { mutableStateOf(false) }
+    var resetStatus by remember(flow.step, flow.email, flow.server) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val speed = LocalTextSpeed.current
 
@@ -89,6 +94,34 @@ fun WelcomeScreen(
         if (next.step != flow.step) answering = answer
         flow = next
     }
+    fun requestReset() {
+        val reset = resetPassword ?: return
+        if (resetting) return
+        val server = flow.server.trim().trimEnd('/')
+        val email = flow.email.trim()
+        if (!validServer(server) || !email.contains('@')) {
+            resetStatus = "Revisa el correo y la dirección del servidor."
+            return
+        }
+        resetting = true
+        resetStatus = "Solicitando el enlace…"
+        scope.launch {
+            val message = try {
+                reset(server, email)
+                "Si existe una cuenta con ese correo, recibirás un enlace para cambiar la contraseña."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                "No se pudo solicitar el enlace. Comprueba la conexión o inténtalo más tarde."
+            } finally {
+                resetting = false
+            }
+            if (flow.step == Step.Credentials && flow.email.trim() == email && flow.server.trim().trimEnd('/') == server) {
+                resetStatus = message
+            }
+        }
+    }
+
     fun submit() {
         if (flow.step == Step.Credentials && flow.registering && !flow.accepted) {
             go(flow.copy(step = Step.Error, error = ACCEPT_FIRST)); return
@@ -164,7 +197,9 @@ fun WelcomeScreen(
                         { go(flow.typing(it)) }, { go(flow.named()) })
                     answering && flow.step == Step.Credentials -> CredentialsWindow(
                         flow, password, { password = it }, { email, srv -> flow = flow.edit(email, srv) },
-                        { flow = flow.accept(it) }, ::submit, ::back)
+                        { flow = flow.accept(it) }, ::submit, ::back,
+                        onReset = if (resetPassword != null && !flow.registering && !resetting) ::requestReset else null,
+                        resetStatus = resetStatus)
                     else -> Spotlight(sprite, shrinkToMap.modifier)
                 }
                 if (answering && flow.step == Step.AskAccount) Box(Modifier.align(Alignment.BottomEnd)) {
@@ -212,6 +247,7 @@ private fun CredentialsWindow(
     flow: WelcomeFlow, password: String, onPassword: (String) -> Unit,
     onEdit: (email: String, server: String) -> Unit, onAccept: (Boolean) -> Unit,
     onSubmit: () -> Unit, onBack: () -> Unit,
+    onReset: (() -> Unit)?, resetStatus: String?,
 ) {
     // Abierta si la dirección no vale (vacía o tras el error del profesor sobre ella).
     var advanced by rememberSaveable { mutableStateOf(!validServer(flow.server)) }
@@ -225,6 +261,8 @@ private fun CredentialsWindow(
                 autofill = if (flow.registering) AutofillType.NewPassword else AutofillType.Password,
                 hidden = true, onDone = onSubmit)
             if (flow.registering) TermsRow(flow.accepted, onAccept)
+            onReset?.let { GbaButton("¿OLVIDASTE LA CLAVE?", "password-reset", Modifier.fillMaxWidth(), onClick = it) }
+            resetStatus?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = gbaText()) }
             GbaButton((if (advanced) "▼ " else "▶ ") + "Opciones avanzadas", "advanced",
                 Modifier.semantics { stateDescription = if (advanced) "Abiertas" else "Cerradas" }) { advanced = !advanced }
             if (advanced) {

@@ -46,6 +46,7 @@ class WelcomeScreenTest {
                 calls += "login $server $email $password"
                 if (loginFailures-- > 0) throw PocketBaseException(400)
             },
+            resetPassword = { server, email -> calls += "reset $server $email" },
             onDone = { done++ },
             onExit = { exits++ },
         )
@@ -80,6 +81,16 @@ class WelcomeScreenTest {
         compose.onNodeWithTag("email").performTextReplacement(email)
         compose.onNodeWithTag("password").performTextReplacement(password)
         compose.onNodeWithTag("accept").performClick()
+    }
+
+    @Test
+    fun passwordResetIsAvailableWithoutEnteringPassword() {
+        compose.setContent(screen)
+        toLoginCredentials()
+        compose.onNodeWithTag("email").performTextReplacement("may@example.org")
+        compose.onNodeWithTag("password-reset").performClick()
+        say("Si existe una cuenta con ese correo, recibirás un enlace para cambiar la contraseña.")
+        assertEquals(listOf("reset http://127.0.0.1:8090 may@example.org"), calls)
     }
 
     @Test

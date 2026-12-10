@@ -1,5 +1,9 @@
 package dev.lockemon.data
 
+import android.util.AtomicFile
+import androidx.room.withTransaction
+import dev.lockemon.game.restoreCloudSave
+
 import dev.lockemon.gen3.SaveSummary
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
@@ -147,6 +151,50 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
     /** Cierra el locke con la clasificación de ahora. Solo el admin. */
     suspend fun close(roomId: String) {
         pb.post("/api/lockemon/rooms/${recordId(roomId)}/close", buildJsonObject {})
+    }
+
+    suspend fun resetBaseline(roomId: String, memberId: String) {
+        pb.post("/api/lockemon/rooms/${recordId(roomId)}/members/${recordId(memberId)}/reset-baseline", buildJsonObject {})
+    }
+
+    suspend fun setAdmin(roomId: String, memberId: String, admin: Boolean) {
+        pb.post("/api/lockemon/rooms/${recordId(roomId)}/admins", buildJsonObject {
+            put("member", recordId(memberId))
+            put("admin", admin)
+        })
+    }
+
+    suspend fun kick(roomId: String, memberId: String) {
+        pb.post("/api/lockemon/rooms/${recordId(roomId)}/kick", buildJsonObject { put("member", recordId(memberId)) })
+    }
+
+    suspend fun leave(roomId: String, memberId: String) {
+        val userId = requireNotNull(pb.session).userId
+        db.refreshLock(pb.endpoint, userId, roomId).withLock {
+            db.uploadLock(pb.endpoint, userId, memberId).withLock {
+                pb.post("/api/lockemon/rooms/${recordId(roomId)}/leave", buildJsonObject {})
+                db.withTransaction {
+                    db.roomCache().remove(pb.endpoint, userId, roomId)
+                    discardUploads(userId, memberId)
+                }
+            }
+        }
+    }
+
+    internal suspend fun restore(roomId: String, memberId: String, file: AtomicFile) {
+        val userId = requireNotNull(pb.session).userId
+        db.uploadLock(pb.endpoint, userId, memberId).withLock {
+            val backup = pb.backup(recordId(roomId)) ?: error("No hay ningún guardado en la nube para esta sala.")
+            check(pb.session?.userId == userId)
+            withContext(Dispatchers.IO) { restoreCloudSave(file, backup) }
+            db.withTransaction { discardUploads(userId, memberId) }
+        }
+    }
+
+    private suspend fun discardUploads(userId: String, memberId: String) {
+        val queue = db.pendingSnapshots()
+        queue.discard(pb.endpoint, userId, memberId)
+        queue.clearConflict(pb.endpoint, userId, memberId)
     }
 
     suspend fun join(code: String): String {

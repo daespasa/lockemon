@@ -58,10 +58,11 @@ internal suspend fun persistSram(bytes: ByteArray, write: (ByteArray) -> Unit, u
 
 /**
  * Si la partida actual (`current`, leída con AtomicFile.readFully) se lee y la SRAM nueva no, la copia a
- * `<nombre>.sav.prev` (solo la última copia legible). Un fallo lanza IOException y el `.sav` queda intacto.
+ * `<nombre>.sav.prev`. Una restauración explícita también conserva la versión legible local.
  */
-internal fun keepReadableBackup(sav: File, current: ByteArray?, incoming: ByteArray) {
-    if (current == null || SaveFile.parse(incoming) != null || SaveFile.parse(current) == null) return
+internal fun keepReadableBackup(sav: File, current: ByteArray?, incoming: ByteArray, replacing: Boolean = false) {
+    if (current == null || (!replacing && SaveFile.parse(incoming) != null)) return
+    if (SaveFile.parse(current) == null) return
     val prev = File(sav.path + ".prev").toPath()
     val tmp = File(sav.path + ".prev.tmp").toPath()
     Files.write(tmp, current)

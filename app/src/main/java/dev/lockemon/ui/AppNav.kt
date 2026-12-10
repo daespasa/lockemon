@@ -23,6 +23,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
+import android.util.AtomicFile
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -162,6 +163,19 @@ private fun AppBody(
     var lastEconomy by remember(roomId, pb, session) { mutableStateOf<EconomyResult?>(null) }
     var lastSpin by remember(roomId, pb, session) { mutableStateOf<Pair<String, RouletteResult>?>(null) }
     val importer = remember { RomImporter(context) }
+    val memberId = state?.members?.firstOrNull { it.isMe }?.memberId
+    val activeUserId = session?.userId
+    var uploadConflict by remember(pb, activeUserId, roomId, memberId) { mutableStateOf(false) }
+    var dismissedConflict by rememberSaveable(pb.endpoint, roomId, activeUserId) { mutableStateOf(false) }
+    var showRestore by rememberSaveable(pb.endpoint, roomId, activeUserId) { mutableStateOf(false) }
+    var restoreRom by rememberSaveable(pb.endpoint, roomId, activeUserId) { mutableStateOf<String?>(null) }
+    var notice by remember(pb.endpoint, roomId, activeUserId) { mutableStateOf<String?>(null) }
+
+    fun savePath(member: String): File {
+        require(member.matches(Regex("[a-z0-9]{1,15}")))
+        val serverKey = java.util.UUID.nameUUIDFromBytes(pb.endpoint.toByteArray())
+        return File(context.filesDir, "saves/$serverKey/$member.sav")
+    }
 
     fun expire() {
         session = null
@@ -181,6 +195,7 @@ private fun AppBody(
                 403 -> "Comprueba tus permisos en la sala."
                 400 -> "Revisa los datos introducidos."
                 404 -> "La sala o el código no existe."
+                409 -> e.serverMessage ?: "El estado de la sala ha cambiado. Actualiza e inténtalo de nuevo."
                 else -> "El servidor respondió con el código ${e.status}."
             }
             is java.io.IOException -> "No se pudo conectar o leer el archivo."
@@ -243,14 +258,14 @@ private fun AppBody(
     LaunchedEffect(pb, session) {
         if (session != null) try { SnapshotUploader.resume(context, pb, db) } catch (e: Exception) { fail(e) }
     }
-    LaunchedEffect(pb, session) {
-        val user = session ?: return@LaunchedEffect
-        db.pendingSnapshots().conflicts(pb.endpoint, user.userId).collect { count ->
-            if (count > 0) {
-                error = UPLOAD_CONFLICT_MESSAGE
-                db.pendingSnapshots().clearConflicts(pb.endpoint, user.userId)
-            }
+    LaunchedEffect(pb, activeUserId, memberId) {
+        if (activeUserId != null && memberId != null) {
+            db.pendingSnapshots().hasConflict(pb.endpoint, activeUserId, memberId).collect { uploadConflict = it }
         }
+    }
+    LaunchedEffect(uploadConflict, playing) {
+        if (uploadConflict && playing == null && !dismissedConflict) showRestore = true
+        if (!uploadConflict) dismissedConflict = false
     }
     LaunchedEffect(pb, session, roomId, playing, reload) {
         val user = session ?: return@LaunchedEffect
@@ -286,11 +301,33 @@ private fun AppBody(
             throw IllegalStateException("Android no permitió abrir el emulador elegido. Prueba otra app en Opciones.")
         }
     }
-    fun startWithRom(rom: File, memberId: String, target: ExternalEmulators.Target?) {
-        if (target == null) {
-            playingZx = state?.room?.rules?.randomizer?.version == 2
-            playing = rom.nameWithoutExtension to memberId
-        } else openExternal(target, if (target.opensRom) rom else null)
+    fun openIntegrated(romHash: String, member: String) {
+        playingZx = state?.room?.rules?.randomizer?.version == 2
+        playing = romHash to member
+    }
+    suspend fun startWithRom(rom: File, member: MemberView, target: ExternalEmulators.Target?) {
+        if (target != null) {
+            openExternal(target, if (target.opensRom) rom else null)
+            return
+        }
+        val id = checkNotNull(roomId)
+        val file = savePath(member.memberId)
+        // El emulador espera las escrituras locales al arrancar, incluso mientras muestra el menú de pausa.
+        val localExists = pendingSaves[file] != null || withContext(Dispatchers.IO) { hasLocalSave(file) }
+        val shouldOfferRestore = uploadConflict || (!localExists && try {
+            pb.backup(id) != null
+        } catch (e: java.io.IOException) {
+            // Si aún no hay progreso conocido, se puede empezar una partida sin conexión.
+            if (member.summary != null || !e.isRetryablePocketBaseFailure()) throw e
+            false
+        })
+        if (roomId != id || memberId != member.memberId) return
+        if (shouldOfferRestore) {
+            restoreRom = rom.nameWithoutExtension
+            showRestore = true
+        } else {
+            openIntegrated(rom.nameWithoutExtension, member.memberId)
+        }
     }
     suspend fun prepareRoomRom(base: File, room: dev.lockemon.data.RoomDto, memberId: String): File {
         val options = room.rules?.randomizer ?: return base
@@ -306,7 +343,7 @@ private fun AppBody(
             val options = room.rules?.randomizer
             val base = checkedFile(importer.import(uri, if (options == null) room.romSha1 else EmeraldRandomizer.BASE_SHA1))
             val rom = prepareRoomRom(base, room, me.memberId)
-            startWithRom(rom, me.memberId, target)
+            startWithRom(rom, me, target)
         }
     }
     BackHandler(enabled = playing == null && (credits || settings || rulesOpen || identityOpen || profileId != null || worldOpen || roomId != null)) {
@@ -369,6 +406,9 @@ private fun AppBody(
                     pb = client
                 }
             },
+            resetPassword = { url, email ->
+                withServer(url) { client, _ -> client.requestPasswordReset(email) }
+            },
             onDone = { session = welcomed; roomId = null; playing = null },
             onExit = exit,
         )
@@ -408,11 +448,10 @@ private fun AppBody(
                     val uploader = remember(pb, memberId, saveData) {
                         SnapshotUploader.forMember(context, pb, db, memberId) { saveData.species(it)?.growthRate ?: GrowthRate.MEDIUM_FAST }
                     }
-                    val serverKey = java.util.UUID.nameUUIDFromBytes(pb.endpoint.toByteArray())
                     // La sala no se escucha en partida: se cuenta lo que sigue pendiente tras aplicar al arrancar.
                     var pendingRewards by remember(memberId) { mutableStateOf(0) }
                     EmulatorScreen(romFile,
-                        File(context.filesDir, "saves/$serverKey/$memberId.sav"), { playing = null }, uploader::enqueue,
+                        savePath(memberId), { playing = null }, uploader::enqueue,
                         onSettings = { settings = true }, covered = settings || credits, leaveNow = leavingTo != null,
                         prepareSave = { sav ->
                             val edits = PendingEditsRepository(pb)
@@ -517,6 +556,14 @@ private fun AppBody(
                                 onClose = current?.takeIf { st -> game != null && !st.room.finished && session?.userId in st.room.admins }
                                     ?.let { st -> { act { repo.close(st.room.id); reload++ } } },
                                 onRules = current?.let { { rulesEdit = game != null; rulesOpen = true } },
+                                onLeaveRoom = if (current != null && game == null && me != null) ({
+                                    act {
+                                        repo.leave(current.room.id, me.memberId)
+                                        rooms = rooms.filterNot { it.room.id == current.room.id }
+                                        settings = false
+                                        roomId = null
+                                    }
+                                }) else null,
                                 emulatorPackage = emulator?.collectAsState(initial = null)?.value,
                                 onEmulatorChange = accountId?.let { id ->
                                     { packageName, done ->
@@ -607,15 +654,17 @@ private fun AppBody(
                                                 target != null && !target.opensRom && options != null ->
                                                     throw IllegalStateException("Elige el emulador integrado para abrir la ROM randomizada de esta sala.")
                                                 target != null && !target.opensRom -> openExternal(target)
-                                                options?.personal != true && rom.isFile -> startWithRom(rom, me.memberId, target)
+                                                options?.personal != true && rom.isFile -> startWithRom(rom, me, target)
                                                 options != null && base.isFile -> startWithRom(
-                                                    prepareRoomRom(base, current.room, me.memberId), me.memberId, target,
+                                                    prepareRoomRom(base, current.room, me.memberId), me, target,
                                                 )
                                                 else -> roomPicker.launch(arrayOf("*/*"))
                                             }
                                         }
                                     }
-                                    Section.PARTIDA -> PartidaScreen(current, gameData) { rulesEdit = false; rulesOpen = true }
+                                    Section.PARTIDA -> PartidaScreen(current, gameData,
+                                        onRestore = if (me?.summary != null || uploadConflict) ({ showRestore = true }) else null,
+                                    ) { rulesEdit = false; rulesOpen = true }
                                     Section.PREMIOS -> RewardsScreen(
                                         current, gameData, busy, lastSpin,
                                         onSpin = { id -> act { lastSpin = id to pilot.spin(id); reload++ } },
@@ -637,7 +686,13 @@ private fun AppBody(
                                             identityOpen = true
                                         }),
                                         onGift = { memberId, edit -> act { PendingEditsRepository(pb).send(current.room.id, memberId, edit) } },
-                                        onCloseLocke = { act { repo.close(current.room.id); reload++ } })
+                                        onCloseLocke = { act { repo.close(current.room.id); reload++ } },
+                                        onResetBaseline = { member -> act {
+                                            repo.resetBaseline(current.room.id, member)
+                                            notice = "La próxima subida fijará la nueva base de guardado."
+                                        } },
+                                        onSetAdmin = { member, admin -> act { repo.setAdmin(current.room.id, member, admin); reload++ } },
+                                        onKick = { member -> act { repo.kick(current.room.id, member); reload++ } })
                                 }
                             }
                             SectionTabs(sections, section, { tab = it.ordinal })
@@ -647,7 +702,46 @@ private fun AppBody(
             }
         }
     } }
-    val asking = invite?.takeIf { session != null && playing == null && error == null }
+    val restoreRoom = current?.room
+    val restoreMember = memberId
+    if (showRestore && playing == null && restoreRoom != null && restoreMember != null) {
+        fun dismissRestore() {
+            showRestore = false
+            dismissedConflict = true
+            restoreRom = null
+        }
+        SaveRestoreDialog(
+            conflict = uploadConflict,
+            canPlayWithoutRestoring = restoreRom != null,
+            busy = busy,
+            onCancel = ::dismissRestore,
+            onPlayWithoutRestoring = {
+                restoreRom?.let { openIntegrated(it, restoreMember) }
+                dismissRestore()
+            },
+            onRestore = { act {
+                val path = savePath(restoreMember)
+                val hash = restoreRom
+                pendingSaves[path]?.join()
+                repo.restore(restoreRoom.id, restoreMember, AtomicFile(path))
+                if (roomId == restoreRoom.id && memberId == restoreMember) {
+                    dismissRestore()
+                    if (hash == null) notice = "Guardado restaurado en este dispositivo."
+                    else openIntegrated(hash, restoreMember)
+                }
+            } },
+        )
+    }
+    notice?.let { message ->
+        Dialog(onDismissRequest = { notice = null }) {
+            Column {
+                TextBox(Modifier.fillMaxWidth()) { Text(message, style = gbaText()) }
+                MenuWindow(listOf(MenuOption("ACEPTAR", "dismiss-notice") { notice = null }), Modifier.fillMaxWidth())
+            }
+        }
+    }
+
+    val asking = invite?.takeIf { session != null && playing == null && error == null && !showRestore && notice == null }
     if (asking != null) Dialog(onDismissRequest = { PendingInvite.code.value = null }) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TextBox(Modifier.fillMaxWidth()) { Text("¿Quieres unirte a la sala con el código $asking?", style = gbaText()) }
@@ -658,7 +752,7 @@ private fun AppBody(
         }
     }
     update?.takeIf { session != null && terms == Legal.TERMS_VERSION && it.first.isNewerThan(installed.first) &&
-        asking == null && error == null && (playing == null || settings) }?.let { (release, file) ->
+        asking == null && error == null && !showRestore && notice == null && (playing == null || settings) }?.let { (release, file) ->
         Dialog(onDismissRequest = { update = null }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DialogBox(listOf("Hay versión nueva (${release.versionName}). ¿Actualizar?"), LocalTextSpeed.current, {},

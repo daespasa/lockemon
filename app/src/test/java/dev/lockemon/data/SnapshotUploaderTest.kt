@@ -121,8 +121,8 @@ class SnapshotUploaderTest {
         assertEquals(1, payloads.size)
         assertNull(db.pendingSnapshots().get(pb.endpoint, "user", memberId))
         // El 409 no se traga en silencio: queda un aviso para la UI hasta que se muestra.
-        assertEquals(1, db.pendingSnapshots().conflicts(pb.endpoint, "user").first())
-        db.pendingSnapshots().clearConflicts(pb.endpoint, "user")
-        assertEquals(0, db.pendingSnapshots().conflicts(pb.endpoint, "user").first())
+        assertTrue(db.pendingSnapshots().hasConflict(pb.endpoint, "user", memberId).first())
+        db.pendingSnapshots().clearConflict(pb.endpoint, "user", memberId)
+        assertEquals(false, db.pendingSnapshots().hasConflict(pb.endpoint, "user", memberId).first())
     }
 }

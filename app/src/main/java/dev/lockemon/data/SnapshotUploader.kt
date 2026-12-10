@@ -34,12 +34,12 @@ class PendingSnapshot(
     val saveIndex: Long, val summary: String, val sram: ByteArray,
 )
 
-/** 409: el servidor ya tiene una partida igual o más reciente; se avisa una vez al jugador. */
+/** 409: el servidor tiene una partida igual o más reciente para este miembro. */
 @Entity(tableName = "upload_conflicts", primaryKeys = ["endpoint", "userId", "memberId"])
 class UploadConflict(val endpoint: String, val userId: String, val memberId: String)
 
 const val UPLOAD_CONFLICT_MESSAGE =
-    "Tu partida es más antigua que la del servidor; pide al admin que la reinicie si has reinstalado la app"
+    "La nube tiene un guardado igual o más reciente. Puedes restaurarlo o pedir al admin que reinicie la base de guardado."
 
 @Dao
 interface PendingSnapshotDao {
@@ -56,14 +56,17 @@ interface PendingSnapshotDao {
         AND memberId = :memberId AND saveIndex = :saveIndex""")
     suspend fun acknowledge(endpoint: String, userId: String, memberId: String, saveIndex: Long)
 
+    @Query("DELETE FROM pending_snapshots WHERE endpoint = :endpoint AND userId = :userId AND memberId = :memberId")
+    suspend fun discard(endpoint: String, userId: String, memberId: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun markConflict(conflict: UploadConflict)
 
-    @Query("SELECT COUNT(*) FROM upload_conflicts WHERE endpoint = :endpoint AND userId = :userId")
-    fun conflicts(endpoint: String, userId: String): Flow<Int>
+    @Query("SELECT EXISTS(SELECT 1 FROM upload_conflicts WHERE endpoint = :endpoint AND userId = :userId AND memberId = :memberId)")
+    fun hasConflict(endpoint: String, userId: String, memberId: String): Flow<Boolean>
 
-    @Query("DELETE FROM upload_conflicts WHERE endpoint = :endpoint AND userId = :userId")
-    suspend fun clearConflicts(endpoint: String, userId: String)
+    @Query("DELETE FROM upload_conflicts WHERE endpoint = :endpoint AND userId = :userId AND memberId = :memberId")
+    suspend fun clearConflict(endpoint: String, userId: String, memberId: String)
 }
 
 class SnapshotUploader internal constructor(

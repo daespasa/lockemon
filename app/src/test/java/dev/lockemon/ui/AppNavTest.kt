@@ -10,10 +10,19 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dev.lockemon.data.AuthRepository
 import dev.lockemon.data.Legal
+import dev.lockemon.data.LocalDb
+import dev.lockemon.data.UploadConflict
+import dev.lockemon.game.sram
+import dev.lockemon.gen3.GameVersion
+import dev.lockemon.gen3.SaveReader
+import dev.lockemon.gen3.SaveSummary
+import kotlinx.serialization.json.Json
+import kotlinx.coroutines.runBlocking
 import dev.lockemon.data.PocketBaseClient
 import dev.lockemon.game.LocalGameView
 import dev.lockemon.game.pendingSaves
@@ -45,7 +54,7 @@ import java.util.UUID
 class AppNavTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private val server = "https://lockemon.test"
+    private val server = "https://lockemon-${UUID.randomUUID()}.test"
     private val sha1 = "a".repeat(40)
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
     private val realtime = ByteChannel(autoFlush = true)
@@ -56,6 +65,8 @@ class AppNavTest {
     private var roomMode = ""
     private var worldOnly = false
     @Volatile private var joinedWorld = false
+    @Volatile private var leftRoom = false
+    private var cloudSave: ByteArray? = null
     private lateinit var context: Context
     private lateinit var sessions: android.content.SharedPreferences
 
@@ -75,7 +86,7 @@ class AppNavTest {
                 }
                 "/api/collections/rooms/records" -> {
                     val room = """{"id":"room1","name":"Los Cracks","game":"emerald-es","owner":"user1","admins":["$roomAdmin"],"rom_sha1":"$sha1","graveyard_box":14,"invite_code":"ABC123","mode":"$roomMode"}"""
-                    respond(if (worldOnly && !joinedWorld) page() else page(room), headers = json)
+                    respond(if (leftRoom || (worldOnly && !joinedWorld)) page() else page(room), headers = json)
                 }
                 "/api/lockemon/world" -> respond("""{"rooms":[{"id":"room1","name":"Los Cracks","emblem":"wave"}]}""", headers = json)
                 "/api/lockemon/world/room1/join" -> {
@@ -84,7 +95,19 @@ class AppNavTest {
                 }
                 "/api/collections/members/records" -> respond(page(
                     """{"id":"member1","user":"user1","badges":0,"expand":{"user":{"name":"Rojo","color":"#3E7A34"}}}"""), headers = json)
-                "/api/collections/snapshots/records", "/api/collections/events/records",
+                "/api/lockemon/rooms/room1/backup" -> cloudSave?.let {
+                    respond(it, headers = headersOf("X-Lockemon-Save-Index", "2"))
+                } ?: respond("{}", HttpStatusCode.NotFound, json)
+                "/api/lockemon/rooms/room1/leave" -> {
+                    leftRoom = true
+                    respond("""{"ok":true}""", headers = json)
+                }
+                "/api/collections/snapshots/records" -> {
+                    val summary = cloudSave?.let { checkNotNull(SaveReader.read(it, GameVersion.EMERALD_ES) { dev.lockemon.gen3.GrowthRate.MEDIUM_FAST }) }
+                    respond(if (summary == null) page() else
+                        page("""{"id":"snap1","member":"member1","summary":${Json.encodeToString(SaveSummary.serializer(), summary)}}"""), headers = json)
+                }
+                "/api/collections/events/records",
                 "/api/collections/pending_edits/records" -> respond(page(), headers = json)
                 // Tiempo real: la conexión queda abierta sin eventos.
                 "/api/lockemon/join" -> if (joinOk) respond("""{"room":"room1","member":"member1"}""", headers = json)
@@ -159,6 +182,49 @@ class AppNavTest {
     }
 
     @Test
+    fun uploadConflictOffersRestorationInItsRoom() {
+        val queue = LocalDb.open(context).pendingSnapshots()
+        runBlocking { queue.markConflict(UploadConflict(server, "user1", "member1")) }
+        try {
+            openRoom()
+            waitFor(hasTestTag("menu-restore-save"))
+            compose.onNodeWithTag("menu-restore-save").assertWidthIsAtLeast(44.dp).assertHeightIsAtLeast(44.dp).assertHasClickAction()
+            compose.onNodeWithTag("menu-cancel-restore").performClick()
+            compose.onNodeWithTag("menu-restore-save").assertDoesNotExist()
+        } finally {
+            runBlocking { queue.clearConflict(server, "user1", "member1") }
+        }
+    }
+
+    @Test
+    fun missingLocalSaveRestoresCloudSramBeforeOpeningEmulator() {
+        val bytes = sram(2)
+        cloudSave = bytes
+        val serverKey = UUID.nameUUIDFromBytes(server.toByteArray())
+        val save = File(context.filesDir, "saves/$serverKey/member1.sav")
+        openRoom()
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("menu")
+        compose.onNodeWithTag("menu-play").performClick()
+        waitFor(hasTestTag("menu-restore-save"))
+        assertFalse(save.exists())
+        compose.onNodeWithTag("menu-restore-save").performClick()
+        waitFor(hasTestTag("dpad"))
+        org.junit.Assert.assertArrayEquals(bytes, save.readBytes())
+    }
+
+    @Test
+    fun regularMemberLeavesFromOptionsAndRefreshesRoomList() {
+        roomAdmin = "another-user"
+        openRoom()
+        compose.onNodeWithTag("menu-options").performClick()
+        compose.onNodeWithTag("option-leave-room").performScrollTo().performClick()
+        assertFalse(leftRoom)
+        compose.onNodeWithTag("menu-confirm-leave-room").assertWidthIsAtLeast(44.dp).assertHeightIsAtLeast(44.dp).performClick()
+        waitFor(hasText("EXPLORAR EL MUNDO"))
+        compose.onNodeWithTag("room-room1").assertDoesNotExist()
+    }
+
+    @Test
     fun roomTabsExposeRewardsAndAdminActions() {
         openRoom()
         compose.onNodeWithTag("profile-avatar").assertExists()
@@ -167,7 +233,9 @@ class AppNavTest {
         compose.onNodeWithTag("tab-ADMIN").performClick()
         compose.onNodeWithTag("admin-rules").assertExists()
         compose.onNodeWithTag("admin-close").assertExists()
-        compose.onNodeWithTag("admin-gift-member1").assertExists()
+        compose.onNodeWithTag("admin-member-member1").performClick()
+        compose.onNodeWithTag("menu-admin-gift-member1").assertExists()
+        compose.onNodeWithTag("menu-admin-reset").assertExists()
     }
 
     @Test
@@ -280,8 +348,15 @@ class AppNavTest {
         }
     }
 
-    private fun waitFor(matcher: SemanticsMatcher) =
-        compose.waitUntil(10_000) { compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitFor(matcher: SemanticsMatcher) {
+        try {
+            compose.waitUntil(10_000) { compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        } catch (e: ComposeTimeoutException) {
+            val roots = compose.onAllNodes(isRoot())
+            val trees = roots.fetchSemanticsNodes().indices.joinToString("\n") { roots[it].printToString() }
+            throw AssertionError("Esperando ${matcher.description}\n$trees", e)
+        }
+    }
 
     private fun back() {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }

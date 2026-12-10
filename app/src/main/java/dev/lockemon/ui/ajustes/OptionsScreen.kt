@@ -29,6 +29,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import dev.lockemon.data.ButtonSize
 import dev.lockemon.data.GameOptions
 import dev.lockemon.data.nextSpeed
@@ -58,6 +59,7 @@ private const val SERVER = 1
 private const val CONFIRM = 2
 private const val CLOSE_LOCKE = 3
 private const val EMULATOR = 4
+private const val LEAVE_ROOM = 5
 
 /**
  * OPCIONES como en Esmeralda: etiqueta a la izquierda, valor a la derecha y cursor ▶. Cruceta
@@ -74,6 +76,7 @@ fun OptionsScreen(
     onEmulatorChange: ((String?, () -> Unit) -> Unit)? = null,
     onLegal: () -> Unit = {},
     onVersion: () -> Unit = {},
+    onLeaveRoom: (() -> Unit)? = null,
 ) {
     var mode by rememberSaveable { mutableIntStateOf(LIST) }
     var cursor by rememberSaveable { mutableIntStateOf(0) }
@@ -106,6 +109,7 @@ fun OptionsScreen(
         onEmulatorChange?.let { OptionRow("emulator", "EMULADOR") { mode = EMULATOR } },
         onRules?.let { OptionRow("rules", "REGLAMENTO DEL LOCKE", act = it) },
         onClose?.let { OptionRow("close", "CERRAR EL LOCKE") { mode = CLOSE_LOCKE } },
+        onLeaveRoom?.let { OptionRow("leave-room", "SALIR DE LA SALA") { mode = LEAVE_ROOM } },
         OptionRow("back", "SALIR", act = onBack),
     )
     val focus = remember { FocusRequester() }
@@ -137,6 +141,20 @@ fun OptionsScreen(
                 DialogBox(listOf("¿Seguro que quieres cerrar sesión?"), LocalTextSpeed.current, {},
                     requestFocusOnStart = false)
                 ChoiceMenu(listOf("SÍ", "NO"), { if (it == 0) onLogout() else mode = LIST }, initial = 1)
+            }
+            LEAVE_ROOM -> Dialog(onDismissRequest = { mode = LIST }) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextBox(Modifier.fillMaxWidth()) {
+                        Text("¿Salir de la sala? Se borrarán tu respaldo en la nube y tus eventos en esta sala.", style = gbaText())
+                    }
+                    MenuWindow(listOf(
+                        MenuOption("VOLVER", "cancel-leave-room") { mode = LIST },
+                        MenuOption("SALIR DE LA SALA", "confirm-leave-room") {
+                            mode = LIST
+                            onLeaveRoom?.invoke()
+                        },
+                    ), modifier = Modifier.fillMaxWidth(), requestFocusOnStart = true)
+                }
             }
             CLOSE_LOCKE -> {
                 DialogBox(listOf("¿Cerrar el locke? Se queda la clasificación de ahora."), LocalTextSpeed.current, {},
