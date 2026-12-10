@@ -14,7 +14,7 @@ www.lockemon.es {
 lockemon.es {
 	handle /.well-known/assetlinks.json {
 		header Content-Type application/json
-		respond `[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"dev.lockemon","sha256_cert_fingerprints":["CC:9F:FD:61:79:4F:58:4E:3A:4F:27:15:12:37:F8:64:37:F3:C5:E5:2B:40:48:33:15:CE:10:45:56:6D:24:09"]}}]` 200
+		respond `[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"dev.lockemon","sha256_cert_fingerprints":["CC:9F:FD:61:79:4F:58:4E:3A:4F:27:15:12:37:F8:64:37:F3:C5:E5:2B:40:48:33:15:CE:10:45:56:6D:24:09","BB:6C:FE:5D:6E:64:4E:32:25:77:32:DC:B3:54:91:2F:DE:52:27:AD:50:13:DD:E5:B3:B6:2C:CE:AF:E6:2D:25"]}}]` 200
 	}
 	handle /s/* {
 		header Content-Type "text/html; charset=utf-8"

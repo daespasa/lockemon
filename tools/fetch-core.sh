@@ -3,14 +3,14 @@
 #
 # Source: https://buildbot.libretro.com/nightly/android/latest/<abi>/mgba_libretro_android.so.zip
 # The URL is a rolling "latest" nightly, so integrity is enforced by the pinned SHA-256 of the
-# extracted .so (pins taken 2026-12-01). When upstream publishes a new build the check fails
+# extracted .so (pins taken 2026-12-10). When upstream publishes a new build the check fails
 # on purpose. To update the pins: download each zip, unzip the .so, inspect it, run
 # `sha256sum` on it, replace the hashes below and the date above, and re-run this script.
 set -euo pipefail
 
 declare -A SHA256=(
-    [arm64-v8a]=b5a6ed40ede735ea7f1d56916f4ceed8c2aabe4d481fe3383ae2b5e5485b6545
-    [x86_64]=946c8d859ccf1391c2bfbbc23aef8b7a27870425b0b8e689fbb30dbd3d2927e1
+    [arm64-v8a]=a1ff030b245016dea59a8cb56d56d7810491af07bc11a1b20ac4dce2908194be
+    [x86_64]=712643e18990e6e9d8e4d61b2444f89567a4a2aeb1f4faed7cfb6cc77ca8a8b2
 )
 declare -A MACHINE=([arm64-v8a]=AArch64 [x86_64]="X86-64")
 
