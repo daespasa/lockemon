@@ -24,12 +24,17 @@ function verifyUploadedProgress(snapshot, summary) {
   }
 }
 
-function readPreviousProgress(app, snapshot) {
+function readStoredSave(app, snapshot) {
   const sav = snapshot.getString("sav");
   if (!sav) return null;
   const filesystem = app.newFilesystem();
   try {
-    return readProgress(() => filesystem.getReader(snapshot.baseFilesPath() + "/" + sav));
+    const reader = filesystem.getReader(snapshot.baseFilesPath() + "/" + sav);
+    try {
+      return toBytes(reader, MAX_SAVE_SIZE + 1);
+    } finally {
+      reader.close();
+    }
   } catch (error) {
     // Solo se considera no comprobable un archivo antiguo ausente. Un fallo de
     // almacenamiento debe detener el guardado y dejar que el móvil lo reintente.
@@ -40,4 +45,9 @@ function readPreviousProgress(app, snapshot) {
   }
 }
 
-module.exports = { verifyUploadedProgress, readPreviousProgress };
+function readPreviousProgress(app, snapshot) {
+  const bytes = readStoredSave(app, snapshot);
+  return bytes ? readEmeraldProgress(bytes) : null;
+}
+
+module.exports = { verifyUploadedProgress, readPreviousProgress, readStoredSave };

@@ -7,8 +7,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from contextvars import ContextVar
 
 BASE = os.environ.get("LOCKEMON_API", "http://localhost:8090")
+TEST_IP = ContextVar("test_ip", default=None)
 
 
 def _env(name):
@@ -24,6 +26,8 @@ def _env(name):
 
 def call(method, path, body=None, token=None):
     req = urllib.request.Request(BASE + path, method=method)
+    if TEST_IP.get():
+        req.add_header("X-Forwarded-For", TEST_IP.get())
     if token:
         req.add_header("Authorization", token)
     data = None
@@ -78,6 +82,8 @@ def send_snapshot(token, member, summary, sav=None):
     req = urllib.request.Request(BASE + "/api/collections/snapshots/records", body, method="POST",
                                  headers={"Authorization": token,
                                           "Content-Type": "multipart/form-data; boundary=" + boundary})
+    if TEST_IP.get():
+        req.add_header("X-Forwarded-For", TEST_IP.get())
     try:
         with urllib.request.urlopen(req) as r:
             return r.status, json.loads(r.read())
@@ -94,6 +100,9 @@ class ApiTest(unittest.TestCase):
         cls.admin = r["token"]
 
     def setUp(self):
+        # Una IP por caso evita agotar cupos entre pruebas y permite probar el límite dentro de un caso.
+        ip = TEST_IP.set(f"2001:db8:{uuid.uuid4().int & 0xffff:x}:{uuid.uuid4().int & 0xffff:x}::1")
+        self.addCleanup(TEST_IP.reset, ip)
         self.created = []  # (collection, id), borrado en orden inverso
         self.addCleanup(self._cleanup)
 
@@ -219,6 +228,83 @@ class ApiTest(unittest.TestCase):
         self.assertIn(get(url + "?token=" + peer_file["token"]), (403, 404))
         _, t = call("POST", "/api/files/token", {}, tok)
         self.assertEqual(get(url + "?token=" + t["token"]), 200)
+
+    def test_backup_is_latest_readable_and_private(self):
+        _, owner, room = self.room_via_api()
+        _, peer, _ = self.join_room(room["room"])
+        _, outsider = self.user()
+        path = f"/api/lockemon/rooms/{room['room']}/backup"
+        self.upload(owner, room["member"], self.summary())
+        latest = self.upload(owner, room["member"], self.summary())
+        broken = self.upload(owner, room["member"], self.summary())
+        status, _ = call("PATCH", f"/api/collections/snapshots/records/{broken['id']}", {"sav": ""}, self.admin)
+        self.assertEqual(status, 200)
+        request = urllib.request.Request(BASE + path, headers={"Authorization": owner})
+        with urllib.request.urlopen(request) as response:
+            self.assertEqual(response.headers["X-Lockemon-Save-Index"], "2")
+            self.assertEqual(response.headers["X-Lockemon-Save-Created"], latest["created"])
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            self.assertEqual(response.read(), emerald_sav({"saveIndex": 2}))
+        self.assertEqual(call("GET", path, token=peer)[0], 404)
+        self.assertEqual(call("GET", path, token=outsider)[0], 403)
+
+    def test_manage_members_preserves_admin_and_checks_permissions(self):
+        u, owner, room = self.room_via_api()
+        peer_user, peer, member = self.join_room(room["room"])
+        _, outsider = self.user()
+        path = f"/api/lockemon/rooms/{room['room']}"
+        reset = f"{path}/members/{member}/reset-baseline"
+        self.assertEqual(call("POST", reset, {}, peer)[0], 403)
+        self.assertEqual(call("POST", reset, {}, outsider)[0], 403)
+        self.assertEqual(call("POST", reset, {}, owner)[0], 200)
+        self.assertEqual(call("POST", reset, {}, owner)[0], 200)
+        _, other_member = self.room_with_member(peer_user)
+        foreign = other_member["id"]
+        self.assertEqual(call("POST", f"{path}/members/{foreign}/reset-baseline", {}, owner)[0], 404)
+        self.assertEqual(call("POST", path + "/admins", {"member": foreign, "admin": True}, owner)[0], 404)
+        self.assertEqual(call("POST", path + "/admins", {"member": room["member"], "admin": False}, owner)[0], 409)
+        self.assertTrue(self.get("members", member)["reset_baseline"])
+        self.assertEqual(call("POST", path + "/leave", {}, owner)[0], 409)
+        self.assertEqual(call("POST", path + "/kick", {"member": room["member"]}, owner)[0], 409)
+        promote = {"member": member, "admin": True}
+        self.assertEqual(call("POST", path + "/admins", promote, peer)[0], 403)
+        for _ in range(2):
+            self.assertEqual(call("POST", path + "/admins", promote, owner)[0], 200)
+        self.assertCountEqual(self.get("rooms", room["room"])["admins"], [u["id"], peer_user["id"]])
+        self.assertEqual(call("POST", path + "/admins", {"member": member, "admin": False}, owner)[0], 200)
+        self.assertEqual(self.get("rooms", room["room"])["admins"], [u["id"]])
+        self.assertEqual(call("POST", path + "/admins", promote, owner)[0], 200)
+        for _ in range(2):
+            self.assertEqual(call("POST", path + "/leave", {}, owner)[0], 200)
+        remaining = self.get("rooms", room["room"])
+        self.assertEqual(remaining["owner"], peer_user["id"])
+        self.assertEqual(remaining["admins"], [peer_user["id"]])
+
+    def test_kick_revokes_membership_and_removes_admin(self):
+        _, owner, room = self.room_via_api()
+        _, peer, member = self.join_room(room["room"])
+        path = f"/api/lockemon/rooms/{room['room']}"
+        self.assertEqual(call("POST", path + "/admins", {"member": member, "admin": True}, owner)[0], 200)
+        for _ in range(2):
+            self.assertEqual(call("POST", path + "/kick", {"member": member}, owner)[0], 200)
+        self.assertEqual(call("GET", path + "/backup", token=peer)[0], 403)
+        self.assertEqual(len(self.get("rooms", room["room"])["admins"]), 1)
+
+    def test_leaving_solo_closes_room_and_keeps_career_history(self):
+        user, owner = self.user()
+        status, room = call("POST", "/api/lockemon/rooms",
+                            {"name": "Solo", "rom_sha1": "a" * 40, "mode": "solo"}, owner)
+        self.assertEqual(status, 200, room)
+        self.created.append(("rooms", room["room"]))
+        path = f"/api/lockemon/rooms/{room['room']}"
+        self.upload(owner, room["member"], self.summary(badges=1))
+        for _ in range(2):
+            self.assertEqual(call("POST", path + "/leave", {}, owner)[0], 200)
+        self.assertEqual(self.get("rooms", room["room"])["status"], "finished")
+        self.assertEqual(call("GET", path + "/backup", token=owner)[0], 403)
+        status, history = call("GET", f"/api/collections/locke_history/records?filter=user='{user['id']}'", token=owner)
+        self.assertEqual(status, 200, history)
+        self.assertEqual([(h["member"], h["badges"]) for h in history["items"]], [("", 1)])
 
     def test_client_cannot_create_events(self):
         u, tok = self.user()

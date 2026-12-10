@@ -234,3 +234,25 @@ onRecordCreateExecute((e) => {
     }
   });
 }, "snapshots");
+
+routerAdd("GET", "/api/lockemon/rooms/{id}/backup", (e) => {
+  const { findMembership } = require(`${__hooks}/lib/members.js`);
+  const { readStoredSave } = require(`${__hooks}/lib/snapshot_progress.js`);
+  const { readEmeraldProgress } = require(`${__hooks}/lib/emerald_progress.js`);
+  const member = findMembership(e.app, e.request.pathValue("id"), e.auth.id);
+  if (!member) throw new ForbiddenError("Solo puedes descargar tu propio guardado");
+
+  const snapshots = e.app.findRecordsByFilter("snapshots", "member = {:m} && sav != ''",
+    "-@rowid", 10, 0, { m: member.id });
+  for (const snapshot of snapshots) {
+    const bytes = readStoredSave(e.app, snapshot);
+    const progress = bytes && readEmeraldProgress(bytes);
+    if (!progress) continue;
+    const headers = e.response.header();
+    headers.set("Cache-Control", "no-store");
+    headers.set("X-Lockemon-Save-Index", String(progress.saveIndex));
+    headers.set("X-Lockemon-Save-Created", snapshot.getString("created"));
+    return e.blob(200, "application/octet-stream", bytes);
+  }
+  throw new NotFoundError("No hay ningún guardado en la nube");
+}, $apis.requireAuth());

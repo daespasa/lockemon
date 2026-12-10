@@ -63,3 +63,12 @@ routerAdd("GET", "/api/lockemon/world", (e) => {
     next: rooms.length > limit ? page[limit - 1].id : null,
   });
 }, $apis.requireAuth());
+
+routerAdd("POST", "/api/lockemon/rooms/{id}/members/{memberId}/reset-baseline", (e) =>
+  require(`${__hooks}/lib/member_actions.js`).memberAction(e, "reset"), $apis.requireAuth());
+routerAdd("POST", "/api/lockemon/rooms/{id}/admins", (e) =>
+  require(`${__hooks}/lib/member_actions.js`).memberAction(e, "admins"), $apis.requireAuth());
+routerAdd("POST", "/api/lockemon/rooms/{id}/kick", (e) =>
+  require(`${__hooks}/lib/member_actions.js`).memberAction(e, "kick"), $apis.requireAuth());
+routerAdd("POST", "/api/lockemon/rooms/{id}/leave", (e) =>
+  require(`${__hooks}/lib/member_actions.js`).memberAction(e, "leave"), $apis.requireAuth());
