@@ -84,8 +84,12 @@ private const val CloudCycleMs = 120_000
  * no se repite el título: mientras se lee la sesión solo se ve el color de fondo.
  */
 @Composable
-fun TitleGate(signedIn: Boolean?, welcome: @Composable (exit: () -> Unit) -> Unit, rooms: @Composable () -> Unit) {
-    var started by rememberSaveable { mutableStateOf(false) }
+fun TitleGate(
+    signedIn: Boolean?, welcome: @Composable (exit: () -> Unit) -> Unit,
+    startImmediately: Boolean = false, rooms: @Composable () -> Unit,
+) {
+    var started by rememberSaveable { mutableStateOf(startImmediately) }
+    LaunchedEffect(startImmediately) { if (startImmediately) started = true }
     when {
         !started -> TitleScreen { started = true }
         signedIn == null -> Box(Modifier.fillMaxSize().background(TextShade).testTag("restoring"))

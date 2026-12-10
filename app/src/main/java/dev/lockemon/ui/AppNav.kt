@@ -18,6 +18,7 @@ import dev.lockemon.ui.entrenador.TrainerScreen
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -41,6 +42,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import dev.lockemon.data.*
+import dev.lockemon.push.*
 import dev.lockemon.gen3.EmeraldRandomizer
 import dev.lockemon.gen3.GameData
 import dev.lockemon.game.ZxGameData
@@ -82,24 +84,28 @@ import io.ktor.client.engine.okhttp.OkHttp
 import java.io.File
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
 
 /** [engine] y [accounts] se sustituyen en las pruebas por un servidor y unas credenciales falsos. */
 @Composable
 fun AppNav(
     engine: () -> HttpClientEngine = { OkHttp.create() },
     accounts: (PocketBaseClient, Context) -> AuthRepository = ::AuthRepository,
+    pushDevice: ((Context) -> PushDevice)? = null,
 ) {
     val context = LocalContext.current.applicationContext
     val store = remember { OptionsStore(context.optionsDataStore) }
-    val options by store.options.collectAsState(GameOptions())
-    ProvideGameOptions(options) { AppBody(options, store, engine, accounts) }
+    val storedOptions by store.options.collectAsState(initial = null)
+    val options = storedOptions ?: GameOptions()
+    val push = remember(context, pushDevice) { pushDevice?.invoke(context) ?: FirebasePushDevice(context) }
+    ProvideGameOptions(options) { AppBody(options, storedOptions != null, store, engine, accounts, push) }
 }
 
 
 @Composable
 private fun AppBody(
-    options: GameOptions, store: OptionsStore,
-    engine: () -> HttpClientEngine, accounts: (PocketBaseClient, Context) -> AuthRepository,
+    options: GameOptions, optionsLoaded: Boolean, store: OptionsStore,
+    engine: () -> HttpClientEngine, accounts: (PocketBaseClient, Context) -> AuthRepository, push: PushDevice,
 ) {
     val context = LocalContext.current.applicationContext
     val prefs = remember { context.getSharedPreferences("connection", 0) }
@@ -268,6 +274,53 @@ private fun AppBody(
         if (uploadConflict && playing == null && !dismissedConflict) showRestore = true
         if (!uploadConflict) dismissedConflict = false
     }
+    val pushRoom by PendingPushRoom.room.collectAsState()
+    LaunchedEffect(pushRoom, session, terms, playing) {
+        val requested = pushRoom ?: return@LaunchedEffect
+        if (session != null && terms == Legal.TERMS_VERSION && playing == null) {
+            profileId = null
+            settings = false
+            rulesOpen = false
+            identityOpen = false
+            credits = false
+            legal = false
+            versionOpen = false
+            worldOpen = false
+            roomId = requested
+            tab = Section.DIARIO.ordinal
+            PendingPushRoom.room.compareAndSet(requested, null)
+        }
+    }
+
+    var pushAllowed by remember { mutableStateOf(pushPermissionGranted(context)) }
+    var askPush by rememberSaveable { mutableStateOf(false) }
+    val pushPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        pushAllowed = granted
+    }
+    LaunchedEffect(memberId, optionsLoaded, options.notifications, pushAllowed, push.available) {
+        if (memberId != null && optionsLoaded && options.notifications && push.available && !pushAllowed &&
+            !prefs.getBoolean("asked-push-permission", false)) {
+            prefs.edit().putBoolean("asked-push-permission", true).apply()
+            askPush = true
+        }
+    }
+    LaunchedEffect(pb, session?.userId, terms, optionsLoaded, options.notifications, pushAllowed, push.available) {
+        if (session == null || terms != Legal.TERMS_VERSION || !optionsLoaded || !push.available) return@LaunchedEffect
+        try {
+            withTimeout(10_000) {
+                pushRegistrationLock.withLock {
+                    if (options.notifications && pushAllowed) syncPushDevice(pb, push, enabled = true)
+                    else revokePushDevice(pb, push)
+                }
+            }
+        } catch (_: TimeoutCancellationException) {
+            android.util.Log.w("LockemonPush", "No se pudo sincronizar el dispositivo a tiempo")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            android.util.Log.w("LockemonPush", "No se pudo sincronizar el dispositivo")
+        }
+    }
     LaunchedEffect(pb, session, roomId, playing, reload) {
         val user = session ?: return@LaunchedEffect
         val id = roomId
@@ -363,7 +416,15 @@ private fun AppBody(
     }
     // Cierra la sesión; con otra dirección, cambia también de servidor.
     fun signOut(url: String) = act {
-        auth.logout()
+        pushRegistrationLock.withLock {
+            try {
+                revokePushDevice(pb, push)
+            } catch (e: Exception) {
+                if (e is CancellationException && e !is TimeoutCancellationException) throw e
+                android.util.Log.w("LockemonPush", "No se pudo retirar el dispositivo al cerrar sesión")
+            }
+            auth.logout()
+        }
         session = null; terms = null; playing = null; settings = false; credits = false; legal = false; roomId = null
         profileId = null; rulesOpen = false; update = null
         versionOpen = false; worldOpen = false; identityOpen = false
@@ -416,7 +477,7 @@ private fun AppBody(
             onDone = { session = welcomed; roomId = null; playing = null },
             onExit = exit,
         )
-    }) { if (session != null && terms != null && terms != Legal.TERMS_VERSION) {
+    }, startImmediately = pushRoom != null) { if (session != null && terms != null && terms != Legal.TERMS_VERSION) {
         AppPage(busy, GbaMenuSky) {
             TermsGate(onAccept = { act { pb.acceptTerms(); terms = Legal.TERMS_VERSION } }, onLogout = { leave(pb.endpoint) })
         }
@@ -713,6 +774,20 @@ private fun AppBody(
             }
         }
     } }
+    if (askPush && session != null && playing == null) Dialog(onDismissRequest = { askPush = false }) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextBox(Modifier.fillMaxWidth()) {
+                Text("¿Quieres enterarte cuando tus amigos capturen, caigan o ganen medallas?", style = gbaText())
+            }
+            MenuWindow(listOf(
+                MenuOption("AHORA NO", "skip-push") { askPush = false },
+                MenuOption("ACTIVAR AVISOS", "allow-push") {
+                    askPush = false
+                    if (android.os.Build.VERSION.SDK_INT >= 33) pushPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                },
+            ), modifier = Modifier.fillMaxWidth(), requestFocusOnStart = true)
+        }
+    }
     val restoreRoom = current?.room
     val restoreMember = memberId
     if (showRestore && playing == null && restoreRoom != null && restoreMember != null) {

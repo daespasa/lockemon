@@ -29,3 +29,7 @@ __pycache__/
 *.srm
 *.sav.*
 pb_data/
+
+# Configuración de Firebase entregada por el propietario
+/app/google-services.json
+fcm-service-account.json

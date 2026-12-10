@@ -100,6 +100,8 @@ fun OptionsScreen(
         }, step = { d -> onChange { o -> o.copy(buttons = enumValues<ButtonSize>().cycle(o.buttons, d)) } }, act = {}),
         OptionRow("vibration", "VIBRACIÓN", yesNo(options.vibration),
             toggle = options.vibration, step = { onChange { o -> o.copy(vibration = !o.vibration) } }, act = {}),
+        OptionRow("notifications", "AVISOS", yesNo(options.notifications), toggle = options.notifications,
+            step = { onChange { o -> o.copy(notifications = !o.notifications) } }, act = {}),
         OptionRow("server", "SERVIDOR") { mode = SERVER },
         OptionRow("credits", "CRÉDITOS", act = onCredits),
         OptionRow("legal", "LEGAL", act = onLegal),

@@ -1,3 +1,10 @@
+buildscript {
+    if (project.file("google-services.json").isFile) {
+        repositories { google(); mavenCentral() }
+        dependencies { classpath("com.google.gms:google-services:4.4.2") }
+    }
+}
+
 plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.serialization)
@@ -6,6 +13,8 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
+
+if (file("google-services.json").isFile) apply(plugin = "com.google.gms.google-services")
 
 kotlin { jvmToolchain(17) }
 
@@ -66,6 +75,7 @@ dependencies {
     implementation(libs.libretrodroid)
     implementation(libs.zxing.core)
     implementation(libs.code.scanner)
+    implementation(libs.firebase.messaging)
     implementation(libs.work.runtime)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)

@@ -247,6 +247,10 @@ class PocketBaseClient internal constructor(
         http.patch(endpoint + path) { authenticate(); jsonBody(body) }.objectBody()
     }
 
+    internal suspend fun delete(path: String): Unit = withContext(Dispatchers.IO) {
+        http.delete(endpoint + path) { authenticate() }.checkStatus()
+    }
+
     fun subscribe(topics: List<String>): Flow<RealtimeEvent> = flow {
         val backoff = Backoff(sleep)
         emitAll(connect(topics, backoff).retryWithBackoff(backoff))

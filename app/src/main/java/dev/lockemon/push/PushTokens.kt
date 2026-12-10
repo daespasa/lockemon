@@ -1,0 +1,85 @@
+package dev.lockemon.push
+
+import android.content.Intent
+import dev.lockemon.data.PocketBaseClient
+import dev.lockemon.data.PocketBaseException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+private val tokenPattern = Regex("[A-Za-z0-9_:-]{1,4096}")
+private val recordId = Regex("[a-z0-9]{1,15}")
+internal const val ROOM_EXTRA = "room"
+
+object PendingPushRoom {
+    internal val room = MutableStateFlow<String?>(null)
+
+    internal fun accept(intent: Intent?) {
+        val id = intent?.getStringExtra(ROOM_EXTRA)?.takeIf(recordId::matches) ?: return
+        room.value = id
+        intent.removeExtra(ROOM_EXTRA)
+    }
+}
+
+class PushTokens(private val pb: PocketBaseClient) {
+    @Serializable
+    private data class TokenRecord(val id: String)
+
+    private suspend fun records(token: String): List<TokenRecord> {
+        require(tokenPattern.matches(token))
+        return pb.list("push_tokens", "token = '$token'", TokenRecord.serializer())
+    }
+
+    suspend fun register(userId: String, token: String) {
+        require(pb.session?.userId == userId && tokenPattern.matches(token))
+        try {
+            pb.create("push_tokens", buildJsonObject { put("user", userId); put("token", token) })
+        } catch (e: PocketBaseException) {
+            if (e.status != 400 || records(token).isEmpty()) throw e
+        }
+    }
+
+    suspend fun unregister(token: String) {
+        for ((id) in records(token)) {
+            require(recordId.matches(id))
+            try {
+                pb.delete("/api/collections/push_tokens/records/$id")
+            } catch (e: PocketBaseException) {
+                if (e.status != 404) throw e
+            }
+        }
+    }
+}
+
+interface PushDevice {
+    val available: Boolean
+    fun autoInit(enabled: Boolean)
+    suspend fun token(): String?
+    suspend fun invalidate()
+}
+
+internal val pushRegistrationLock = Mutex()
+
+internal suspend fun syncPushDevice(pb: PocketBaseClient, device: PushDevice, enabled: Boolean) {
+    val userId = pb.session?.userId ?: return
+    if (!device.available) return
+    device.autoInit(enabled)
+    val token = device.token() ?: return
+    val tokens = PushTokens(pb)
+    if (enabled) tokens.register(userId, token) else tokens.unregister(token)
+}
+
+internal suspend fun revokePushDevice(pb: PocketBaseClient, device: PushDevice) {
+    if (!device.available) return
+    try {
+        withTimeout(5_000) { syncPushDevice(pb, device, enabled = false) }
+    } catch (e: Exception) {
+        if (e is CancellationException && e !is TimeoutCancellationException) throw e
+        withTimeout(5_000) { device.invalidate() }
+    }
+}

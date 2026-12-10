@@ -21,6 +21,8 @@ import dev.lockemon.game.sram
 import dev.lockemon.gen3.GameVersion
 import dev.lockemon.gen3.SaveReader
 import dev.lockemon.gen3.SaveSummary
+import dev.lockemon.push.PushDevice
+import dev.lockemon.push.PendingPushRoom
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.runBlocking
 import dev.lockemon.data.PocketBaseClient
@@ -71,6 +73,8 @@ class AppNavTest {
     @Volatile private var realtimeSubscribed = false
     private var emitLeaveEvent = false
     private var cloudSave: ByteArray? = null
+    private var testPush: PushDevice? = null
+    @Volatile private var pushRegistered = false
     private lateinit var context: Context
     private lateinit var sessions: android.content.SharedPreferences
 
@@ -80,6 +84,14 @@ class AppNavTest {
     private val engine = {
         MockEngine { request ->
             when (request.url.encodedPath) {
+                "/api/collections/push_tokens/records" -> when (request.method) {
+                    HttpMethod.Post -> { pushRegistered = true; respond("{}", headers = json) }
+                    else -> respond(if (pushRegistered) page("""{"id":"pushtoken1"}""") else page(), headers = json)
+                }
+                "/api/collections/push_tokens/records/pushtoken1" -> {
+                    pushRegistered = false
+                    respond("", HttpStatusCode.NoContent)
+                }
                 "/api/collections/users/auth-with-password" -> respond(
                     """{"token":"nuevo","record":{"id":"user1","terms_version":"$userTerms"}}""", headers = json)
                 "/api/collections/users/auth-refresh" -> respond(
@@ -141,8 +153,50 @@ class AppNavTest {
     @After
     fun tearDown() {
         realtime.cancel(null)
+        PendingPushRoom.room.value = null
         pendingSaves.clear()
         PendingInvite.code.value = null
+    }
+
+    @Test
+    fun notificationIntentOpensRoom() {
+        PendingPushRoom.accept(Intent().putExtra("room", "room1"))
+        compose.setContent(content())
+        waitFor(hasTestTag("tag-code"))
+        assertNull(PendingPushRoom.room.value)
+    }
+
+    private fun enableTestPush() {
+        testPush = object : PushDevice {
+            override val available = true
+            override fun autoInit(enabled: Boolean) = Unit
+            override suspend fun token() = "fake-device"
+            override suspend fun invalidate() = Unit
+        }
+    }
+
+    @Test
+    fun logoutUnregistersToken() {
+        enableTestPush()
+        openRoom()
+        compose.waitUntil(10_000) { pushRegistered }
+        compose.onNodeWithTag("menu-options").performClick()
+        compose.onNodeWithTag("option-logout").performScrollTo().performClick()
+        compose.onNodeWithTag("choice-0").performClick()
+        compose.waitUntil(10_000) { !pushRegistered && sessions.getString("$server/token", null) == null }
+    }
+
+    @Test
+    fun notificationsOffUnregistersAndOnRegistersAgain() {
+        enableTestPush()
+        openRoom()
+        compose.waitUntil(10_000) { pushRegistered }
+        compose.onNodeWithTag("menu-options").performClick()
+        val notifications = compose.onNodeWithTag("option-notifications")
+        notifications.performScrollTo().performClick()
+        compose.waitUntil(10_000) { !pushRegistered }
+        notifications.performClick()
+        compose.waitUntil(10_000) { pushRegistered }
     }
 
     @Test
@@ -376,7 +430,8 @@ class AppNavTest {
 
     private fun content(): @Composable () -> Unit = {
         CompositionLocalProvider(LocalGameView provides { _, _ -> throw UnsatisfiedLinkError("sin núcleo en las pruebas") }) {
-            AppNav({ engine() }, { pb: PocketBaseClient, _: Context -> AuthRepository(pb) { sessions } })
+            AppNav({ engine() }, { pb: PocketBaseClient, _: Context -> AuthRepository(pb) { sessions } },
+                pushDevice = testPush?.let { device -> { _: Context -> device } })
         }
     }
 

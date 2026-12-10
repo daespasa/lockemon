@@ -11,6 +11,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.material3.Surface
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dev.lockemon.game.GamepadInput
+import dev.lockemon.push.PendingPushRoom
+import dev.lockemon.push.createPushChannel
 import dev.lockemon.ui.AppNav
 import dev.lockemon.ui.theme.LockemonTheme
 
@@ -18,16 +20,18 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) takeInvite(intent)
+        createPushChannel(this)
+        if (savedInstanceState == null) takeEntryIntent(intent)
         setContent { LockemonTheme { Surface { AppNav() } } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        takeInvite(intent)
+        takeEntryIntent(intent)
     }
 
-    private fun takeInvite(intent: Intent?) {
+    private fun takeEntryIntent(intent: Intent?) {
+        PendingPushRoom.accept(intent)
         codeFromLink(intent?.dataString)?.let { PendingInvite.code.value = it }
     }
 
