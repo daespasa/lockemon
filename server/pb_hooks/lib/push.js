@@ -41,11 +41,15 @@ function send(tokens, msg) {
   }
 }
 
+function isAdminGift(edit) {
+  return edit.getString("source") === "admin" && json(edit.get("op")).op !== "remove_item";
+}
+
 function enqueue(app, record, field) {
   if (!$os.getenv("PUSH_SECRET")) return;
   if (field === "event" && !Object.prototype.hasOwnProperty.call(eventText, record.getString("kind"))) return;
   try {
-    if (field === "edit" && json(record.get("op")).op === "remove_item") return;
+    if (field === "edit" && !isAdminGift(record)) return;
     const row = new Record(app.findCollectionByNameOrId("push_outbox"));
     row.set(field, record.id);
     app.save(row);
@@ -69,7 +73,7 @@ function deliver(app, row) {
     for (const [recipient, tokens] of byUser) sendInBatches(tokens, { ...msg, recipient });
   } else {
     const edit = app.findRecordById("pending_edits", row.getString("edit"));
-    if (edit.getString("status") !== "pending") return;
+    if (edit.getString("status") !== "pending" || !isAdminGift(edit)) return;
     const room = app.findRecordById("rooms", edit.getString("room"));
     const user = app.findRecordById("members", edit.getString("member")).getString("user");
     const tokens = app.findRecordsByFilter("push_tokens", "user = {:user}", "", 0, 0, { user })

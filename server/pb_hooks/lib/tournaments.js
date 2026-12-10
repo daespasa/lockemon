@@ -82,7 +82,7 @@ function result(app, room, tournament, match, actor, admin, winner) {
   const finished = advance(app, tournament, match, winner);
   const member = findMembership(app, room.id, winner);
   if (!member) return;
-  const rules = resolveRules(JSON.parse(String(room.get("rules") || "null")) || {});
+  const rules = resolveRules({}, JSON.parse(String(room.get("rules") || "null")));
   save(app, "members", { pokedollars: member.getInt("pokedollars") + rules.coins.duel }, member);
   const fields = { room: room.id, member: member.id, payload: { tournament: tournament.id, match: match.id } };
   save(app, "events", { ...fields, kind: "duel_win" });
@@ -106,7 +106,7 @@ function handle(e, action) {
     if (action === "create") {
       const name = typeof body.name === "string" ? body.name.trim() : "";
       if (!name || name.length > 80 || !formats.includes(body.format)) throw new BadRequestError("Nombre o formato no válido");
-      const rules = resolveRules(JSON.parse(String(room.get("rules") || "null")) || {});
+      const rules = resolveRules({}, JSON.parse(String(room.get("rules") || "null")));
       if (body.format === "level_cap" && rules.levelCap.mode !== "fixed") {
         throw new BadRequestError("Configura un límite de nivel fijo en el reglamento de la sala");
       }

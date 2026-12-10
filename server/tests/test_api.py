@@ -288,6 +288,29 @@ class ApiTest(unittest.TestCase):
         expected = 300 if winner == opening["player_a"] else 150
         self.assertEqual(balance["items"][0]["pokedollars"], expected)
 
+    def test_tournament_uses_saved_level_cap_and_duel_reward(self):
+        owner, owner_token = self.user()
+        guest, guest_token = self.user()
+        room, member = self.room_with_member(owner)
+        self.make("members", {"room": room["id"], "user": guest["id"], "emulator_mode": "integrated"})
+        rules = {"overrides": {"levelCap": {"mode": "fixed", "level": 35}, "coins": {"duel": 275}}}
+        status, saved = call("POST", f"/api/lockemon/rooms/{room['id']}/rules", rules, owner_token)
+        self.assertEqual(status, 200, saved)
+        root = "/api/lockemon/tournaments"
+        status, tournament = call("POST", root, {"room": room["id"], "name": "Copa", "format": "level_cap"}, owner_token)
+        self.assertEqual(status, 200, tournament)
+        path = f"{root}/{tournament['id']}"
+        stored = call("GET", f"/api/collections/tournaments/records/{tournament['id']}", token=owner_token)[1]
+        self.assertEqual(stored["level_cap"], 35)
+        for token in (owner_token, guest_token):
+            self.assertEqual(call("POST", path + "/entry", {"active": True}, token)[0], 200)
+        self.assertEqual(call("POST", path + "/draw", {}, owner_token)[0], 200)
+        match = call("GET", "/api/collections/tournament_matches/records", token=owner_token)[1]["items"][0]
+        result = f"{root}/matches/{match['id']}/result"
+        for _ in range(2):
+            self.assertEqual(call("POST", result, {"winner": owner["id"]}, owner_token)[0], 200)
+        self.assertEqual(self.get("members", member["id"])["pokedollars"], 275)
+
     def test_four_player_bracket_requires_cross_confirmation(self):
         owner, owner_token = self.user()
         room, _ = self.room_with_member(owner)
@@ -386,6 +409,20 @@ class ApiTest(unittest.TestCase):
         self.assertTrue(any(row["event"] == rows[0]["id"] for row in outbox["items"]))
         self.assertIn(call("GET", path, token=owner)[0], (403, 404))
 
+    def test_push_outbox_only_enqueues_admin_gifts(self):
+        _, token, room = self.room_via_api()
+        member = room["member"]
+        edit = {"room": room["room"], "member": member, "op": {"op": "give_item", "item": 13, "qty": 1}}
+        expected = self.send_edit(token, room["room"], member, edit["op"])
+        self.assertEqual(expected[0], 200, expected[1])
+        routine = self.make("pending_edits", {**edit, "source": "shop", "status": "pending"})
+        rows = call("GET", "/api/collections/push_outbox/records", token=self.admin)[1]["items"]
+        edits = {row["edit"] for row in rows if row["edit"]}
+        self.assertNotIn(routine["id"], edits)
+        admin_ids = {row["id"] for row in call("GET", "/api/collections/pending_edits/records", token=self.admin)[1]["items"]
+                     if row["member"] == member and row["source"] == "admin"}
+        self.assertTrue(admin_ids & edits)
+
     @unittest.skipUnless(os.environ.get("LOCKEMON_PUSH_CAPTURE"), "requiere puente push simulado en Docker")
     def test_push_cron_targets_all_devices_except_actor_and_rewards_are_private(self):
         actor, owner, room = self.room_via_api()
@@ -401,6 +438,11 @@ class ApiTest(unittest.TestCase):
         self.upload(owner, room["member"], self.summary(party=[self.mon(42)], badges=1))
         result = self.send_edit(owner, room["room"], member, {"op": "give_item", "item": 13, "qty": 1})
         self.assertEqual(result[0], 200, result[1])
+        old_purchase = self.make("pending_edits", {
+            "room": room["room"], "member": member, "op": {"op": "give_item", "item": 13, "qty": 1},
+            "source": "shop", "status": "pending",
+        })
+        self.make("push_outbox", {"edit": old_purchase["id"]})
         room_path = f"/api/lockemon/rooms/{room['room']}"
         self.assertEqual(call("POST", room_path + "/admins", {"member": member, "admin": True}, owner)[0], 200)
         self.assertEqual(call("POST", room_path + "/close", {}, peer_token)[0], 200)
