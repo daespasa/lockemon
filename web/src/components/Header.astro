@@ -20,7 +20,7 @@ const links = [
         <span class="menu-glyph" aria-hidden="true"></span>
         Menú
       </summary>
-      <nav aria-label="Principal">
+      <nav aria-label="Menú principal">
         <ul>{links.map((link) => <li><a href={link.href}>{link.label}</a></li>)}</ul>
       </nav>
     </details>
@@ -28,9 +28,21 @@ const links = [
 </header>
 
 <script>
-  const menu = document.querySelector(".nav-menu");
+  const menu = document.querySelector<HTMLDetailsElement>(".nav-menu");
+  const summary = menu?.querySelector("summary");
   menu?.addEventListener("click", (event) => {
-    if (event.target instanceof HTMLAnchorElement) menu.removeAttribute("open");
+    if (event.target instanceof HTMLAnchorElement) menu.open = false;
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && menu?.open) {
+      menu.open = false;
+      summary?.focus();
+    }
+  });
+  document.addEventListener("click", (event) => {
+    if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) {
+      menu.open = false;
+    }
   });
 </script>
 
@@ -95,7 +107,7 @@ const links = [
   @media (min-width: 640px) {
     .nav-wide { display: block; }
     .nav-menu { display: none; }
-    .nav-wide li:last-child a { background: var(--gold); color: #23322a; padding-inline: 18px; min-height: 42px; }
+    .nav-wide li:last-child a { background: var(--gold); color: #23322a; padding-inline: 18px; min-height: 44px; }
   }
   @media (max-width: 340px) {
     .logo { width: 120px; }

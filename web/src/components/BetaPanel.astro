@@ -5,7 +5,7 @@ import Window from "./Window.astro";
   <p data-beta-count>La beta tiene 100 plazas.</p>
   <ul><li><button type="button" id="beta-download" disabled>Descargar el APK</button></li></ul>
   <p id="beta-status" role="status"></p>
-  <p><a href="/fuentes/lockemon-0.2.4-fuentes.tar.gz" download>Código fuente de Lockemon 0.2.4</a></p>
+  <p><a class="beta-source" href="/fuentes/lockemon-0.2.4-fuentes.tar.gz" download>Código fuente de Lockemon 0.2.4</a></p>
   <p id="beta-fallback" hidden>Listo. Si no empieza, <a href="#beta" download="lockemon-beta.apk">toca aquí</a>.</p>
   <noscript><p>Para descargar hace falta JavaScript.</p></noscript>
 </Window>
@@ -29,6 +29,7 @@ import Window from "./Window.astro";
   @keyframes changed { 50% { color: var(--ink); background: var(--tag); } }
   #beta-status:empty { display: none; }
   #beta-download:disabled { opacity: .6; cursor: default; }
+  .beta-source { display: inline-flex; align-items: center; min-height: 44px; }
   .install { padding-left: 1.15em; }
   .install li + li { margin-top: 8px; }
 </style>

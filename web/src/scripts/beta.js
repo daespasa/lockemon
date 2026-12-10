@@ -12,13 +12,15 @@ function say(message) {
   status.textContent = message;
 }
 
-async function refresh() {
+async function refresh(announceLoading = false) {
+  if (announceLoading) say("Comprobando disponibilidad…");
   const response = await fetch(endpoint, { cache: "no-store" });
   if (!response.ok) throw new Error("No se pudo consultar la beta");
   const beta = await response.json();
   open = beta.open;
-  const label = `Quedan ${beta.remaining} de ${beta.limit}`;
   for (const count of counts) {
+    const prefix = count.dataset.betaPrefix ? `${count.dataset.betaPrefix} · ` : "";
+    const label = `${prefix}Quedan ${beta.remaining} de ${beta.limit}`;
     count.toggleAttribute("data-changed", !count.hidden && count.textContent !== label);
     count.textContent = label;
     count.hidden = false;
@@ -29,6 +31,8 @@ async function refresh() {
     say(beta.remaining === 0
       ? `Beta cerrada. Las ${beta.limit} plazas están cogidas.`
       : "La beta aún no está abierta.");
+  } else if (announceLoading) {
+    say("");
   }
   button.disabled = busy || !open || !supported;
 }
@@ -76,9 +80,9 @@ button.addEventListener("click", async () => {
     const link = fallback.querySelector("a");
     link.href = downloadUrl;
     fallback.hidden = false;
-    say("");
+    say("Descarga iniciada. Si no empieza, usa el enlace inferior.");
     link.click();
-    await refresh().catch(() => {});
+    await refresh(false).catch(() => {});
   } catch (error) {
     if (error === 429) say("Ya descargaste hoy desde esta conexión.");
     else if (error === 410 || error === 503) {
@@ -92,7 +96,7 @@ button.addEventListener("click", async () => {
   }
 });
 
-refresh().catch(() => {
+refresh(true).catch(() => {
   say(supported
     ? "No se pudo consultar la beta. Recarga la página para volver a intentarlo."
     : "Este navegador no puede hacer la comprobación. Prueba con Chrome o Firefox actualizados.");

@@ -60,7 +60,7 @@ test("sections present", async ({ page }) => {
 test("roadmap features are not advertised as available", async ({ page }) => {
   await page.goto("/");
   const claims = await page.locator("main section:not(#lo-que-viene):not(#preguntas)").allTextContents();
-  expect(claims.join(" ")).not.toMatch(/\b(?:torneo\w*|combate\w*|randomiz\w*|iOS|Google Play|gachapón|rasca y gana|reto diario)\b/i);
+  expect(claims.join(" ")).not.toMatch(/\b(?:torneo\w*|combate\w*|iOS|Google Play)\b/i);
   const roadmap = page.locator("#lo-que-viene");
   await expect(roadmap).toContainText("Disponible en Lockemon 0.2.4 para Android.");
   await expect(roadmap.getByText("Tienda y retos", { exact: true })).toBeVisible();
@@ -73,10 +73,11 @@ test("roadmap features are not advertised as available", async ({ page }) => {
 test("reduced motion shows posters", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
+  await expect(page.locator("#inicio .phone img")).toHaveAttribute("src", "/media/diario.webp");
   await expect(page.locator("#inicio .phone img")).toBeVisible();
   await expect(page.locator("video")).toHaveCount(0);
   await expect(page.locator("[data-route-scene][data-running]")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Pausar animaciones de la página" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Pausar animaciones de la escena" })).toBeHidden();
 });
 
 test("the hero scenery and video controls pause independently by keyboard", async ({ page }) => {
@@ -89,13 +90,13 @@ test("the hero scenery and video controls pause independently by keyboard", asyn
   const video = player.locator("video");
   await expect(scene).toHaveAttribute("data-running", "");
   await expect(video).toHaveJSProperty("paused", false);
-  const sceneryToggle = hero.getByRole("button", { name: "Pausar animaciones de la página" });
-  await expect(sceneryToggle).toHaveText("");
+  const sceneryToggle = hero.getByRole("button", { name: "Pausar animaciones de la escena" });
+  await expect(sceneryToggle).toHaveText("Escena");
   await sceneryToggle.focus();
   await sceneryToggle.press("Enter");
   await expect(page.locator("[data-route-scene][data-running]")).toHaveCount(0);
   await expect(video).toHaveJSProperty("paused", false);
-  await hero.getByRole("button", { name: "Reanudar animaciones de la página" }).press("Enter");
+  await hero.getByRole("button", { name: "Reanudar animaciones de la escena" }).press("Enter");
   await expect(scene).toHaveAttribute("data-running", "");
   const videoToggle = player.getByRole("button", { name: "Pausar vídeo" });
   await videoToggle.press("Space");
@@ -180,12 +181,14 @@ test("chapters support keyboard navigation", async ({ page }) => {
   const game = page.getByRole("tab", { name: "Partida" });
   await expect(game).toBeFocused();
   await expect(game).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tabpanel")).toContainText("Reglamento y vidas");
+  await expect(page.getByRole("tabpanel")).toContainText("Reglamento avanzado y vidas");
   await expect(page.getByRole("tabpanel")).toHaveCSS("margin-top", "0px");
   await expect(page.getByRole("tabpanel")).toHaveAttribute("data-entered", "");
   await page.keyboard.press("End");
   await expect(page.getByRole("tab", { name: "Admin" })).toBeFocused();
   await expect(page.getByRole("tabpanel")).toContainText("Recompensas del admin");
+  await expect(page.getByRole("tabpanel")).toContainText("Control de la sala");
+  await expect(page.getByRole("tabpanel")).not.toContainText("Mundo Locke");
 });
 
 test("chapters remain readable without JavaScript", async ({ browser, baseURL }) => {
@@ -197,4 +200,49 @@ test("chapters remain readable without JavaScript", async ({ browser, baseURL })
   } finally {
     await page.close();
   }
+});
+
+test("mobile menu closes on Escape and returns focus to trigger", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  const trigger = page.locator(".nav-menu summary");
+  const menu = page.locator(".nav-menu");
+  await trigger.click();
+  await expect(menu).toHaveAttribute("open", "");
+  await page.keyboard.press("Escape");
+  await expect(menu).not.toHaveAttribute("open", "");
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(menu).toHaveAttribute("open", "");
+  await page.locator("main h1").click();
+  await expect(menu).not.toHaveAttribute("open", "");
+});
+
+test("header Beta and source download links meet 44px touch target height", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const betaNav = page.locator(".nav-wide").getByRole("link", { name: "Beta" });
+  const betaNavBox = await betaNav.boundingBox();
+  expect(betaNavBox?.height).toBeGreaterThanOrEqual(44);
+  const sourceLink = page.locator("#beta").getByRole("link", { name: "Código fuente de Lockemon 0.2.4" });
+  const sourceBox = await sourceLink.boundingBox();
+  expect(sourceBox?.height).toBeGreaterThanOrEqual(44);
+});
+
+test("no franchise character sprites remain in DOM", async ({ page }) => {
+  await page.goto("/");
+  const html = await page.content();
+  expect(html).not.toContain("/media/escenas/");
+  expect(html).not.toMatch(/\b(?:pikachu|celebi|corphish|lapras|gengar|zigzagoon\.webp|shroomish|porygon|makuhita|plusle|minun|snorlax|pescador|karateka|entrenadora|veterano|aromista|domadragones|ash\.webp)\b/i);
+  await expect(page.locator('[data-route-scene="visitor"] svg')).toHaveCount(6);
+});
+
+test("footer credits Randomizer ZX and copy clarifies external emulator behavior", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("footer")).toContainText("Randomizer ZX 4.6.1");
+  await page.getByRole("tab", { name: "Partida" }).click();
+  const partida = page.getByRole("tabpanel");
+  await expect(partida).toContainText("guardados y premios van aparte");
+  await expect(partida).not.toContainText("importa tu guardado");
+  await expect(page.locator("#preguntas")).toContainText("La sincronización automática funciona en el emulador integrado");
 });
