@@ -1,7 +1,7 @@
 package dev.lockemon.game
 
 import dev.lockemon.data.CloudSave
-import dev.lockemon.gen3.SaveFile
+import dev.lockemon.nds.Gen4Edition
 
 import androidx.compose.ui.platform.testTag
 import dev.lockemon.ui.gba.gbaText
@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.doOnAttach
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
@@ -63,6 +64,7 @@ private class GameSession(
     val view: GLRetroView,
     private val save: AtomicFile,
     initial: ByteArray?,
+    private val edition: Gen4Edition?,
     private val onSave: suspend (ByteArray) -> Unit,
     private val reportError: (String) -> Unit,
 ) : LifecycleOwner {
@@ -83,10 +85,10 @@ private class GameSession(
             captured = withTimeoutOrNull(2_000) { request.bytes.await() }
             if (request.periodic) pollInFlight.set(false)
             if (!sizeLogged) captured?.let { Log.i("SaveWatcher", "SRAM de ${it.size} bytes"); sizeLogged = true }
-            watcher.sample()?.let { pending = it }
+            watcher.sample(trustSingle = edition != null && !request.periodic)?.let { pending = it }
             val stable = pending ?: continue
             try {
-                persistSram(stable, { writeSave(save, it) }, onSave)
+                persistSram(stable, { writeSave(save, it, edition = edition) }, onSave, edition)
                 pending = null
                 Log.i("SaveWatcher", "emitida")
             } catch (e: CancellationException) {
@@ -110,12 +112,13 @@ private class GameSession(
         }
         main.launch {
             view.getGLRetroErrors().first()
-            reportError("No se pudo ejecutar el juego con mGBA")
+            reportError(if (edition == null) "No se pudo ejecutar el juego con mGBA" else
+                "No se pudo ejecutar el juego con melonDS DS. Si está cifrado, configura BIOS NDS en Opciones.")
         }
     }
 
     fun resume() {
-        if (lifecycle.currentState == Lifecycle.State.DESTROYED || poll != null) return
+        if (lifecycle.currentState == Lifecycle.State.DESTROYED || poll != null || !view.isAttachedToWindow) return
         lifecycle.currentState = Lifecycle.State.RESUMED
         GamepadInput.target = view
         view.requestFocus()
@@ -134,7 +137,7 @@ private class GameSession(
         if (GamepadInput.target === view) GamepadInput.target = null
         // Both reads are queued before the render observer pauses the native core.
         capture()
-        capture()
+        if (edition == null) capture()
         lifecycle.currentState = Lifecycle.State.CREATED
     }
 
@@ -160,23 +163,23 @@ private class GameSession(
     suspend fun awaitWrites() = writer.join()
 }
 
-internal fun restoreCloudSave(file: AtomicFile, backup: CloudSave) {
-    require(SaveFile.parseAny(backup.bytes)?.saveIndex == backup.saveIndex) {
+internal fun restoreCloudSave(file: AtomicFile, backup: CloudSave, edition: Gen4Edition? = null) {
+    require(saveIndex(backup.bytes, edition) == backup.saveIndex) {
         "El guardado de la nube no es válido. Tu partida local sigue disponible."
     }
-    writeSave(file, backup.bytes, replacing = true)
+    writeSave(file, backup.bytes, replacing = true, edition = edition)
 }
 
 internal fun hasLocalSave(file: File): Boolean = file.exists() || File(file.path + ".bak").exists()
 
-internal fun writeSave(file: AtomicFile, bytes: ByteArray, replacing: Boolean = false) {
+internal fun writeSave(file: AtomicFile, bytes: ByteArray, replacing: Boolean = false, edition: Gen4Edition? = null) {
     val current = try {
         if (hasLocalSave(file.baseFile)) file.readFully() else null
     } catch (e: IOException) {
         if (replacing) throw e
         null
     }
-    keepReadableBackup(file.baseFile, current, bytes, replacing)
+    keepReadableBackup(file.baseFile, current, bytes, replacing, edition)
     val stream = file.startWrite()
     try {
         stream.write(bytes)
@@ -202,6 +205,7 @@ fun EmulatorScreen(
     pendingRewards: Int = 0,
     /** ⏩ y R2 del mando: pasa a la siguiente velocidad (lo guarda OPCIONES). */
     onSpeed: () -> Unit = {},
+    edition: Gen4Edition? = null,
 ) {
     val context = LocalContext.current
     val host = LocalLifecycleOwner.current
@@ -236,13 +240,26 @@ fun EmulatorScreen(
             val initial = withContext(Dispatchers.IO) {
                 if (hasLocalSave(sramFile)) file.readFully() else null
             }
+            val nds = withContext(Dispatchers.IO) {
+                if (edition == null) null else NdsSystem(context).let { system ->
+                    if (!system.directory.isDirectory && !system.directory.mkdirs()) throw IOException("BIOS NDS")
+                    system.directory.absolutePath to system.ready()
+                }
+            }
             val config = GLRetroViewData(context).apply {
-                coreFilePath = "libmgba_libretro_android.so"
+                coreFilePath = if (nds == null) "libmgba_libretro_android.so" else "libmelondsds_libretro_android.so"
+                if (nds != null) {
+                    systemDirectory = nds.first
+                    savesDirectory = context.noBackupFilesDir.absolutePath
+                    preferLowLatencyAudio = false
+                    enableMicrophone = false
+                    variables = ndsVariables(nds.second)
+                }
                 gameFilePath = romFile.absolutePath
                 saveRAMState = initial
                 shader = ShaderConfig.Sharp
             }
-            session = GameSession(createView(context, config), file, initial, { bytes ->
+            session = GameSession(createView(context, config), file, initial, edition, { bytes ->
                 saveCallback(bytes)
                 withContext(Dispatchers.Main) { savedSeq++ }
             }, { error = it })
@@ -308,10 +325,25 @@ fun EmulatorScreen(
         if (paused) g.pause() else if (host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) g.resume()
     }
     Box(Modifier.fillMaxSize()) {
-        ConsoleShell({ key, down -> game?.view?.sendKeyEvent(if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, key) },
-            { if (!exiting) paused = true }, onSpeed) {
-            if (game != null) AndroidView(factory = { game.view }, modifier = Modifier.fillMaxSize())
+        val button: (Int, Boolean) -> Unit = { key, down ->
+            game?.view?.sendKeyEvent(if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, key)
         }
+        val openPause = { if (!exiting) paused = true }
+        val screen: @Composable () -> Unit = {
+            if (game != null) AndroidView(factory = {
+                game.view.apply {
+                    if (edition != null) installNdsTouch()
+                    // GLSurfaceView creates its render thread when attached, after composition.
+                    doOnAttach { attached ->
+                        attached.post {
+                            if (!pausedNow && host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) game.resume()
+                        }
+                    }
+                }
+            }, modifier = Modifier.fillMaxSize())
+        }
+        if (edition == null) ConsoleShell(button, openPause, onSpeed, screen)
+        else NdsConsoleShell(button, openPause, onSpeed, screen)
         EmulatorNotices(
             error = error,
             pendingRewards = pendingRewards,

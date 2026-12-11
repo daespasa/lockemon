@@ -80,6 +80,8 @@ fun OptionsScreen(
     onEnableNotifications: () -> Unit = {},
 ) {
     var mode by rememberSaveable { mutableIntStateOf(LIST) }
+    var bios by rememberSaveable { mutableStateOf(false) }
+    if (bios) NdsBiosDialog { bios = false }
     var cursor by rememberSaveable { mutableIntStateOf(0) }
     if (mode == EMULATOR && onEmulatorChange != null) {
         EmulatorPicker(emulatorPackage, onSelect = { onEmulatorChange(it) { mode = LIST } }, onBack = { mode = LIST })
@@ -108,6 +110,7 @@ fun OptionsScreen(
                 if (enabled) onEnableNotifications()
             }, act = {}),
         OptionRow("server", "SERVIDOR") { mode = SERVER },
+        OptionRow("bios-nds", "BIOS NDS") { bios = true },
         OptionRow("credits", "CRÉDITOS", act = onCredits),
         OptionRow("legal", "LEGAL", act = onLegal),
         OptionRow("version", "VERSIÓN", act = onVersion),

@@ -161,6 +161,7 @@ private fun AppBody(
     var terms by remember { mutableStateOf<String?>(null) }
     // Partida en curso (SHA-1 de la ROM, miembro). Se guarda para seguir en el juego al girar el móvil.
     var playing by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    var playingNds by rememberSaveable { mutableStateOf<dev.lockemon.nds.Gen4Edition?>(null) }
     var playingVersion by rememberSaveable { mutableStateOf(GameVersion.EMERALD_ES) }
     var playingZx by rememberSaveable { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
@@ -267,8 +268,8 @@ private fun AppBody(
     val invite by PendingInvite.code.collectAsState()
     fun requireRom(result: ImportResult): ImportResult.Ok = when (result) {
         is ImportResult.Ok -> result
-        is ImportResult.WrongRom -> throw IllegalArgumentException("La ROM debe ser una edición original de Pokémon GBA y coincidir con la de la sala")
-        ImportResult.NotGba -> throw IllegalArgumentException("Elige una ROM de Game Boy Advance")
+        is ImportResult.WrongRom -> throw IllegalArgumentException("Elige una edición compatible de Pokémon que coincida con la de la sala")
+        ImportResult.NotGba -> throw IllegalArgumentException("Elige una ROM compatible de Game Boy Advance o Nintendo DS")
     }
     val activePb = pb
     DisposableEffect(activePb) { onDispose { activePb.close() } }
@@ -395,7 +396,8 @@ private fun AppBody(
         }
     }
     fun openIntegrated(romHash: String, member: String) {
-        check(state?.room?.platform != Platform.NDS) { "El emulador de Nintendo DS aún no está disponible." }
+        playingNds = state?.room?.game?.let(::ndsEdition)
+        check(state?.room?.platform != Platform.NDS || playingNds != null) { "Esta edición de Nintendo DS aún no está disponible." }
         playingZx = state?.room?.rules?.randomizer?.version == 2
         playingVersion = state?.room?.gameVersion ?: GameVersion.EMERALD_ES
         playing = romHash to member
@@ -434,13 +436,16 @@ private fun AppBody(
         val room = state?.room
         val me = state?.members?.firstOrNull { it.isMe }
         if (uri != null && room != null && me != null) act {
-            val target = externalTarget()
+            val target = if (room.platform == Platform.NDS) null else externalTarget()
             val options = room.rules?.randomizer
-            val base = requireRom(importer.import(
+            val imported = requireRom(importer.import(
                 uri, if (options == null) room.romSha1 else EmeraldRandomizer.BASE_SHA1,
-                legacyRoom = options == null && room.game == "emerald-es",
-            )).file
-            val rom = prepareRoomRom(base, room, me.memberId)
+                legacyRoom = options == null && room.game == "emerald-es", platform = room.platform,
+            ))
+            require(room.platform != Platform.NDS || room.game == imported.gameCode) {
+                "La edición de Nintendo DS debe coincidir con la sala."
+            }
+            val rom = prepareRoomRom(imported.file, room, me.memberId)
             startWithRom(rom, me, target)
         }
     }
@@ -538,7 +543,7 @@ private fun AppBody(
             // Al volver a crear la pantalla (girar el móvil) el emulador espera a los datos del juego, no a la sala.
             if (game != null && gameData != null) {
                 val (romSha1, memberId) = game
-                val romFile = File(context.filesDir, "roms/$romSha1.gba")
+                val romFile = File(context.filesDir, "roms/$romSha1.${if (playingNds == null) "gba" else "nds"}")
                 val randomData by produceState<GameData?>(null, game, gameData, playingZx) {
                     if (playingZx) {
                         try {
@@ -555,8 +560,8 @@ private fun AppBody(
                 // El remolino se abre sobre el emulador, que arranca a la vez.
                 if (saveData != null) Box(Modifier.fillMaxSize()) {
                     val version = playingVersion
-                    val uploader = remember(pb, memberId, saveData, version) {
-                        SnapshotUploader.forMember(context, pb, db, memberId, version) { saveData.species(it)?.growthRate ?: GrowthRate.MEDIUM_FAST }
+                    val uploader = remember(pb, memberId, saveData, version, playingNds) {
+                        SnapshotUploader.forMember(context, pb, db, memberId, version, playingNds) { saveData.species(it)?.growthRate ?: GrowthRate.MEDIUM_FAST }
                     }
                     // La sala no se escucha en partida: se cuenta lo que sigue pendiente tras aplicar al arrancar.
                     var pendingRewards by remember(memberId) { mutableStateOf(0) }
@@ -567,10 +572,10 @@ private fun AppBody(
                             val edits = PendingEditsRepository(pb)
                             syncPending(sav, { edits.pending(memberId) },
                                 { id, result -> edits.ack(id, result == EditResult.Applied, (result as? EditResult.Failed)?.reason) },
-                                saveData, version) { writeSave(sav, it) }
+                                saveData, version, playingNds) { writeSave(sav, it, edition = playingNds) }
                             pendingRewards = edits.pending(memberId).size
                         },
-                        pendingRewards = pendingRewards,
+                        pendingRewards = pendingRewards, edition = playingNds,
                         onSpeed = { saveOptions { it.copy(speed = nextSpeed(it.speed)) } })
                     var swirling by rememberSaveable { mutableStateOf(true) }
                     if (swirling) BattleSwirl({ swirling = false })
@@ -738,7 +743,7 @@ private fun AppBody(
                                 MenuOption("VOLVER A MIS SALAS", "back-rooms") { roomId = null }))
                         }
                         else -> if (current != null && gameData != null) Column(Modifier.fillMaxSize().background(GbaMenuSky)) {
-                            val rom = File(context.filesDir, "roms/${current.room.romSha1}.gba")
+                            val rom = File(context.filesDir, "roms/${current.room.romSha1}.${if (current.room.platform == Platform.NDS) "nds" else "gba"}")
                             val isAdmin = session?.userId in current.room.admins
                             val sections = buildList {
                                 addAll(listOf(Section.DIARIO, Section.PARTIDA, Section.PREMIOS, Section.TORNEOS))
@@ -782,7 +787,7 @@ private fun AppBody(
                                             error = "Actualiza la sala para cargar tu jugador"
                                             reload++
                                         } else act {
-                                            val target = externalTarget()
+                                            val target = if (current.room.platform == Platform.NDS) null else externalTarget()
                                             val options = current.room.rules?.randomizer
                                             val base = File(rom.parentFile, "${EmeraldRandomizer.BASE_SHA1}.gba")
                                             when {
@@ -798,7 +803,7 @@ private fun AppBody(
                                         }
                                     }
                                     Section.PARTIDA -> PartidaScreen(current, gameData,
-                                        onRestore = if (me?.summary != null || uploadConflict) ({ showRestore = true }) else null,
+                                        onRestore = if (me?.summary != null || uploadConflict || current.room.platform == Platform.NDS) ({ showRestore = true }) else null,
                                     ) { rulesEdit = false; rulesOpen = true }
                                     Section.PREMIOS -> RewardsScreen(
                                         current, gameData, busy, lastSpin,

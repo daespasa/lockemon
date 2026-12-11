@@ -1,0 +1,147 @@
+package dev.lockemon.game
+
+import android.view.KeyEvent
+import android.view.MotionEvent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.swordfish.libretrodroid.GLRetroView
+import dev.lockemon.ui.gba.gbaText
+
+internal data class NdsControl(val label: String, val description: String, val key: Int)
+internal data class NdsLayout(val screen: Rect, val controls: Map<NdsControl, Rect>)
+
+private val up = NdsControl("↑", "Arriba", KeyEvent.KEYCODE_DPAD_UP)
+private val down = NdsControl("↓", "Abajo", KeyEvent.KEYCODE_DPAD_DOWN)
+private val left = NdsControl("←", "Izquierda", KeyEvent.KEYCODE_DPAD_LEFT)
+private val right = NdsControl("→", "Derecha", KeyEvent.KEYCODE_DPAD_RIGHT)
+private val x = NdsControl("X", "Botón X", KeyEvent.KEYCODE_BUTTON_X)
+private val y = NdsControl("Y", "Botón Y", KeyEvent.KEYCODE_BUTTON_Y)
+private val a = NdsControl("A", "Botón A", KeyEvent.KEYCODE_BUTTON_A)
+private val b = NdsControl("B", "Botón B", KeyEvent.KEYCODE_BUTTON_B)
+private val l = NdsControl("L", "Gatillo izquierdo", KeyEvent.KEYCODE_BUTTON_L1)
+private val r = NdsControl("R", "Gatillo derecho", KeyEvent.KEYCODE_BUTTON_R1)
+private val select = NdsControl("SELECT", "Select", KeyEvent.KEYCODE_BUTTON_SELECT)
+private val start = NdsControl("START", "Start", KeyEvent.KEYCODE_BUTTON_START)
+private val speed = NdsControl("▶▶", "Cambiar velocidad", -1)
+private val pause = NdsControl("Ⅱ", "Pausa", -2)
+
+internal fun ndsLayout(width: Float, height: Float): NdsLayout {
+    val wide = width >= height && width >= 432
+    val target = 44f
+    val availableWidth = (width - if (wide) 288 else 16).coerceAtLeast(0f)
+    val availableHeight = (height - if (wide) 12 else 190).coerceAtLeast(0f)
+    val screenWidth = minOf(availableWidth, availableHeight * 2f / 3)
+    val screenHeight = screenWidth * 1.5f
+    val screenLeft = (width - screenWidth) / 2
+    val screenTop = if (wide) (height - screenHeight) / 2 else maxOf(0f, (height - screenHeight - 190) / 2)
+    val screen = Rect(screenLeft, screenTop, screenLeft + screenWidth, screenTop + screenHeight)
+    val keys = buildMap {
+        fun place(control: NdsControl, xx: Float, yy: Float, w: Float = target) {
+            put(control, Rect(xx, yy, xx + w, yy + target))
+        }
+        val leftX = 4f
+        val rightX = width - 136f
+        val top = if (wide) (height - 176) / 2 else screen.bottom + 2
+        place(l, leftX, top)
+        place(r, width - 48, top)
+        place(up, leftX + 44, top)
+        place(left, leftX, top + 44)
+        place(right, leftX + 88, top + 44)
+        place(down, leftX + 44, top + 88)
+        place(x, rightX + 44, top)
+        place(y, rightX, top + 44)
+        place(a, rightX + 88, top + 44)
+        place(b, rightX + 44, top + 88)
+        if (wide) {
+            place(select, leftX, top + 132, 76f)
+            place(speed, leftX + 82, top + 132)
+            place(start, rightX, top + 132, 76f)
+            place(pause, rightX + 82, top + 132)
+        } else {
+            val center = (width - 264) / 2
+            place(select, center, top + 132, 76f)
+            place(start, center + 80, top + 132, 76f)
+            place(speed, center + 160, top + 132)
+            place(pause, center + 208, top + 132)
+        }
+    }
+    return NdsLayout(screen, keys)
+}
+
+// LibretroDroid 0.13.2 accepts [0,1] and converts to the signed libretro coordinates itself.
+internal fun ndsPointer(x: Float, y: Float, width: Float, height: Float): Offset? =
+    if (width > 0 && height > 0 && x in 0f..<width && y in height / 2..<height) Offset(x / width, y / height) else null
+
+internal fun GLRetroView.installNdsTouch() {
+    var pointer = -1
+    setOnTouchListener { view, event ->
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            pointer = if (ndsPointer(event.x, event.y, view.width.toFloat(), view.height.toFloat()) != null)
+                event.getPointerId(0) else -1
+        }
+        val released = event.actionMasked == MotionEvent.ACTION_CANCEL || event.actionMasked == MotionEvent.ACTION_UP ||
+            (event.actionMasked == MotionEvent.ACTION_POINTER_UP && event.getPointerId(event.actionIndex) == pointer)
+        if (released) pointer = -1
+        if (event.actionMasked == MotionEvent.ACTION_UP) view.performClick()
+        val index = event.findPointerIndex(pointer)
+        val p = if (index >= 0) ndsPointer(event.getX(index), event.getY(index), view.width.toFloat(), view.height.toFloat()) else null
+        sendMotionEvent(GLRetroView.MOTION_SOURCE_POINTER, p?.x ?: -1f, p?.y ?: -1f)
+        true
+    }
+}
+
+@Composable
+internal fun NdsConsoleShell(
+    onKey: (Int, Boolean) -> Unit, onMenu: () -> Unit, onSpeed: () -> Unit, screen: @Composable () -> Unit,
+) {
+    val send by rememberUpdatedState(onKey)
+    val view = LocalView.current
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF0C3B3A)).safeDrawingPadding()) {
+        val layout = ndsLayout(maxWidth.value, maxHeight.value)
+        fun Modifier.place(rect: Rect) = offset(rect.left.dp, rect.top.dp).size(rect.width.dp, rect.height.dp)
+        Box(Modifier.place(layout.screen).background(Color.Black)) { screen() }
+        for ((control, rect) in layout.controls) {
+            val base = Modifier.place(rect).background(Color(0xFF1C2A28), RoundedCornerShape(8.dp))
+            val input = when (control) {
+                speed -> Modifier.clickable(role = Role.Button, onClickLabel = control.description, onClick = onSpeed)
+                pause -> Modifier.clickable(role = Role.Button, onClickLabel = control.description, onClick = onMenu)
+                else -> Modifier.pointerInput(control) {
+                    detectTapGestures(onPress = {
+                        send(control.key, true)
+                        try { tryAwaitRelease() } finally { send(control.key, false) }
+                    })
+                }.semantics {
+                    role = Role.Button
+                    onClick {
+                        send(control.key, true)
+                        view.postDelayed({ send(control.key, false) }, 100)
+                        true
+                    }
+                }
+            }
+            Box(base.then(input).semantics { contentDescription = control.description }, contentAlignment = Alignment.Center) {
+                Text(control.label, style = gbaText(), color = Color(0xFFF8F8F0))
+            }
+        }
+    }
+}

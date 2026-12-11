@@ -3,6 +3,7 @@ package dev.lockemon.game
 import android.content.Context
 import android.net.Uri
 import dev.lockemon.data.RoomRandomizer
+import dev.lockemon.data.Platform
 import dev.lockemon.gen3.EmeraldRandomizer
 import dev.lockemon.gen3.GameVersion
 import java.io.File
@@ -33,7 +34,7 @@ class RomImporter internal constructor(
         }
     }
 
-    suspend fun import(uri: Uri, expectedSha1: String?, legacyRoom: Boolean = false): ImportResult = withContext(Dispatchers.IO) {
+    suspend fun import(uri: Uri, expectedSha1: String?, legacyRoom: Boolean = false, platform: Platform? = null): ImportResult = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, "roms").also { it.mkdirs() }
         val tmp = File.createTempFile("import-", ".tmp", dir)
         try {
@@ -47,13 +48,28 @@ class RomImporter internal constructor(
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
-                        if (total > 32L * 1024 * 1024) return@withContext ImportResult.NotGba
+                        if (total > (if (platform == Platform.GBA || legacyRoom) 32L else 256L) * 1024 * 1024) return@withContext ImportResult.NotGba
                         output.write(buffer, 0, count)
                     }
                 }
             }
             if (tmp.length() < 0xB0) return@withContext ImportResult.NotGba
-            val code = RandomAccessFile(tmp, "r").use {
+            val ndsCode = if (legacyRoom || platform == Platform.GBA) null else RandomAccessFile(tmp, "r").use { rom ->
+                if (rom.length() < 0x200) return@use null
+                rom.seek(0x0c)
+                val code = ByteArray(4).also(rom::readFully).toString(Charsets.US_ASCII)
+                if (ndsEdition(code) == null) return@use null
+                // Verify both ARM program ranges before treating a header as DS content.
+                val valid = listOf(0x20L, 0x30L).all { header ->
+                    rom.seek(header)
+                    val offset = Integer.reverseBytes(rom.readInt()).toLong() and 0xffffffffL
+                    rom.skipBytes(8)
+                    val size = Integer.reverseBytes(rom.readInt()).toLong() and 0xffffffffL
+                    offset >= 0x200 && size > 0 && size <= rom.length() - offset
+                }
+                code.takeIf { valid }
+            }
+            val code = ndsCode ?: RandomAccessFile(tmp, "r").use {
                 it.seek(0xAC)
                 ByteArray(4).also(it::readFully).toString(Charsets.US_ASCII)
             }
@@ -62,10 +78,12 @@ class RomImporter internal constructor(
             val sameRom = expectedSha1?.equals(sha1, ignoreCase = true) == true
             val existingBpEs = legacyRoom && sameRom && code == "BPES"
             if ((expectedSha1 != null && !sameRom) ||
-                (!existingBpEs && (GameVersion.fromGameCode(code) == null || retail[sha1] != code))) {
+                (platform == Platform.NDS && ndsCode == null) ||
+                (ndsCode == null && (tmp.length() > 32L * 1024 * 1024 ||
+                    (!existingBpEs && (GameVersion.fromGameCode(code) == null || retail[sha1] != code))))) {
                 return@withContext ImportResult.WrongRom(sha1)
             }
-            val file = File(dir, "$sha1.gba")
+            val file = File(dir, "$sha1.${if (ndsCode == null) "gba" else "nds"}")
             Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             ImportResult.Ok(file, code)
         } finally {

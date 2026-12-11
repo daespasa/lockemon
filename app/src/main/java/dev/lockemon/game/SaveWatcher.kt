@@ -1,6 +1,8 @@
 package dev.lockemon.game
 
 import dev.lockemon.gen3.SaveFile
+import dev.lockemon.nds.Gen4Edition
+import dev.lockemon.nds.NdsSaveFile
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -26,11 +28,11 @@ class SaveWatcher(
     private var previous: ByteArray? = null
     private var emitted: ByteArray? = seed?.let { MessageDigest.getInstance("SHA-1").digest(it) }
 
-    suspend fun sample(): ByteArray? = withContext(Dispatchers.IO) {
+    suspend fun sample(trustSingle: Boolean = false): ByteArray? = withContext(Dispatchers.IO) {
         lock.withLock {
             val bytes = read()
             val hash = bytes?.let { MessageDigest.getInstance("SHA-1").digest(it) }
-            val stable = hash != null && hash.contentEquals(previous)
+            val stable = hash != null && (trustSingle || hash.contentEquals(previous))
             previous = hash
             // Sin pasar por el parser: una SRAM que no se sabe leer (otro tamaño, pie de RTC...) también se guarda en local.
             if (stable && !hash.contentEquals(emitted)) {
@@ -50,19 +52,22 @@ class SaveWatcher(
     }
 }
 
+internal fun saveIndex(bytes: ByteArray, edition: Gen4Edition?): Long? =
+    if (edition == null) SaveFile.parseAny(bytes)?.saveIndex else NdsSaveFile.parse(bytes, edition.game)?.saveIndex
+
 /** Toda SRAM estable se escribe en local; solo una partida que el parser entiende pasa a [upload]. */
-internal suspend fun persistSram(bytes: ByteArray, write: (ByteArray) -> Unit, upload: suspend (ByteArray) -> Unit) {
+internal suspend fun persistSram(bytes: ByteArray, write: (ByteArray) -> Unit, upload: suspend (ByteArray) -> Unit, edition: Gen4Edition? = null) {
     write(bytes)
-    if (SaveFile.parseAny(bytes) != null) upload(bytes)
+    if (saveIndex(bytes, edition) != null) upload(bytes)
 }
 
 /**
  * Si la partida actual (`current`, leída con AtomicFile.readFully) se lee y la SRAM nueva no, la copia a
  * `<nombre>.sav.prev`. Una restauración explícita también conserva la versión legible local.
  */
-internal fun keepReadableBackup(sav: File, current: ByteArray?, incoming: ByteArray, replacing: Boolean = false) {
-    if (current == null || (!replacing && SaveFile.parseAny(incoming) != null)) return
-    if (SaveFile.parseAny(current) == null) return
+internal fun keepReadableBackup(sav: File, current: ByteArray?, incoming: ByteArray, replacing: Boolean = false, edition: Gen4Edition? = null) {
+    if (current == null || (!replacing && saveIndex(incoming, edition) != null)) return
+    if (saveIndex(current, edition) == null) return
     val prev = File(sav.path + ".prev").toPath()
     val tmp = File(sav.path + ".prev.tmp").toPath()
     Files.write(tmp, current)

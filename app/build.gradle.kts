@@ -90,6 +90,7 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.kotlin.test)
     implementation(project(":core-gen3"))
+    implementation(project(":core-nds"))
     implementation(project(":randomizer-zx"))
     implementation(platform(libs.compose.bom))
     testImplementation(platform(libs.compose.bom))

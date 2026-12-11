@@ -3,6 +3,7 @@ package dev.lockemon.data
 import android.util.AtomicFile
 import androidx.room.withTransaction
 import dev.lockemon.game.restoreCloudSave
+import dev.lockemon.game.ndsEdition
 
 import dev.lockemon.gen3.SaveSummary
 import dev.lockemon.gen3.GameVersion
@@ -206,12 +207,13 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
     }
 
     internal suspend fun restore(room: RoomDto, memberId: String, file: AtomicFile) {
-        check(room.platform == Platform.GBA) { "La restauración de guardados de Nintendo DS aún no está disponible." }
+        val edition = ndsEdition(room.game)
+        check(room.platform == Platform.GBA || edition != null) { "Este juego de Nintendo DS aún no admite restauración." }
         val userId = requireNotNull(pb.session).userId
         db.uploadLock(pb.endpoint, userId, memberId).withLock {
             val backup = pb.backup(recordId(room.id), room.platform) ?: error("No hay ningún guardado en la nube para esta sala.")
             check(pb.session?.userId == userId)
-            withContext(Dispatchers.IO) { restoreCloudSave(file, backup) }
+            withContext(Dispatchers.IO) { restoreCloudSave(file, backup, edition) }
             db.withTransaction { discardUploads(userId, memberId) }
         }
     }

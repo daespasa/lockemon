@@ -38,6 +38,10 @@ import dev.lockemon.data.access
 import dev.lockemon.data.RulesChoice
 import dev.lockemon.data.RoomState
 import dev.lockemon.ui.gba.*
+import dev.lockemon.data.platform
+import dev.lockemon.data.Platform
+import dev.lockemon.game.ndsEdition
+import dev.lockemon.nds.Gen4Edition
 import dev.lockemon.ui.theme.ProfileShortcut
 
 
@@ -52,7 +56,16 @@ private const val IDENTITY = 4
 /** Ficha de una sala. Solo lo que ya está en la caché local: la lista no hace una petición por sala. */
 data class RoomCard(val room: RoomDto, val players: Int?, val badges: Int?, val playSeconds: Long?) {
     val time: String get() = playSeconds?.let { "%d:%02d".format(it / 3600, it / 60 % 60) } ?: "-:--"
-    val gameName: String get() = when (room.gameVersion) {
+    val gameName: String get() = if (room.platform == Platform.NDS) {
+        when (ndsEdition(room.game)) {
+            Gen4Edition.DIAMOND -> "Diamante"
+            Gen4Edition.PEARL -> "Perla"
+            Gen4Edition.PLATINUM -> "Platino"
+            Gen4Edition.HEART_GOLD -> "Oro HeartGold"
+            Gen4Edition.SOUL_SILVER -> "Plata SoulSilver"
+            null -> "Nintendo DS"
+        }
+    } else when (room.gameVersion) {
         GameVersion.RUBY -> "Rubí"
         GameVersion.SAPPHIRE -> "Zafiro"
         GameVersion.FIRE_RED -> "Rojo Fuego"

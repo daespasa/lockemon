@@ -14,7 +14,7 @@ private val gamepadKeys = setOf(
 
 /**
  * RetroPad key for a physical gamepad key, or null when the event is not the emulator's
- * (system BACK, keyboards, volume). Android A/B and X/Y are swapped relative to RetroPad.
+ * (system BACK, keyboards, volume). Android A/B and X/Y are swapped relative to RetroPad, for both GBA and NDS.
  */
 fun gamepadKey(keyCode: Int, source: Int): Int? {
     // SOURCE_* share the CLASS_BUTTON bit with keyboards, so compare whole masks.

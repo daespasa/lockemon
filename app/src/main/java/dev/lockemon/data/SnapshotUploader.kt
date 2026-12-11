@@ -20,6 +20,10 @@ import dev.lockemon.gen3.GameVersion
 import dev.lockemon.gen3.GrowthRate
 import dev.lockemon.gen3.SaveReader
 import dev.lockemon.gen3.SaveSummary
+import dev.lockemon.nds.Gen4Edition
+import dev.lockemon.nds.NdsPokemon
+import dev.lockemon.nds.NdsSaveFile
+import dev.lockemon.nds.NdsSaveReader
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -76,16 +80,17 @@ class SnapshotUploader internal constructor(
     private val growth: (Int) -> GrowthRate,
     private val schedule: suspend () -> Unit,
     private val version: GameVersion = GameVersion.EMERALD_ES,
+    private val edition: Gen4Edition? = null,
 ) {
     private val userId = requireNotNull(pb.session).userId
 
     companion object {
-        fun forMember(context: Context, pb: PocketBaseClient, db: LocalDb, memberId: String, version: GameVersion, growth: (Int) -> GrowthRate): SnapshotUploader {
+        fun forMember(context: Context, pb: PocketBaseClient, db: LocalDb, memberId: String, version: GameVersion, edition: Gen4Edition? = null, growth: (Int) -> GrowthRate): SnapshotUploader {
             val userId = requireNotNull(pb.session).userId
             val app = context.applicationContext
             return SnapshotUploader(pb, db, memberId, growth, {
                 SnapshotWorker.enqueue(app, pb.endpoint, userId, memberId)
-            }, version)
+            }, version, edition)
         }
 
         suspend fun resume(context: Context, pb: PocketBaseClient, db: LocalDb) {
@@ -104,10 +109,27 @@ class SnapshotUploader internal constructor(
     private suspend fun persist(sram: ByteArray): Boolean {
         if (pb.session?.userId != userId) return false
         val row = withContext(Dispatchers.Default) {
-            val summary = SaveReader.read(sram, version, growth) ?: return@withContext null
-            if (summary.party.isEmpty() && summary.boxes.all { box -> box.all { it == null } }) return@withContext null
-            PendingSnapshot(pb.endpoint, userId, memberId, summary.saveIndex,
-                Json.encodeToString(SaveSummary.serializer(), summary), sram)
+            val progress = if (edition == null) {
+                val summary = SaveReader.read(sram, version, growth) ?: return@withContext null
+                if (summary.party.isEmpty() && summary.boxes.all { box -> box.all { it == null } }) return@withContext null
+                summary.saveIndex to Json.encodeToString(SaveSummary.serializer(), summary)
+            } else {
+                val save = NdsSaveFile.parse(sram, edition.game) ?: return@withContext null
+                val summary = NdsSaveReader.read(save)
+                summary.saveIndex to buildJsonObject {
+                    put("saveIndex", summary.saveIndex)
+                    put("trainerId", summary.trainerId)
+                    put("secretId", summary.secretId)
+                    put("playSeconds", summary.playSeconds)
+                    put("badges", summary.badges)
+                    put("hallOfFame", summary.hallOfFame)
+                    put("undecodable", summary.undecodable)
+                    put("party", JsonArray(summary.party.map(::ndsPokemonJson)))
+                    put("daycare", JsonArray(summary.daycare.map(::ndsPokemonJson)))
+                    put("boxes", JsonArray(summary.boxes.map { JsonArray(it.map(::ndsPokemonJson)) }))
+                }.toString()
+            }
+            PendingSnapshot(pb.endpoint, userId, memberId, progress.first, progress.second, sram)
         } ?: return false
         val queue = db.pendingSnapshots()
         db.withTransaction {
@@ -187,4 +209,16 @@ class SnapshotWorker(context: Context, parameters: WorkerParameters) : Coroutine
             }
         }
     }
+}
+
+private fun ndsPokemonJson(mon: NdsPokemon?): JsonElement = if (mon == null) JsonNull else buildJsonObject {
+    put("pid", mon.pid)
+    put("otId", mon.trainerId.toLong() or (mon.secretId.toLong() shl 16))
+    put("species", mon.species)
+    put("nickname", mon.nickname)
+    put("isEgg", mon.isEgg)
+    put("metLocation", mon.metLocation)
+    put("metLevel", mon.metLevel)
+    put("moves", JsonArray(mon.moves.map(::JsonPrimitive)))
+    mon.currentHp?.let { put("currentHp", it) }
 }
