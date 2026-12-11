@@ -76,4 +76,4 @@ function readGen4Progress(bytes, family) {
   };
 }
 
-module.exports = { readGen4Progress, SRAM_SIZE };
+module.exports = { readGen4Progress, SRAM_SIZE, crc16 };

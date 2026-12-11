@@ -42,6 +42,7 @@ import dev.lockemon.data.platform
 import dev.lockemon.data.Platform
 import dev.lockemon.game.ndsEdition
 import dev.lockemon.nds.Gen4Edition
+import dev.lockemon.nds.Gen5Edition
 import dev.lockemon.ui.theme.ProfileShortcut
 
 
@@ -64,6 +65,11 @@ data class RoomCard(val room: RoomDto, val players: Int?, val badges: Int?, val 
             Gen4Edition.PLATINUM -> "Platino"
             Gen4Edition.HEART_GOLD -> "Oro HeartGold"
             Gen4Edition.SOUL_SILVER -> "Plata SoulSilver"
+            Gen5Edition.BLACK -> "Negro"
+            Gen5Edition.WHITE -> "Blanco"
+            Gen5Edition.BLACK_2 -> "Negro 2"
+            Gen5Edition.WHITE_2 -> "Blanco 2"
+            Gen5Edition.BOUNDLESS_BLACK_2 -> "Boundless Black 2"
             null -> "Nintendo DS"
         }
     } else when (room.gameVersion) {
@@ -123,7 +129,7 @@ fun SalaPickerScreen(
                     selectedPlatform = Platform.GBA
                     picker.launch(arrayOf("*/*"))
                 },
-                MenuOption("NINTENDO DS · GEN 4", "platform-nds") {
+                MenuOption("NINTENDO DS", "platform-nds") {
                     selectedPlatform = Platform.NDS
                     picker.launch(arrayOf("*/*"))
                 },

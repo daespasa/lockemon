@@ -45,12 +45,16 @@ import kotlinx.serialization.json.*
 
 import dev.lockemon.game.ndsEdition
 import dev.lockemon.nds.Gen4Game
+import dev.lockemon.nds.Gen5Game
+import dev.lockemon.nds.NdsGame
 
-private val Gen4Game.gymCaps: List<Int>
+private val NdsGame.gymCaps: List<Int>
     get() = when (this) {
         Gen4Game.DP -> listOf(14, 22, 30, 30, 36, 39, 42, 49)
         Gen4Game.PT -> listOf(14, 22, 26, 32, 37, 41, 44, 50)
         Gen4Game.HGSS -> listOf(13, 17, 19, 25, 31, 35, 34, 41, 53, 55, 56, 54, 50, 54, 59, 60)
+        Gen5Game.BW -> listOf(14, 20, 23, 27, 31, 35, 39, 43)
+        Gen5Game.B2W2 -> listOf(13, 18, 24, 30, 33, 39, 48, 51)
     }
 
 private val emeraldCaps = listOf(15, 19, 24, 29, 31, 33, 42, 46)

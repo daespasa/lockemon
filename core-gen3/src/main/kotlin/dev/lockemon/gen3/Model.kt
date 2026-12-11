@@ -26,10 +26,12 @@ class Pokemon(
     val ppBonuses: Int? = null, // Dos bits por movimiento. Null en resúmenes antiguos.
     val metLevel: Int? = null, // Cero si eclosionó. Null en resúmenes antiguos.
     val abilityId: Int? = null, // ID explícito en NDS.
+    val storedNature: Int? = null, // Gen 5 guarda el índice en el Pokémon.
+    val showdownSpecies: String? = null,
 ) {
     init { require(moves.size == 4 && pp.size == 4) { "moves y pp deben tener 4 elementos (moves=${moves.size}, pp=${pp.size})" } }
 
-    val nature: Int get() = (pid % 25).toInt()
+    val nature: Int get() = storedNature ?: (pid % 25).toInt()
 
     fun copy(
         pid: Long = this.pid, otId: Long = this.otId, nickname: String = this.nickname, otName: String = this.otName,
@@ -40,11 +42,12 @@ class Pokemon(
         currentHp: Int? = this.currentHp, maxHp: Int? = this.maxHp, stats: Stats? = this.stats,
         raw: ByteArray = this.raw,
         ppBonuses: Int? = this.ppBonuses, metLevel: Int? = this.metLevel, abilityId: Int? = this.abilityId,
+        storedNature: Int? = this.storedNature, showdownSpecies: String? = this.showdownSpecies,
     ) = Pokemon(pid, otId, nickname, otName, species, heldItem, experience, friendship, moves, pp, evs, ivs,
-        isEgg, abilitySlot, metLocation, level, currentHp, maxHp, stats, raw, ppBonuses, metLevel, abilityId)
+        isEgg, abilitySlot, metLocation, level, currentHp, maxHp, stats, raw, ppBonuses, metLevel, abilityId, storedNature, showdownSpecies)
 
     private fun fields() = listOf(pid, otId, nickname, otName, species, heldItem, experience, friendship, moves, pp,
-        evs, ivs, isEgg, abilitySlot, metLocation, level, currentHp, maxHp, stats, ppBonuses, metLevel, abilityId)
+        evs, ivs, isEgg, abilitySlot, metLocation, level, currentHp, maxHp, stats, ppBonuses, metLevel, abilityId, storedNature, showdownSpecies)
 
     fun maxPp(slot: Int, basePp: Int): Int? =
         ppBonuses?.let { basePp + basePp * ((it shr (2 * slot)) and 3) / 5 }

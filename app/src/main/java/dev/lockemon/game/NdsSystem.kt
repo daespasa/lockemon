@@ -4,17 +4,25 @@ import android.content.Context
 import android.util.AtomicFile
 import com.swordfish.libretrodroid.Variable
 import dev.lockemon.nds.Gen4Edition
+import dev.lockemon.nds.Gen5Edition
+import dev.lockemon.nds.NdsEdition
 import java.io.File
 import java.io.InputStream
 
-internal fun ndsEdition(game: String): Gen4Edition? {
-    if (!game.matches(Regex("(ADA|APA|CPU|IPK|IPG)[DEFIJKOPS]"))) return null
+internal fun ndsEdition(game: String): NdsEdition? {
+    if (game == "boundless-b2") return Gen5Edition.BOUNDLESS_BLACK_2
+    if (!game.matches(Regex("(ADA|APA|CPU|IPK|IPG|IRB|IRA|IRE|IRD)[DEFIJKOPS]"))) return null
     return when (game.take(3)) {
         "ADA" -> Gen4Edition.DIAMOND
         "APA" -> Gen4Edition.PEARL
         "CPU" -> Gen4Edition.PLATINUM
         "IPK" -> Gen4Edition.HEART_GOLD
-        else -> Gen4Edition.SOUL_SILVER
+        "IPG" -> Gen4Edition.SOUL_SILVER
+        "IRB" -> Gen5Edition.BLACK
+        "IRA" -> Gen5Edition.WHITE
+        "IRE" -> Gen5Edition.BLACK_2
+        "IRD" -> Gen5Edition.WHITE_2
+        else -> null
     }
 }
 

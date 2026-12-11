@@ -338,8 +338,8 @@ fun ReglamentoScreen(
                     onChangeRom = onChangeRom,
                 )
                 1 -> if (nds) {
-                    TabCard("NINTENDO DS · GEN 4", activeColor, Modifier.fillMaxWidth()) {
-                        Text("Usa tu volcado original de Diamante, Perla, Platino, Oro HeartGold o Plata SoulSilver. Estas salas juegan sin randomizador integrado.",
+                    TabCard("NINTENDO DS", activeColor, Modifier.fillMaxWidth()) {
+                        Text("Importa tu volcado de cuarta o quinta generación, o la edición oficial de Boundless Black 2. Nintendo DS se juega sin randomizador integrado.",
                             style = gbaText())
                     }
                 } else RandomizerTabContent(

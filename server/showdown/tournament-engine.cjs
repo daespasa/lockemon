@@ -10,7 +10,7 @@ const VALID_CHOICE = /^(?:move [1-4]|switch [1-6]|pass)$/;
 const SIDES = ["p1", "p2"];
 
 function simulate({ teams, seed, turns, format, levelCap, generation = 3 }) {
-  if (![3, 4].includes(generation) || !Array.isArray(teams) || teams.length !== 2 ||
+  if (![3, 4, 5].includes(generation) || !Array.isArray(teams) || teams.length !== 2 ||
       teams.some(team => typeof team !== "string" || team.length > 12_000) ||
       !Array.isArray(seed) || seed.length !== 4 || seed.some(n => !Number.isInteger(n) || n < 0 || n > 65535) ||
       !Array.isArray(turns) || turns.length > 400 ||
@@ -74,6 +74,14 @@ function simulate({ teams, seed, turns, format, levelCap, generation = 3 }) {
   };
   stream.write(`>start ${JSON.stringify({ formatid, seed })}`);
   SIDES.forEach((side, index) => stream.write(`>player ${side} ${JSON.stringify({ name: side, team: packed[index] })}`));
+  // Preserve the submitted party order in generations that require a team preview response.
+  for (const side of SIDES) {
+    const preview = requests[side];
+    if (preview?.teamPreview) {
+      const order = preview.side.pokemon.map((_, index) => index + 1).join("");
+      stream.write(`>${side} team ${order}`);
+    }
+  }
   for (const turn of turns) {
     for (const [index, side] of SIDES.entries()) {
       if (turn[index]) stream.write(`>${side} ${turn[index]}`);

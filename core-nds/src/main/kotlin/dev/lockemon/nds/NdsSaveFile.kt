@@ -1,12 +1,14 @@
 package dev.lockemon.nds
 
+sealed interface NdsGame
+
 /** Offsets and block sizes of the three generation IV save layouts. */
 enum class Gen4Game(
     internal val generalSize: Int, internal val storageOffset: Int, internal val storageSize: Int,
     internal val crcFooter: Int, internal val trainer: Int, internal val party: Int,
     internal val daycare: Int, internal val map: Int, internal val bag: Int,
     internal val firstBox: Int, internal val boxStride: Int, internal val boxNames: Int,
-) {
+) : NdsGame {
     DP(0xc100, 0xc100, 0x121e0, 20, 0x64, 0x98, 0x141c, 0x1238, 0x624, 4, 0xff0, 0x11ee4),
     PT(0xcf2c, 0xcf2c, 0x121e4, 20, 0x68, 0xa0, 0x1654, 0x1280, 0x630, 4, 0xff0, 0x11ee4),
     HGSS(0xf628, 0xf700, 0x12310, 16, 0x64, 0x98, 0x15fc, 0x1234, 0x644, 0, 0x1000, 0x12008);
@@ -105,10 +107,9 @@ class NdsSaveFile private constructor(
         internal fun crc16(bytes: ByteArray, start: Int, end: Int): Int {
             var crc = 0xffff
             for (offset in start until end) {
-                crc = crc xor (bytes.u8(offset) shl 8)
-                repeat(8) {
-                    crc = ((crc shl 1) xor if (crc and 0x8000 != 0) 0x1021 else 0) and 0xffff
-                }
+                var bits = (crc ushr 8) xor bytes.u8(offset)
+                bits = bits xor (bits ushr 4)
+                crc = ((crc shl 8) xor (bits shl 12) xor (bits shl 5) xor bits) and 0xffff
             }
             return crc
         }

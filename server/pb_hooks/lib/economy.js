@@ -87,13 +87,13 @@ const resolveAction = (rules, progress, action, item, nonce) => {
   throw new BadRequestError("Esta recompensa todavía no está disponible.");
 };
 
-const reward = (action, item, rules, randomSpecies, nds = false) => {
+const reward = (action, item, rules, randomSpecies, generation = 3) => {
   if (action === "shop") {
     return SHOP_ITEMS[item] > 0
-      ? { op: "give_item", item: rewardItem(SHOP_ITEMS[item], nds), qty: 1 }
-      : { op: "give_egg", species: randomSpecies(rules.noLegendaries, nds) };
+      ? { op: "give_item", item: rewardItem(SHOP_ITEMS[item], generation !== 3), qty: 1 }
+      : { op: "give_egg", species: randomSpecies(rules.noLegendaries, generation) };
   }
-  if (action === "gacha") return { op: "give_egg", species: randomSpecies(rules.noLegendaries, nds) };
+  if (action === "gacha") return { op: "give_egg", species: randomSpecies(rules.noLegendaries, generation) };
   return null;
 };
 

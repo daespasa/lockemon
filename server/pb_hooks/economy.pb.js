@@ -39,7 +39,8 @@ routerAdd("POST", "/api/lockemon/rooms/{id}/economy", (e) => {
     const member = app.findRecordsByFilter("members", "room = {:room} && user = {:user}", "", 1, 0, { room: roomId, user: e.auth.id })[0];
     if (!member) throw new NotFoundError("Sala desconocida.");
     const room = app.findRecordById("rooms", roomId);
-    const nds = requireProfile(room.getString("game")).platform === "nds";
+    const { generation, platform } = requireProfile(room.getString("game"));
+    const nds = platform === "nds";
     const rules = resolveRules({}, JSON.parse(String(room.get("rules") || "null")));
     const now = new Date();
     const isOffer = action === "shop_offer";
@@ -62,7 +63,7 @@ routerAdd("POST", "/api/lockemon/rooms/{id}/economy", (e) => {
     const price = offer?.price ?? (actionSpec.price || 0);
     if (balance < price) throw new BadRequestError("No tienes suficientes pokédólares.");
     const coins = action === "scratch" ? [0, 50, 100, 200][Math.floor(Math.random() * 4)] : (actionSpec.coins || 0);
-    const op = offer ? { op: "give_item", item: offer.item, qty: 1 } : reward(action, item, rules, randomSpecies, nds);
+    const op = offer ? { op: "give_item", item: offer.item, qty: 1 } : reward(action, item, rules, randomSpecies, generation);
     if (op) createEdit(app, room, member, op, isOffer ? "shop" : action);
     const newBalance = balance - price + coins;
     if (newBalance !== balance) {

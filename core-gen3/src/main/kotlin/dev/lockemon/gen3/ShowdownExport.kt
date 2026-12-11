@@ -13,8 +13,10 @@ object ShowdownExport {
     private fun one(p: Pokemon, data: GameData): String? {
         val sp = data.species(p.species) ?: return null
         val lines = mutableListOf<String>()
-        val name = if (p.nickname.equals(sp.nameEs, true) || p.nickname.equals(sp.nameEn, true)) sp.nameEn
-            else "${p.nickname} (${sp.nameEn})"
+        val species = p.showdownSpecies ?: sp.nameEn
+        val nickname = p.nickname.replace(Regex("[\\r\\n@()]"), "").trim()
+        val name = if (nickname.isBlank() || nickname.equals(sp.nameEs, true) || nickname.equals(sp.nameEn, true) || nickname.equals(species, true)) species
+            else "$nickname ($species)"
         val item = data.item(p.heldItem)?.nameEn
         lines += name + (item?.let { " @ $it" } ?: "")
         val ability = p.abilityId ?: sp.abilityIds.getOrNull(p.abilitySlot) ?: sp.abilityIds.firstOrNull()

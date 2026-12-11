@@ -26,6 +26,17 @@ class RomImporter internal constructor(
     private val context: Context,
     private val catalog: Map<String, String>?,
     private val ndsCatalog: Map<String, String>? = null,
+    private val boundlessHashes: Set<String> = setOf(
+        // SHA-256 publicados por el autor para los resultados de su parche oficial.
+        "0461a6c1d68633d9dbe8fc842134d6373cb6221999abfd9881f084dfb1c0d9fc", // 1.0.10
+        "842e8504399baa7b73114fe6d5653d5235f4564ff76d8c04ce0439b61767cc6b", // 1.0.9
+        "dccaf33cf2cc2585b2a0d097adc0a919725f3e3d8682f2622fe48d2c2b7ab711", // 1.0.8
+        "e87e865701ff9380a9a8bcd995c28d79580b51d8e5050a38c5280b9c09da2a2b", // 1.0.6
+        "8b97efdba76c707c024127e64f592efa21400c519dc68a172f8d890cf0227c1f", // 1.0.4
+        "b27d2cc53f9be10ade6bd651837d7ded6a383be91cdb871a01628ef2fc884c83", // 1.0.1
+        "82a410cd4b6701231f374a6b2b26ab6f1b0a9a7ecad570a9e6fef7cd980269b6", // 1.0
+
+    ),
 ) {
     constructor(context: Context) : this(context, null)
     private val retail by lazy { catalog ?: retailCatalog("gen3") }
@@ -43,6 +54,7 @@ class RomImporter internal constructor(
         val tmp = File.createTempFile("import-", ".tmp", dir)
         try {
             val digest = MessageDigest.getInstance("SHA-1")
+            val patchedDigest = if (platform != Platform.GBA && !legacyRoom) MessageDigest.getInstance("SHA-256") else null
             val stream = context.contentResolver.openInputStream(uri) ?: return@withContext ImportResult.NotGba
             DigestInputStream(stream, digest).use { input ->
                 tmp.outputStream().use { output ->
@@ -53,16 +65,19 @@ class RomImporter internal constructor(
                         if (count < 0) break
                         total += count
                         if (total > (if (platform == Platform.GBA || legacyRoom) 32L else 512L) * 1024 * 1024) return@withContext ImportResult.NotGba
+                        patchedDigest?.update(buffer, 0, count)
                         output.write(buffer, 0, count)
                     }
                 }
             }
             if (tmp.length() < 0xB0) return@withContext ImportResult.NotGba
+            val approvedHack = patchedDigest?.digest()?.joinToString("") { "%02x".format(it) }
+                ?.let(boundlessHashes::contains) == true
             val ndsCode = if (legacyRoom || platform == Platform.GBA) null else RandomAccessFile(tmp, "r").use { rom ->
                 if (rom.length() < 0x200) return@use null
                 rom.seek(0x0c)
                 val code = ByteArray(4).also(rom::readFully).toString(Charsets.US_ASCII)
-                if (ndsEdition(code) == null) return@use null
+                if (!approvedHack && ndsEdition(code) == null) return@use null
                 // Verify both ARM program ranges before treating a header as DS content.
                 val valid = listOf(0x20L, 0x30L).all { header ->
                     rom.seek(header)
@@ -71,13 +86,13 @@ class RomImporter internal constructor(
                     val size = Integer.reverseBytes(rom.readInt()).toLong() and 0xffffffffL
                     offset >= 0x200 && size > 0 && size <= rom.length() - offset
                 }
-                code.takeIf { valid }
+                if (valid) (if (approvedHack) "boundless-b2" else code) else null
             }
             val code = ndsCode ?: RandomAccessFile(tmp, "r").use {
                 it.seek(0xAC)
                 ByteArray(4).also(it::readFully).toString(Charsets.US_ASCII)
             }
-            if (!code.matches(Regex("[A-Z0-9]{4}"))) return@withContext ImportResult.NotGba
+            if (code != "boundless-b2" && !code.matches(Regex("[A-Z0-9]{4}"))) return@withContext ImportResult.NotGba
             val sha1 = digest.digest().joinToString("") { "%02x".format(it) }
             val sameRom = expectedSha1?.equals(sha1, ignoreCase = true) == true
             val existingBpEs = legacyRoom && sameRom && code == "BPES"
@@ -85,7 +100,8 @@ class RomImporter internal constructor(
             if (ndsCode != null) {
                 val needsBios = RandomAccessFile(tmp, "r").use { it.hasEncryptedNdsSecureArea() }
                 if (needsBios && !NdsSystem(context).ready()) return@withContext ImportResult.NdsBiosRequired
-                if (!sameRom && ndsRetail[sha1] != code) return@withContext ImportResult.WrongRom(sha1)
+                val legacyNds = sameRom && ndsEdition(code) is dev.lockemon.nds.Gen4Edition
+                if (!approvedHack && !legacyNds && ndsRetail[sha1] != code) return@withContext ImportResult.WrongRom(sha1)
             } else if (platform == Platform.NDS || tmp.length() > 32L * 1024 * 1024 ||
                 (!existingBpEs && (GameVersion.fromGameCode(code) == null || retail[sha1] != code))) {
                 return@withContext ImportResult.WrongRom(sha1)

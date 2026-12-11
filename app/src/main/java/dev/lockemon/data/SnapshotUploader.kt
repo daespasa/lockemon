@@ -20,14 +20,12 @@ import dev.lockemon.gen3.GameVersion
 import dev.lockemon.gen3.GrowthRate
 import dev.lockemon.gen3.SaveReader
 import dev.lockemon.gen3.SaveSummary
-import dev.lockemon.nds.Gen4Edition
+import dev.lockemon.nds.NdsEdition
 import dev.lockemon.gen3.BagSlot
 import dev.lockemon.gen3.Pokemon
 import dev.lockemon.gen3.Stats
 import dev.lockemon.nds.NdsSummary
 import dev.lockemon.nds.NdsPokemon
-import dev.lockemon.nds.NdsSaveFile
-import dev.lockemon.nds.NdsSaveReader
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -84,12 +82,12 @@ class SnapshotUploader internal constructor(
     private val growth: (Int) -> GrowthRate,
     private val schedule: suspend () -> Unit,
     private val version: GameVersion = GameVersion.EMERALD_ES,
-    private val edition: Gen4Edition? = null,
+    private val edition: NdsEdition? = null,
 ) {
     private val userId = requireNotNull(pb.session).userId
 
     companion object {
-        fun forMember(context: Context, pb: PocketBaseClient, db: LocalDb, memberId: String, version: GameVersion, edition: Gen4Edition? = null, growth: (Int) -> GrowthRate): SnapshotUploader {
+        fun forMember(context: Context, pb: PocketBaseClient, db: LocalDb, memberId: String, version: GameVersion, edition: NdsEdition? = null, growth: (Int) -> GrowthRate): SnapshotUploader {
             val userId = requireNotNull(pb.session).userId
             val app = context.applicationContext
             return SnapshotUploader(pb, db, memberId, growth, {
@@ -118,8 +116,7 @@ class SnapshotUploader internal constructor(
                 if (summary.party.isEmpty() && summary.boxes.all { box -> box.all { it == null } }) return@withContext null
                 summary.saveIndex to Json.encodeToString(SaveSummary.serializer(), summary)
             } else {
-                val save = NdsSaveFile.parse(sram, edition.game) ?: return@withContext null
-                val summary = NdsSaveReader.read(save)
+                val summary = edition.read(sram) ?: return@withContext null
                 if (summary.party.isEmpty() && summary.boxes.all { box -> box.all { it == null } }) return@withContext null
                 summary.saveIndex to Json.encodeToString(SaveSummary.serializer(), summary.asSaveSummary())
             }
@@ -220,7 +217,8 @@ private fun NdsPokemon.asPokemon(): Pokemon = Pokemon(
     pid, trainerId.toLong() or (secretId.toLong() shl 16), nickname, trainerName,
     species, heldItem, experience, friendship, moves, pp, evs.asStats(), ivs.asStats(),
     isEgg, 0, metLocation, level, currentHp, stats?.hp, stats,
-    ppBonuses = ppBonuses, metLevel = metLevel, abilityId = ability,
+    ppBonuses = ppBonuses, metLevel = metLevel, abilityId = ability, storedNature = storedNature,
+    showdownSpecies = dev.lockemon.nds.ShowdownExport.speciesName(this),
 )
 
 private fun List<Int>.asStats() = Stats(this[0], this[1], this[2], this[3], this[4], this[5])

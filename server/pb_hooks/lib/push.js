@@ -1,11 +1,13 @@
 const names = require("./push_names.js");
+const gen5Names = require("./push_names_gen5.js");
 const gen4Names = require("./push_names_gen4.js");
 const { requireProfile } = require("./save_progress.js");
 const json = (value) => JSON.parse(String(value || "{}"));
 
 function gameNames(game) {
   const profile = requireProfile(game);
-  return profile.platform === "nds" ? gen4Names : names;
+  if (profile.generation === 5) return gen5Names;
+  return profile.generation === 4 ? gen4Names : names;
 }
 
 const eventText = {

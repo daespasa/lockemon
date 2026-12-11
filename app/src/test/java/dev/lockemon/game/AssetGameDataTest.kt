@@ -51,6 +51,16 @@ class AssetGameDataTest {
     }
 
     @Test
+    fun gen5DataProvidesUnovaSpeciesAndItemsForNativeBattle() {
+        val data = AssetGameData(RuntimeEnvironment.getApplication(), dev.lockemon.nds.Gen5Game.B2W2)
+        assertEquals("Snivy", data.species(495)?.nameEn)
+        assertEquals("Genesect", data.species(649)?.nameEn)
+        assertEquals("Espejo Veraz", data.item(638)?.nameEs)
+        assertEquals("Fusion Bolt", data.move(559)?.nameEn)
+        assertEquals("Ruta 1", data.routes().first().name)
+    }
+
+    @Test
     fun regionBoxForLittleroot() {
         val data = AssetGameData(RuntimeEnvironment.getApplication())
         assertEquals(dev.lockemon.gen3.RegionBox(4, 11, 1, 1), data.regionBox(0, 9))

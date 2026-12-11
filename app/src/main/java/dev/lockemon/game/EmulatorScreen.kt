@@ -1,7 +1,7 @@
 package dev.lockemon.game
 
 import dev.lockemon.data.CloudSave
-import dev.lockemon.nds.Gen4Edition
+import dev.lockemon.nds.NdsEdition
 
 import androidx.compose.ui.platform.testTag
 import dev.lockemon.ui.gba.gbaText
@@ -64,7 +64,7 @@ private class GameSession(
     val view: GLRetroView,
     private val save: AtomicFile,
     initial: ByteArray?,
-    private val edition: Gen4Edition?,
+    private val edition: NdsEdition?,
     private val onSave: suspend (ByteArray) -> Unit,
     private val reportError: (String) -> Unit,
 ) : LifecycleOwner {
@@ -163,7 +163,7 @@ private class GameSession(
     suspend fun awaitWrites() = writer.join()
 }
 
-internal fun restoreCloudSave(file: AtomicFile, backup: CloudSave, edition: Gen4Edition? = null) {
+internal fun restoreCloudSave(file: AtomicFile, backup: CloudSave, edition: NdsEdition? = null) {
     require(saveIndex(backup.bytes, edition) == backup.saveIndex) {
         "El guardado de la nube no es válido. Tu partida local sigue disponible."
     }
@@ -172,7 +172,7 @@ internal fun restoreCloudSave(file: AtomicFile, backup: CloudSave, edition: Gen4
 
 internal fun hasLocalSave(file: File): Boolean = file.exists() || File(file.path + ".bak").exists()
 
-internal fun writeSave(file: AtomicFile, bytes: ByteArray, replacing: Boolean = false, edition: Gen4Edition? = null) {
+internal fun writeSave(file: AtomicFile, bytes: ByteArray, replacing: Boolean = false, edition: NdsEdition? = null) {
     val current = try {
         if (hasLocalSave(file.baseFile)) file.readFully() else null
     } catch (e: IOException) {
@@ -205,7 +205,7 @@ fun EmulatorScreen(
     pendingRewards: Int = 0,
     /** ⏩ y R2 del mando: pasa a la siguiente velocidad (lo guarda OPCIONES). */
     onSpeed: () -> Unit = {},
-    edition: Gen4Edition? = null,
+    edition: NdsEdition? = null,
 ) {
     val context = LocalContext.current
     val host = LocalLifecycleOwner.current

@@ -9,9 +9,7 @@ import dev.lockemon.gen3.GameData
 import dev.lockemon.gen3.GameVersion
 import dev.lockemon.gen3.SaveEditor
 import dev.lockemon.gen3.SaveFile
-import dev.lockemon.nds.Gen4Edition
-import dev.lockemon.nds.NdsSaveEditor
-import dev.lockemon.nds.NdsSaveFile
+import dev.lockemon.nds.NdsEdition
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -24,7 +22,7 @@ import kotlinx.coroutines.withContext
  * Sin partida legible (aún no ha guardado) no se toca nada y las ediciones siguen pendientes.
  */
 suspend fun applyPending(
-    sav: AtomicFile, edits: List<PendingEdit>, data: GameData, version: GameVersion = GameVersion.EMERALD_ES, edition: Gen4Edition? = null, write: (ByteArray) -> Unit,
+    sav: AtomicFile, edits: List<PendingEdit>, data: GameData, version: GameVersion = GameVersion.EMERALD_ES, edition: NdsEdition? = null, write: (ByteArray) -> Unit,
 ): List<Pair<String, EditResult>> = withContext(Dispatchers.IO) {
     if (edits.isEmpty()) return@withContext emptyList()
     val current = try {
@@ -32,7 +30,7 @@ suspend fun applyPending(
     } catch (e: IOException) { null } ?: return@withContext emptyList()
     val operations = edits.map { it.edit }
     val out = (if (edition == null) SaveEditor.apply(current, operations, data, version = version)
-        else NdsSaveFile.parse(current, edition.game)?.let { NdsSaveEditor.apply(it, operations, edition) })
+        else edition.apply(current, operations))
         ?: return@withContext emptyList()
     var results = out.results
     if (results.any { it == EditResult.Applied }) {
@@ -53,7 +51,7 @@ suspend fun applyPending(
  */
 suspend fun syncPending(
     sav: AtomicFile, fetch: suspend () -> List<PendingEdit>, ack: suspend (String, EditResult) -> Unit,
-    data: GameData, version: GameVersion = GameVersion.EMERALD_ES, edition: Gen4Edition? = null, write: (ByteArray) -> Unit,
+    data: GameData, version: GameVersion = GameVersion.EMERALD_ES, edition: NdsEdition? = null, write: (ByteArray) -> Unit,
 ) {
     val ledger = File(sav.baseFile.path + ".acks")
     suspend fun unacked() = withContext(Dispatchers.IO) { if (ledger.exists()) ledger.readLines().filter { it.isNotBlank() }.toSet() else emptySet() }

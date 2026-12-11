@@ -1,3 +1,6 @@
+from binascii import crc_hqx
+from pathlib import Path
+
 import json
 import os
 import struct
@@ -92,6 +95,25 @@ def gen4_sav(game, index, badges, hall_of_fame=False):
         crc = binascii.crc_hqx(save[start:start + size - excluded], 0xffff)
         struct.pack_into("<H", save, start + size - 2, crc)
     return bytes(save)
+
+
+def gen5_sav(game, index, badge_flags=255, fame=False):
+    family = "bw" if game.startswith(("IRA", "IRB")) else "b2w2"
+    resources = Path(__file__).resolve().parents[2] / "core-nds/src/main/resources/dev/lockemon/nds"
+    blocks = [tuple(int(field, 16) for field in line.split())
+              for line in (resources / f"{family}-blocks.txt").read_text().splitlines()]
+    result = bytearray(0x80000)
+    struct.pack_into("<HH", result, 0x19414, 123, 456)
+    struct.pack_into("<HBB", result, 0x19424, 2, 3, 4)
+    result[0x21204 if family == "bw" else 0x21104] = badge_flags
+    result[0x1d93c] = int(fame)
+    table, length, checksum, _ = blocks[-1]
+    struct.pack_into("<II", result, table + length, index, checksum + 2)
+    for offset, length, local, mirror in blocks:
+        value = crc_hqx(result[offset:offset + length], 0xffff)
+        struct.pack_into("<H", result, local, value)
+        struct.pack_into("<H", result, mirror, value)
+    return bytes(result)
 
 
 def send_snapshot(token, member, summary, sav=None):
@@ -407,30 +429,39 @@ class ApiTest(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("LOCKEMON_TEST_TOURNAMENT_ENGINE"), "No hay simulador aislado")
     def test_gen4_tournament_plays_a_complete_showdown_battle(self):
+        self._nds_battle("CPUS", 4, "Garchomp", 445)
+
+    @unittest.skipUnless(os.environ.get("LOCKEMON_TEST_TOURNAMENT_ENGINE"), "No hay simulador aislado")
+    def test_gen5_tournament_plays_a_complete_showdown_battle(self):
+        for game in ("IRBO", "IREO", "boundless-b2"):
+            with self.subTest(game=game):
+                self._nds_battle(game, 5, "Landorus", 645)
+
+    def _nds_battle(self, game, generation, attacker, national_id):
         owner, owner_token = self.user()
         guest, guest_token = self.user()
         status, room = call("POST", "/api/lockemon/rooms/nds",
-                            {"name": "Platino", "game": "CPUS", "rom_sha1": "b" * 40}, owner_token)
+                            {"name": game, "game": game, "rom_sha1": "b" * 40}, owner_token)
         self.assertEqual(status, 200, room)
         self.created.append(("rooms", room["room"]))
         self.make("members", {"room": room["room"], "user": guest["id"], "emulator_mode": "integrated"})
         root = "/api/lockemon/tournaments"
-        status, record = call("POST", root, {"room": room["room"], "name": "Copa Gen 4", "format": "libre"}, owner_token)
+        status, record = call("POST", root, {"room": room["room"], "name": f"Copa Gen {generation}", "format": "libre"}, owner_token)
         self.assertEqual(status, 200, record)
         for token in (owner_token, guest_token):
             self.assertEqual(call("POST", f"{root}/{record['id']}/entry", {"active": True}, token)[0], 200)
         self.assertEqual(call("POST", f"{root}/{record['id']}/draw", {}, owner_token)[0], 200)
         match = call("GET", "/api/collections/tournament_matches/records", token=owner_token)[1]["items"][0]
         path = f"{root}/matches/{match['id']}/battle"
-        for token, team in ((owner_token, "Garchomp\n- Earthquake"), (guest_token, "Squirtle\nLevel: 1\n- Tackle")):
+        for token, team in ((owner_token, f"{attacker}\n- Earthquake"), (guest_token, "Squirtle\nLevel: 1\n- Tackle")):
             status, view = call("POST", path, {"team": team}, token)
             self.assertEqual(status, 200, view)
         for token in (owner_token, guest_token):
             status, view = call("POST", path, {"choice": "move 1", "turn": 0, "rematch": 0}, token)
             self.assertEqual(status, 200, view)
         self.assertEqual(view["winner"], owner["id"])
-        self.assertIn("|gen|4", view["history"])
-        self.assertEqual({sprite["number"] for sprite in view["active"]}, {7, 445})
+        self.assertIn(f"|gen|{generation}", view["history"])
+        self.assertEqual({sprite["number"] for sprite in view["active"]}, {7, national_id})
         final = call("GET", f"/api/collections/tournaments/records/{record['id']}", token=guest_token)[1]
         self.assertEqual((final["status"], final["winner"]), ("finished", owner["id"]))
 
@@ -655,7 +686,7 @@ class ApiTest(unittest.TestCase):
                     self.assertEqual(status, 200, result)
                 else:
                     self.assertEqual(status, 400, result)
-                    self.assertIn("verificación" if boxes == 24 else "Adjunta el archivo SAV", result["message"])
+                    self.assertIn("Adjunta el archivo SAV", result["message"])
                     status, result = send_snapshot(owner, room["member"], summary, bytes(524287))
                     self.assertEqual(status, 400, result)
                     self.assertIn("Adjunta el archivo SAV", result["message"])
@@ -680,6 +711,32 @@ class ApiTest(unittest.TestCase):
                 self.assertEqual(status, 200, snapshot)
                 self.assertEqual(snapshot["summary"], {"saveIndex": 10, "trainerId": 123, "secretId": 456,
                                                        "playSeconds": 7384, "badges": badges, "hallOfFame": True})
+                self.assertTrue(snapshot["progress_verified"])
+                self.assertTrue(self.get("members", member)["hall_of_fame"])
+                request = urllib.request.Request(BASE + f"/api/lockemon/rooms/{room['room']}/backup",
+                                                 headers={"Authorization": owner})
+                with urllib.request.urlopen(request) as backup:
+                    self.assertEqual(backup.headers["X-Lockemon-Save-Index"], "10")
+                    self.assertEqual(backup.read(), save)
+
+    def test_gen5_verified_upload_and_backup_including_boundless(self):
+        for game in ("IRBO", "IREO", "boundless-b2"):
+            with self.subTest(game=game):
+                _, owner = self.user()
+                status, room = call("POST", "/api/lockemon/rooms/nds",
+                                    {"name": game, "game": game, "rom_sha1": "b" * 40}, owner)
+                self.assertEqual(status, 200, room)
+                self.created.append(("rooms", room["room"]))
+                member = room["member"]
+                self.assertEqual(send_snapshot(owner, member, {"saveIndex": 9}, gen5_sav(game, 9))[0], 200)
+                save = gen5_sav(game, 10, fame=True)
+                damaged = bytearray(save)
+                damaged[0x19414] ^= 1
+                self.assertEqual(send_snapshot(owner, member, {"saveIndex": 10}, bytes(damaged))[0], 400)
+                status, snapshot = send_snapshot(owner, member, {"saveIndex": 10}, save)
+                self.assertEqual(status, 200, snapshot)
+                self.assertEqual(snapshot["summary"], {"saveIndex": 10, "trainerId": 123, "secretId": 456,
+                                                       "playSeconds": 7384, "badges": 8, "hallOfFame": True})
                 self.assertTrue(snapshot["progress_verified"])
                 self.assertTrue(self.get("members", member)["hall_of_fame"])
                 request = urllib.request.Request(BASE + f"/api/lockemon/rooms/{room['room']}/backup",

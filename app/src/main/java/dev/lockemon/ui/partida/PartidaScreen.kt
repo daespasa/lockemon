@@ -152,8 +152,8 @@ fun PartidaScreen(
                         }
                     }
                     2 -> {
-                        val pockets = if (nds) ndsPocketNames.map { (id, name) ->
-                            name to save!!.bag[id].orEmpty()
+                        val pockets = if (nds) ndsPocketNames.mapNotNull { (id, name) ->
+                            save!!.bag[id]?.let { name to it }
                         } else listOf("MOCHILA" to save!!.bag.values.flatten())
                         for ((name, slots) in pockets) {
                             val entries = slots.filter { it.item != 0 && it.quantity > 0 }.groupBy { it.item }

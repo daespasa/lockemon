@@ -50,7 +50,6 @@ function assertPlayable(battle, actor) {
 function play(battle, index, request) {
   const { state, tournament, room } = battle;
   const profile = requireProfile(room.getString("game"));
-  if (profile.generation > 4) throw new BadRequestError("Esta generación aún no admite combates");
   const input = {
     teams: state.teams, seed: state.seed, turns: state.turns,
     generation: profile.generation,

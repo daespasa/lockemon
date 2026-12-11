@@ -115,6 +115,18 @@ class RomImporterTest {
     }
 
     @Test
+    fun onlyApprovedBoundlessHashGetsHackRoomCode() = runBlocking {
+        val bytes = ndsFixture("encryObj").also { "IMWE".encodeToByteArray().copyInto(it, 0x0c) }
+        val digest = sha1(bytes)
+        val approved = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        val importer = RomImporter(context, emptyMap(), emptyMap(), setOf(approved))
+        assertEquals(ImportResult.Ok(File(roms, "$digest.nds"), "boundless-b2"),
+            importer.import(uri(bytes), digest, platform = Platform.NDS))
+        bytes[0x4100] = 9
+        assertEquals(ImportResult.NotGba, importer.import(uri(bytes), null, platform = Platform.NDS))
+    }
+
+    @Test
     fun importCopiesValidRom() = runBlocking {
         val bytes = fixture("BPRE")
         val digest = sha1(bytes)

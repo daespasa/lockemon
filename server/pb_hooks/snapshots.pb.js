@@ -167,7 +167,7 @@ onRecordCreateExecute((e) => {
           coins += rewards.coins.badge;
           if (rewards.afterBadge === "roulette") grantSpin(app, room, member, payload.badge, rewards);
           if (rewards.afterBadge === "egg") {
-            createEdit(app, room, member, { op: "give_egg", species: randomSpecies(rewards.noLegendaries, profile.platform === "nds") }, "badge");
+            createEdit(app, room, member, { op: "give_egg", species: randomSpecies(rewards.noLegendaries, profile.generation) }, "badge");
           }
         });
         if (awarded.size) member.set("rewarded_badges", Array.from(awarded));

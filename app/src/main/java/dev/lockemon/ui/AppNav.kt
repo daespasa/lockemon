@@ -161,7 +161,7 @@ private fun AppBody(
     var terms by remember { mutableStateOf<String?>(null) }
     // Partida en curso (SHA-1 de la ROM, miembro). Se guarda para seguir en el juego al girar el móvil.
     var playing by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
-    var playingNds by rememberSaveable { mutableStateOf<dev.lockemon.nds.Gen4Edition?>(null) }
+    var playingNds by rememberSaveable { mutableStateOf<dev.lockemon.nds.NdsEdition?>(null) }
     var playingVersion by rememberSaveable { mutableStateOf(GameVersion.EMERALD_ES) }
     var playingZx by rememberSaveable { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
@@ -170,11 +170,11 @@ private fun AppBody(
     var rooms by remember(pb, session) { mutableStateOf(emptyList<RoomCard>()) }
     var state by remember(roomId, pb, session) { mutableStateOf<RoomState?>(null) }
     val needData = roomId != null || profileId != null
-    val gen4Data = (playingNds ?: state?.room?.game?.let(::ndsEdition))?.game
-    val data by key(gen4Data) {
+    val ndsDataGame = (playingNds ?: state?.room?.game?.let(::ndsEdition))?.game
+    val data by key(ndsDataGame) {
         produceState<AssetGameData?>(null, needData || playing != null) {
             if ((needData || playing != null) && value == null) {
-                value = withContext(Dispatchers.IO) { AssetGameData(context, gen4 = gen4Data) }
+                value = withContext(Dispatchers.IO) { AssetGameData(context, ndsGame = ndsDataGame) }
             }
         }
     }

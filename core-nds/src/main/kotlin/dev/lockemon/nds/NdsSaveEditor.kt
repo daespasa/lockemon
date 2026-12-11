@@ -5,7 +5,7 @@ import dev.lockemon.gen3.EditResult
 import dev.lockemon.gen3.SaveEdit
 import kotlin.random.Random
 
-enum class Gen4Edition(val game: Gen4Game, internal val origin: Int) {
+enum class Gen4Edition(override val game: Gen4Game, internal val origin: Int) : NdsEdition {
     DIAMOND(Gen4Game.DP, 10), PEARL(Gen4Game.DP, 11), PLATINUM(Gen4Game.PT, 12),
     HEART_GOLD(Gen4Game.HGSS, 7), SOUL_SILVER(Gen4Game.HGSS, 8),
 }

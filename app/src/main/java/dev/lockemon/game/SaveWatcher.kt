@@ -1,8 +1,7 @@
 package dev.lockemon.game
 
 import dev.lockemon.gen3.SaveFile
-import dev.lockemon.nds.Gen4Edition
-import dev.lockemon.nds.NdsSaveFile
+import dev.lockemon.nds.NdsEdition
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -52,11 +51,11 @@ class SaveWatcher(
     }
 }
 
-internal fun saveIndex(bytes: ByteArray, edition: Gen4Edition?): Long? =
-    if (edition == null) SaveFile.parseAny(bytes)?.saveIndex else NdsSaveFile.parse(bytes, edition.game)?.saveIndex
+internal fun saveIndex(bytes: ByteArray, edition: NdsEdition?): Long? =
+    if (edition == null) SaveFile.parseAny(bytes)?.saveIndex else edition.saveIndex(bytes)
 
 /** Toda SRAM estable se escribe en local; solo una partida que el parser entiende pasa a [upload]. */
-internal suspend fun persistSram(bytes: ByteArray, write: (ByteArray) -> Unit, upload: suspend (ByteArray) -> Unit, edition: Gen4Edition? = null) {
+internal suspend fun persistSram(bytes: ByteArray, write: (ByteArray) -> Unit, upload: suspend (ByteArray) -> Unit, edition: NdsEdition? = null) {
     write(bytes)
     if (saveIndex(bytes, edition) != null) upload(bytes)
 }
@@ -65,7 +64,7 @@ internal suspend fun persistSram(bytes: ByteArray, write: (ByteArray) -> Unit, u
  * Si la partida actual (`current`, leída con AtomicFile.readFully) se lee y la SRAM nueva no, la copia a
  * `<nombre>.sav.prev`. Una restauración explícita también conserva la versión legible local.
  */
-internal fun keepReadableBackup(sav: File, current: ByteArray?, incoming: ByteArray, replacing: Boolean = false, edition: Gen4Edition? = null) {
+internal fun keepReadableBackup(sav: File, current: ByteArray?, incoming: ByteArray, replacing: Boolean = false, edition: NdsEdition? = null) {
     if (current == null || (!replacing && saveIndex(incoming, edition) != null)) return
     if (saveIndex(current, edition) == null) return
     val prev = File(sav.path + ".prev").toPath()

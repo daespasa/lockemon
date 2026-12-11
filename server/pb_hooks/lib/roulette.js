@@ -13,10 +13,14 @@ const PRIZES = [
 
 const randomIndex = (size) => Math.floor(Math.random() * size);
 
-const randomSpecies = (noLegendaries, nds = false) => {
+const randomSpecies = (noLegendaries, generation = 3) => {
   const choices = [];
-  for (let id = 1; id <= (nds ? 493 : 411); id++) {
-    if ((nds || id <= 251 || id >= 277) && (!noLegendaries || !(nds ? NDS_LEGENDARIES : LEGENDARIES).has(id))) choices.push(id);
+  const limit = generation === 5 ? 649 : generation === 4 ? 493 : 411;
+  const legendary = generation === 3 ? LEGENDARIES : NDS_LEGENDARIES;
+  for (let id = 1; id <= limit; id++) {
+    if (generation === 3 && id >= 252 && id <= 276) continue;
+    if (noLegendaries && (legendary.has(id) || id === 494 || id >= 638)) continue;
+    choices.push(id);
   }
   return choices[randomIndex(choices.length)];
 };
@@ -47,10 +51,15 @@ const resolveSpin = (app, room, member, spin, createEdit, lastSummary) => {
   switch (prize) {
     case "rare-candy": op = { op: "give_item", item: rewardItem(68, nds), qty: 1 }; break;
     case "revive": op = { op: "give_item", item: rewardItem(24, nds), qty: 1 }; break;
-    case "random-tm": op = { op: "give_item", item: (nds ? 328 + randomIndex(92) : 289 + randomIndex(50)), qty: 1 }; break;
-    case "mystery-egg": op = { op: "give_egg", species: randomSpecies(spin.getBool("no_legendaries"), nds) }; break;
+    case "random-tm": {
+      const index = randomIndex(profile.generation === 5 ? 95 : nds ? 92 : 50);
+      const item = index >= 92 ? 618 + index - 92 : (nds ? 328 : 289) + index;
+      op = { op: "give_item", item, qty: 1 };
+      break;
+    }
+    case "mystery-egg": op = { op: "give_egg", species: randomSpecies(spin.getBool("no_legendaries"), profile.generation) }; break;
     case "random-pokemon":
-      op = { op: "give_pokemon", species: randomSpecies(spin.getBool("no_legendaries"), nds), level: 5 };
+      op = { op: "give_pokemon", species: randomSpecies(spin.getBool("no_legendaries"), profile.generation), level: 5 };
       break;
     case "coins-300":
       member.set("pokedollars", member.getInt("pokedollars") + 300);

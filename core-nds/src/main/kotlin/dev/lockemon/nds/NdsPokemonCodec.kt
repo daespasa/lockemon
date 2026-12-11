@@ -8,14 +8,16 @@ data class NdsPokemon(
     val moves: List<Int>, val evs: List<Int>, val ivs: List<Int>, val currentHp: Int?,
     val friendship: Int = 0, val pp: List<Int> = List(4) { 0 }, val ppBonuses: Int? = null,
     val stats: dev.lockemon.gen3.Stats? = null,
+    val storedNature: Int? = null, val hiddenAbility: Boolean = false,
 ) {
-    val nature: Int get() = (pid % 25).toInt()
+    val nature: Int get() = storedNature ?: (pid % 25).toInt()
     val shiny: Boolean get() = trainerId xor secretId xor (pid.toInt() and 0xffff) xor (pid ushr 16).toInt() < 8
 }
 
 object NdsPokemonCodec {
     const val STORED_SIZE = 136
     const val PARTY_SIZE = 236
+    internal const val GEN5_PARTY_SIZE = 220
     private const val HEADER = 8
     private const val SUB_BLOCK = 32
 
@@ -28,7 +30,7 @@ object NdsPokemonCodec {
     )
 
     fun decrypt(encrypted: ByteArray): ByteArray? {
-        if (encrypted.size != STORED_SIZE && encrypted.size != PARTY_SIZE) return null
+        if (encrypted.size != STORED_SIZE && encrypted.size != PARTY_SIZE && encrypted.size != GEN5_PARTY_SIZE) return null
         if (encrypted.u16(4) != 0) return null
         val pid = encrypted.u32(0)
         val expected = encrypted.u16(6)
@@ -41,7 +43,7 @@ object NdsPokemonCodec {
 
     /** Encrypts canonical PK4 bytes and recomputes their checksum. */
     fun encrypt(canonical: ByteArray): ByteArray {
-        require(canonical.size == STORED_SIZE || canonical.size == PARTY_SIZE)
+        require(canonical.size == STORED_SIZE || canonical.size == PARTY_SIZE || canonical.size == GEN5_PARTY_SIZE)
         require(canonical.u16(4) == 0)
         val pid = canonical.u32(0)
         val checksum = checksum(canonical)
@@ -55,23 +57,32 @@ object NdsPokemonCodec {
     internal fun isEmpty(encrypted: ByteArray): Boolean =
         encrypted.all { it == 0.toByte() } || decrypt(encrypted)?.u16(8) == 0
 
-    fun decode(encrypted: ByteArray, game: Gen4Game): NdsPokemon? {
+    fun decode(encrypted: ByteArray, game: NdsGame): NdsPokemon? {
+        val gen5 = game is Gen5Game
+        val partySize = if (gen5) GEN5_PARTY_SIZE else PARTY_SIZE
+        if (encrypted.size != STORED_SIZE && encrypted.size != partySize) return null
         if (encrypted.all { it == 0.toByte() }) return null
         val data = decrypt(encrypted) ?: return null
         val species = data.u16(8)
-        if (species !in 1..493) return null
+        if (species !in 1..(if (gen5) 649 else 493)) return null
         val ivs = data.u32(0x38).toInt()
         val exp = data.u32(0x10)
         val formGender = data.u8(0x40)
-        val isParty = data.size == PARTY_SIZE
+        val isParty = data.size == partySize
+        val growth = when (game) {
+            is Gen4Game -> NdsData.species(game, species).growth
+            is Gen5Game -> Gen5Data.species(game, species).growth
+        }
+        fun name(offset: Int, length: Int): String =
+            if (gen5) Gen5Charset.decode(data, offset, length) else NdsCharset.decode(data, offset, length)
         val level = if (isParty) data.u8(0x8c) else 0
         return NdsPokemon(
             data.u32(0), data.u16(0xc), data.u16(0xe), species, formGender ushr 3,
-            NdsCharset.decode(data, 0x48, 22), ivs < 0, NdsCharset.decode(data, 0x68, 16),
+            name(0x48, 22), ivs < 0, name(0x68, 16),
             (formGender ushr 1) and 3, data.u16(0xa), data.u8(0x15), exp,
-            if (level in 1..100) level else NdsData.level(exp, NdsData.species(game, species).growth),
-            data.u16(0x46).takeIf { it != 0 } ?: data.u16(0x80),
-            data.u16(0x44).takeIf { it != 0 } ?: data.u16(0x7e),
+            if (level in 1..100) level else NdsData.level(exp, growth),
+            data.u16(0x46).takeIf { !gen5 && it != 0 } ?: data.u16(0x80),
+            data.u16(0x44).takeIf { !gen5 && it != 0 } ?: data.u16(0x7e),
             data.u8(0x84) and 0x7f, ivs and (1 shl 30) != 0,
             List(4) { data.u16(0x28 + it * 2) }, List(6) { data.u8(0x18 + it) },
             List(6) { (ivs ushr (5 * it)) and 31 }, if (isParty) data.u16(0x8e) else null,
@@ -79,6 +90,7 @@ object NdsPokemonCodec {
             (0..3).sumOf { (data.u8(0x34 + it) and 3) shl (2 * it) },
             if (isParty) dev.lockemon.gen3.Stats(data.u16(0x90), data.u16(0x92), data.u16(0x94),
                 data.u16(0x96), data.u16(0x98), data.u16(0x9a)) else null,
+            data.u8(0x41).takeIf { gen5 && it < 25 }, gen5 && data.u8(0x42) and 1 != 0,
         )
     }
 

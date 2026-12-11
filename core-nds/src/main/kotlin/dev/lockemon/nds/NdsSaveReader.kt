@@ -4,7 +4,7 @@ enum class NdsPocket { ITEMS, KEY_ITEMS, MACHINES, MAIL, MEDICINE, BERRIES, BALL
 data class NdsItem(val id: Int, val count: Int)
 
 data class NdsSummary(
-    val game: Gen4Game, val trainerName: String, val trainerId: Int, val secretId: Int,
+    val game: NdsGame, val trainerName: String, val trainerId: Int, val secretId: Int,
     val playSeconds: Int, val money: Int, val location: Int, val badges: Int,
     val hallOfFame: Boolean, val saveIndex: Long, val party: List<NdsPokemon?>,
     val boxes: List<List<NdsPokemon?>>, val boxNames: List<String>,
