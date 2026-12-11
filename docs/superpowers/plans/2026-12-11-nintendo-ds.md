@@ -63,7 +63,7 @@
 | NDS-0 | Spike técnico de `melonDS DS` en Android (`LibretroDroid 0.13.2`) | `spike/melonds-android` | — | [x] Completada · Go condicionado (Opción A) |
 | NDS-1 | Abstracción multi-plataforma (`Platform`) y límites de servidor | `feat/nds-plataforma-y-servidor` | `m020_nds_games.js` | [x] Aprobada y fusionada en local |
 | NDS-2 | Núcleo `:core-nds` Gen 4 (lector/editor `.sav` 512 KiB) + verificación servidor | `feat/nds-core-gen4` | — | [x] Completada · revisión cruzada aprobada |
-| NDS-3 | `fetch-core.sh` + emulador NDS integrado + layout 2 pantallas y táctil | `feat/nds-emulador-y-controles` | — | [ ] Pendiente |
+| NDS-3 | `fetch-core.sh` + emulador NDS integrado + layout 2 pantallas y táctil | `feat/nds-melonds-y-controles` | — | [x] Implementada · revisión cruzada pendiente |
 | NDS-4 | Catálogo No-Intro Gen 4, assets `#387..#493`, UI sala Gen 4 y Torneos Gen 4 | `feat/nds-gen4-assets-y-ui` | — | [ ] Pendiente |
 | NDS-5 | Gen 5 completo (BW/B2W2), **Boundless Black 2**, assets `#494..#649` y Torneos Gen 5 | `feat/nds-gen5-y-boundless-b2` | *(m021 si aplica)* | [ ] Pendiente |
 | NDS-6 | Endurecimiento, rendimiento APK universal, web y checklist físico final | `feat/nds-pulido-y-release` | — | [ ] Pendiente |
@@ -137,7 +137,7 @@
 **Objetivo:** descargar de forma verificada los binarios de `melonDS DS` en `tools/fetch-core.sh`, ejecutar juegos NDS en `EmulatorScreen` y ofrecer controles cómodos de doble pantalla y lápiz táctil en móvil.
 
 - **`tools/fetch-core.sh`:**
-  - Añadir la descarga y verificación por SHA-256 fijado (y cabecera ELF `AArch64` / `X86-64`) de `melondsds_libretro_android.so` para `arm64-v8a` y `x86_64` junto a mGBA, dejando fijada la revisión/etiqueta exacta de fuentes para cumplir GPL-3.0 al distribuir el APK.
+  - Descargar las fuentes de melonDS DS en la revisión fijada y verificar SHA-256, ABI ELF y alineación de 16 KiB de los binarios generados para arm64-v8a y x86_64 antes de instalarlos junto a mGBA. El artefacto Android de la etiqueta oficial solo trae ARM64 y tiene alineación de 4 KiB.
   - Actualizar `README.md` y pantalla de **CRÉDITOS** (`app/src/main/java/dev/lockemon/ui/ajustes/CreditsScreen.kt`) con la atribución/licencia de `melonDS` / `melonDS DS` (GPL-3.0).
 - **Motor, BIOS locales opcionales y sesión (`app/src/main/java/dev/lockemon/game/EmulatorScreen.kt`, `SaveWatcher.kt`, `OptionsScreen.kt`):**
   - Seleccionar dinámicamente `libmgba_libretro_android.so` o `libmelondsds_libretro_android.so` según plataforma.
@@ -149,7 +149,7 @@
   - Nuevo layout NDS manteniendo los tokens de consola de la app:
     - Retrato: pantalla superior arriba, pantalla táctil inferior centrada, cruceta + `A/B/X/Y` + `L/R` + `START/SELECT` + `⏩`/`PAUSA` accesibles sin solaparse con la pantalla táctil.
     - Horizontal: dos pantallas aprovechando el ancho (superior principal + táctil lateral o modo tamaño/intercambio de pantallas configurable) y controles superpuestos limpios.
-    - Entrada táctil directa sobre la pantalla inferior traducida con precisión al espacio normalizado `[-1, 1]` de `LibretroDroid` (`sendMotionEvent(MOTION_SOURCE_POINTER, ...)`), respetando `safeDrawingPadding()` para que los gestos del sistema de Android no interfieran.
+    - Entrada táctil directa sobre la pantalla inferior normalizada a `[0, 1]` respecto a la textura completa en `sendMotionEvent(MOTION_SOURCE_POINTER, ...)`. LibretroDroid 0.13.2 aplica internamente la conversión al rango con signo de libretro, respetando `safeDrawingPadding()` para que los gestos del sistema de Android no interfieran.
     - Mapear botones físicos `X` (`KEYCODE_BUTTON_X`) e `Y` (`KEYCODE_BUTTON_Y`) en `GamepadInput.kt`.
 - **Pruebas:**
   - Tests Compose de geometría de doble pantalla (360 dp y horizontal), mapeo de coordenadas táctiles y teclas `X`/`Y`, más verificación real en móvil físico.
