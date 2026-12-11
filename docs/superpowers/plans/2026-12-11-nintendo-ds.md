@@ -61,8 +61,8 @@
 | # | Entrega | Rama sugerida | Migración | Estado |
 | --- | --- | --- | --- | --- |
 | NDS-0 | Spike técnico de `melonDS DS` en Android (`LibretroDroid 0.13.2`) | `spike/melonds-android` | — | [x] Completada · Go condicionado (Opción A) |
-| NDS-1 | Abstracción multi-plataforma (`Platform`) y límites de servidor | `feat/nds-plataforma-y-servidor` | `m020_nds_games.js` | [x] Implementada · revisión cruzada pendiente |
-| NDS-2 | Núcleo `:core-nds` Gen 4 (lector/editor `.sav` 512 KiB) + verificación servidor | `feat/nds-core-gen4` | — | [ ] Pendiente |
+| NDS-1 | Abstracción multi-plataforma (`Platform`) y límites de servidor | `feat/nds-plataforma-y-servidor` | `m020_nds_games.js` | [x] Aprobada y fusionada en local |
+| NDS-2 | Núcleo `:core-nds` Gen 4 (lector/editor `.sav` 512 KiB) + verificación servidor | `feat/nds-core-gen4` | — | [x] Implementada · revisión cruzada pendiente |
 | NDS-3 | `fetch-core.sh` + emulador NDS integrado + layout 2 pantallas y táctil | `feat/nds-emulador-y-controles` | — | [ ] Pendiente |
 | NDS-4 | Catálogo No-Intro Gen 4, assets `#387..#493`, UI sala Gen 4 y Torneos Gen 4 | `feat/nds-gen4-assets-y-ui` | — | [ ] Pendiente |
 | NDS-5 | Gen 5 completo (BW/B2W2), **Boundless Black 2**, assets `#494..#649` y Torneos Gen 5 | `feat/nds-gen5-y-boundless-b2` | *(m021 si aplica)* | [ ] Pendiente |
@@ -117,7 +117,7 @@
 
 - **Módulo Gradle (`:core-nds` añadido en `settings.gradle.kts`):**
   - Compartir o reflejar las estructuras comunes limpiamente (sin duplicar lógica innecesariamente):
-    - `NdsSaveFile`: lee SRAM de `512 KiB` (`0x80000` bytes), valida bloque activo entre ranura A (`0x00000`) y ranura B (`0x40000`) comprobando `saveCount` / `blockCount` y **checksum CRC16-CCITT (`0x1021`, semilla `0xFFFF`)** sobre todos los sub-bloques General y Storage según layout de DP, Platino y HGSS (verificados contra PKHeX / documentación pública de Gen 4).
+    - `NdsSaveFile`: lee SRAM de `512 KiB` (`0x80000` bytes), valida bloque activo entre ranura A (`0x00000`) y ranura B (`0x40000`) comprobando `saveCount` / `blockCount` y **checksum CRC16-CCITT (`0x1021`, semilla `0xFFFF`)** sobre General y Storage. Sinnoh usa un pie de 20 bytes y permite mitades distintas con el mismo contador global. HGSS usa un pie de 16 bytes y requiere la misma mitad y el mismo contador para ambos bloques.
     - `withBlocks(...)`: escribe en la ranura alterna incrementando contador y recalculando todos los CRC16 para mantener la ranura previa como respaldo íntegro.
     - `NdsPokemonCodec`: descifrado/cifrado Gen 4 (PRNG `0x41C64E6D * seed + 0x6073` con bloques ABCD permutados según `((pid >>> 13) & 31) % 24`, checksum de suma de palabras de 16 bits, 136 bytes en PC / 236 bytes en equipo), tabla de caracteres Gen 4 completa (`ñ`, tildes, `¿`, `¡`), niveles por experiencia.
     - `NdsSaveReader`: extrae entrenador (`TID`, `SID`, tiempo jugado), dinero, ubicación actual, **8 medallas en DP/Pt y 16 en HGSS**, estado de Salón de la Fama, equipo (hasta 6), **18 cajas de PC** (30 plazas por caja), nombres de caja, mochila por bolsillos Gen 4, Guardería y origen de captura (`metLocation`).
