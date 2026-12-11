@@ -1,3 +1,4 @@
+const { readGen4Progress, SRAM_SIZE: GEN4_SIZE } = require("./gen4_progress.js");
 const { profileFor: gbaFamily, readGen3Progress, SRAM_SIZE, MAX_SAVE_SIZE } = require("./gen3_progress.js");
 
 function profileFor(game) {
@@ -20,9 +21,9 @@ function profileFor(game) {
   return {
     platform: "nds", family: ndsFamily, maxBadges: ndsFamily === "hgss" ? 16 : 8, hallOfFameBadges: 8, maxBoxes,
     maxSpecies: gen5 ? 649 : 493, maxItem: gen5 ? 638 : 536, maxMoves: gen5 ? 559 : 467,
-    maxUndecodable: maxBoxes * 30 + 9, minSaveSize: 524288, maxSaveSize: 1048576,
-    // Incorporar lectores verificados en NDS-2 y NDS-5.
-    readProgress: null,
+    maxUndecodable: maxBoxes * 30 + 9, minSaveSize: GEN4_SIZE, maxSaveSize: gen5 ? 1048576 : GEN4_SIZE,
+    // El lector de Gen 5 se incorpora en NDS-5.
+    readProgress: gen5 ? null : (bytes) => readGen4Progress(bytes, ndsFamily),
   };
 }
 

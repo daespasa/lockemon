@@ -69,6 +69,29 @@ def emerald_sav(summary, previous=None, profile=None):
     return bytes(sram)
 
 
+def gen4_sav(game, index, badges, hall_of_fame=False):
+    import binascii
+    general, storage, length, excluded, trainer = {
+        "ADAE": (0xC100, 0xC100, 0x121E0, 20, 0x64),
+        "CPUE": (0xCF2C, 0xCF2C, 0x121E4, 20, 0x68),
+        "IPKS": (0xF628, 0xF700, 0x12310, 16, 0x64),
+    }[game]
+    save = bytearray(b"\xff" * 0x80000)
+    base = 0x40000
+    for block_id, (start, size) in enumerate(((base, general), (base + storage, length))):
+        save[start:start + size] = bytes(size)
+        struct.pack_into("<IIIIH", save, start + size - 20, 1, index, size, 0x20060623, block_id)
+    struct.pack_into("<HH", save, base + trainer + 0x10, 123, 456)
+    save[base + trainer + 0x1A] = (1 << min(8, badges)) - 1
+    save[base + trainer + 0x1D] = int(hall_of_fame)
+    save[base + trainer + 0x1F] = (1 << max(0, badges - 8)) - 1
+    struct.pack_into("<HBB", save, base + trainer + 0x22, 2, 3, 4)
+    for start, size in ((base, general), (base + storage, length)):
+        crc = binascii.crc_hqx(save[start:start + size - excluded], 0xffff)
+        struct.pack_into("<H", save, start + size - 2, crc)
+    return bytes(save)
+
+
 def send_snapshot(token, member, summary, sav=None):
     if sav is None:
         sav = emerald_sav(summary)
@@ -601,11 +624,38 @@ class ApiTest(unittest.TestCase):
                     self.assertEqual(status, 200, result)
                 else:
                     self.assertEqual(status, 400, result)
-                    self.assertIn("verificación", result["message"])
+                    self.assertIn("verificación" if boxes == 24 else "Adjunta el archivo SAV", result["message"])
                     status, result = send_snapshot(owner, room["member"], summary, bytes(524287))
                     self.assertEqual(status, 400, result)
                     self.assertIn("Adjunta el archivo SAV", result["message"])
                     self.assertFalse(self.get("members", room["member"])["badges"])
+
+    def test_gen4_verified_snapshot_backup_and_johto_league(self):
+        for game, badges in (("ADAE", 8), ("CPUE", 8), ("IPKS", 8), ("IPKS", 16)):
+            with self.subTest(game=game):
+                _, owner = self.user()
+                status, room = call("POST", "/api/lockemon/rooms/nds",
+                                    {"name": game, "game": game, "rom_sha1": "b" * 40}, owner)
+                self.assertEqual(status, 200, room)
+                self.created.append(("rooms", room["room"]))
+                member = room["member"]
+                self.assertEqual(send_snapshot(owner, member, {"saveIndex": 9}, gen4_sav(game, 9, 8))[0], 200)
+                save = gen4_sav(game, 10, badges, True)
+                damaged = bytearray(save)
+                damaged[0x40000] ^= 1
+                self.assertEqual(send_snapshot(owner, member, {"saveIndex": 10}, bytes(damaged))[0], 400)
+                self.assertEqual(send_snapshot(owner, member, {"saveIndex": 10, "trainerId": 999}, save)[0], 400)
+                status, snapshot = send_snapshot(owner, member, {"saveIndex": 10}, save)
+                self.assertEqual(status, 200, snapshot)
+                self.assertEqual(snapshot["summary"], {"saveIndex": 10, "trainerId": 123, "secretId": 456,
+                                                       "playSeconds": 7384, "badges": badges, "hallOfFame": True})
+                self.assertTrue(snapshot["progress_verified"])
+                self.assertTrue(self.get("members", member)["hall_of_fame"])
+                request = urllib.request.Request(BASE + f"/api/lockemon/rooms/{room['room']}/backup",
+                                                 headers={"Authorization": owner})
+                with urllib.request.urlopen(request) as backup:
+                    self.assertEqual(backup.headers["X-Lockemon-Save-Index"], "10")
+                    self.assertEqual(backup.read(), save)
 
     def test_backup_is_latest_readable_and_private(self):
         _, owner, room = self.room_via_api()

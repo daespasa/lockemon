@@ -16,7 +16,7 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "lockemon"
-include(":randomizer-zx", ":core-gen3", ":app", ":baselineprofile", ":benchmark")
+include(":randomizer-zx", ":core-gen3", ":core-nds", ":app", ":baselineprofile", ":benchmark")
 
 plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "0.9.0"

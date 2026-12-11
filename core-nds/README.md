@@ -1,0 +1,7 @@
+# Guardados de Nintendo DS · Gen 4
+
+El módulo Kotlin/JVM procesa SRAM de 512 KiB. Las ediciones se aplican sobre una copia de los bloques y devuelven un nuevo archivo completo. En Sinnoh, General y Storage pueden estar en mitades distintas si comparten el contador global. En HGSS deben estar en la misma mitad y compartir el contador del pie de 16 bytes. Las dos variantes preservan la copia activa anterior al escribir. [Formato de referencia de Platino](https://github.com/pret/pokeplatinum/blob/main/src/savedata.c), [formato de referencia de HeartGold](https://github.com/pret/pokeheartgold/blob/master/src/save.c).
+
+Los archivos de datos provienen de [PKHeX y sus colaboradores](https://github.com/kwsch/PKHeX/tree/cd20cbed02fb817663cd52ee711418a5d4563a4c), con la [licencia GPL-3.0](https://github.com/kwsch/PKHeX/blob/cd20cbed02fb817663cd52ee711418a5d4563a4c/LICENSE). Se transformaron las tablas internacional y coreana de caracteres, los datos de especies y movimientos de nivel por familia y los nombres para Showdown. Los TSV por familia usan una fila por especie nacional y dos columnas. La primera contiene ratio de género, ciclos de huevo, amistad base, curva de experiencia y dos habilidades. La segunda contiene pares nivel:movimiento.
+
+`./gradlew :core-nds:test` ejecuta las pruebas sintéticas. La comprobación de lectura de un archivo real es optativa mediante `LOCKEMON_TEST_NDS_GEN4_SAVE` con un archivo local de 512 KiB fuera de Git.
