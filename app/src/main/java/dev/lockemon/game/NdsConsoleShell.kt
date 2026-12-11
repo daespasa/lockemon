@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import com.swordfish.libretrodroid.GLRetroView
 import dev.lockemon.ui.gba.gbaText
 import dev.lockemon.data.LocalGameOptions
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 internal data class NdsControl(val label: String, val description: String, val key: Int)
 internal data class NdsLayout(val screen: Rect, val controls: Map<NdsControl, Rect>)
@@ -53,6 +56,18 @@ private val pause = NdsControl("Ⅱ", "Pausa", -2)
 
 internal fun ndsLayout(width: Float, height: Float): NdsLayout {
     val wide = width >= height && width >= 432
+    val scale = minOf(1f, width / 272f, height / (if (wide) 176f else 250f))
+    if (scale <= 0f) return ndsLayoutAtSize(272f, 250f, false).scaled(0f)
+    val layout = ndsLayoutAtSize(width / scale, height / scale, wide)
+    return if (scale == 1f) layout else layout.scaled(scale)
+}
+
+private fun NdsLayout.scaled(scale: Float): NdsLayout {
+    fun Rect.scaled() = Rect(left * scale, top * scale, right * scale, bottom * scale)
+    return NdsLayout(screen.scaled(), controls.mapValues { (_, rect) -> rect.scaled() })
+}
+
+private fun ndsLayoutAtSize(width: Float, height: Float, wide: Boolean): NdsLayout {
     val target = 44f
     val availableWidth = (width - if (wide) 288 else 16).coerceAtLeast(0f)
     val availableHeight = (height - if (wide) 12 else 190).coerceAtLeast(0f)
@@ -136,6 +151,7 @@ internal fun NdsConsoleShell(
 ) {
     val send by rememberUpdatedState(onKey)
     val view = LocalView.current
+    val scope = rememberCoroutineScope()
     val options = LocalGameOptions.current
     val vibrate by rememberUpdatedState(options.vibration)
     var pressed by remember { mutableStateOf(emptySet<Int>()) }
@@ -179,8 +195,14 @@ internal fun NdsConsoleShell(
                 else -> Modifier.semantics {
                     role = Role.Button
                     onClick {
-                        send(control.key, true)
-                        view.postDelayed({ send(control.key, false) }, 100)
+                        scope.launch {
+                            send(control.key, true)
+                            try {
+                                delay(100)
+                            } finally {
+                                send(control.key, false)
+                            }
+                        }
                         true
                     }
                 }

@@ -1,8 +1,10 @@
 package dev.lockemon.data
 
 import androidx.room.Room
+import dev.lockemon.game.platinumSram
 import dev.lockemon.game.sram
 import dev.lockemon.gen3.*
+import dev.lockemon.nds.Gen4Edition
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
@@ -78,6 +80,19 @@ class SnapshotUploaderTest {
         val body = payloads.single()
         assertEquals(4, summary(body).getValue("saveIndex").jsonPrimitive.int)
         assertTrue(body.toString(Charsets.ISO_8859_1).contains(bytes.toString(Charsets.ISO_8859_1)))
+        assertNull(db.pendingSnapshots().get(pb.endpoint, "user", memberId))
+    }
+
+    @Test
+    fun unstartedNdsSaveDoesNotQueueOrUpload() = runBlocking {
+        var scheduled = false
+        val nds = SnapshotUploader(pb, db, memberId, { GrowthRate.MEDIUM_FAST },
+            { scheduled = true }, edition = Gen4Edition.PLATINUM)
+
+        nds.offer(platinumSram())
+
+        assertFalse(scheduled)
+        assertTrue(payloads.isEmpty())
         assertNull(db.pendingSnapshots().get(pb.endpoint, "user", memberId))
     }
 

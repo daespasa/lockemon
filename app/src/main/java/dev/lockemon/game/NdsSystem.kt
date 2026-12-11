@@ -45,7 +45,7 @@ internal class NdsSystem(val directory: File) {
         try {
             output.write(bytes)
             file.finishWrite(output)
-        } catch (e: java.io.IOException) {
+        } catch (e: Throwable) {
             file.failWrite(output)
             throw e
         }

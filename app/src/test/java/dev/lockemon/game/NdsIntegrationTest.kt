@@ -46,6 +46,18 @@ class NdsIntegrationTest {
         assertNull(ndsPointer(256f, 250f, 256f, 384f))
     }
 
+    @Test fun compactWindowsKeepScreenAndControlsInsideTheirBounds() {
+        for ((width, height) in listOf(240f to 540f, 480f to 150f)) {
+            val (screen, controls) = ndsLayout(width, height)
+            assertTrue(screen.width > 0 && screen.height > 0)
+            for (key in controls.values) {
+                assertTrue(key.left >= 0 && key.right <= width && key.top >= 0 && key.bottom <= height)
+                assertFalse(key.overlaps(screen))
+                assertFalse(controls.values.any { it != key && it.overlaps(key) })
+            }
+        }
+    }
+
     @Test fun draggingAcrossDpadResolvesEightDirectionsWithoutInterceptingScreen() {
         val up = KeyEvent.KEYCODE_DPAD_UP
         val down = KeyEvent.KEYCODE_DPAD_DOWN
@@ -101,7 +113,7 @@ class NdsIntegrationTest {
 
     @Test fun restoreAndEdit512KiB() = runBlocking {
         val edition = Gen4Edition.PLATINUM
-        val sram = platinum()
+        val sram = platinumSram()
         val file = AtomicFile(folder.newFile())
         restoreCloudSave(file, CloudSave(7, sram), edition)
         assertArrayEquals(sram, file.readFully())
@@ -122,22 +134,23 @@ class NdsIntegrationTest {
         assertArrayEquals(sram.copyOfRange(0x40000, 0x80000), edited.copyOfRange(0x40000, 0x80000))
     }
 
-    private fun platinum(): ByteArray {
-        val bytes = ByteArray(0x80000)
-        val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        val general = 0xcf2c
-        for ((id, block) in listOf((0x40000 to general), (0x40000 + general to 0x121e4)).withIndex()) {
-            val (start, size) = block
-            val footer = start + size - 20
-            buffer.putInt(footer, 1).putInt(footer + 4, 7).putInt(footer + 8, size).putInt(footer + 12, 0x20060623)
-            buffer.putShort(footer + 16, id.toShort())
-            var crc = 65535
-            for (i in start until footer) {
-                val x = ((crc ushr 8) xor (bytes[i].toInt() and 255)).let { it xor (it ushr 4) }
-                crc = ((crc shl 8) xor (x shl 12) xor (x shl 5) xor x) and 65535
-            }
-            buffer.putShort(footer + 18, crc.toShort())
+}
+
+internal fun platinumSram(): ByteArray {
+    val bytes = ByteArray(0x80000)
+    val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+    val general = 0xcf2c
+    for ((id, block) in listOf((0x40000 to general), (0x40000 + general to 0x121e4)).withIndex()) {
+        val (start, size) = block
+        val footer = start + size - 20
+        buffer.putInt(footer, 1).putInt(footer + 4, 7).putInt(footer + 8, size).putInt(footer + 12, 0x20060623)
+        buffer.putShort(footer + 16, id.toShort())
+        var crc = 65535
+        for (i in start until footer) {
+            val x = ((crc ushr 8) xor (bytes[i].toInt() and 255)).let { it xor (it ushr 4) }
+            crc = ((crc shl 8) xor (x shl 12) xor (x shl 5) xor x) and 65535
         }
-        return bytes
+        buffer.putShort(footer + 18, crc.toShort())
     }
+    return bytes
 }

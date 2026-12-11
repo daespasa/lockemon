@@ -116,6 +116,7 @@ class SnapshotUploader internal constructor(
             } else {
                 val save = NdsSaveFile.parse(sram, edition.game) ?: return@withContext null
                 val summary = NdsSaveReader.read(save)
+                if (summary.party.isEmpty() && summary.boxes.all { box -> box.all { it == null } }) return@withContext null
                 summary.saveIndex to buildJsonObject {
                     put("saveIndex", summary.saveIndex)
                     put("trainerId", summary.trainerId)
