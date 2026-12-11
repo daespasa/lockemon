@@ -67,7 +67,7 @@
 | NDS-4 | Catálogo No-Intro Gen 4, assets `#387..#493`, UI sala Gen 4 y Torneos Gen 4 | `feat/nds-gen4-assets-y-ui` | — | [x] Revisada por Antigravity y verificada con pruebas sintéticas |
 | NDS-5 | Gen 5 completo (BW/B2W2), **Boundless Black 2**, assets `#494..#649` y Torneos Gen 5 | `feat/nds-gen5-y-boundless-b2` | — | [x] Revisada por Antigravity · validación real de Boundless pendiente |
 | NDS-6 | Endurecimiento, rendimiento APK universal, web y checklist físico final | `feat/nds-pulido-y-release` | — | [x] Revisada y verificada en local · móvil, firma y publicación pendientes |
-| Posterior a NDS-6 | Asistente de combate y rutas en el emulador integrado | `feat/asistente-en-partida` | — | [ ] Pendiente |
+| Posterior a NDS-6 | Asistente de combate y rutas en el emulador integrado | `feat/asistente-combate-y-rutas` | — | [x] Implementada y verificada en local · prueba física pendiente |
 
 ---
 
@@ -230,6 +230,13 @@
 - **Tabla de tipos.** Añadir una opción accesible desde el emulador, disponible también fuera de combate. Permitir consultar ataque y defensa, incluidos tipos dobles, debilidades, resistencias e inmunidades. Usar la tabla de la generación que se está jugando.
 - **Ficha de ruta.** Mostrar el nombre de la zona actual y su estado de captura según el diario y las reglas de sala. Ofrecer los encuentros posibles por edición y método cuando estén disponibles, con una opción para ocultarlos y evitar spoilers. Actualizar la ficha al cambiar de mapa.
 - **Validación.** Comprobar qué puede leerse de forma fiable por núcleo y edición antes de activar la información en vivo. Ocultar los datos dinámicos si la edición es desconocida o si el juego sale de combate. Verificar combates salvajes, combates de entrenador con cambio de rival, transiciones de mapa y multiplicadores de tipo por generación. Mantener los controles visibles y operables con la ayuda abierta.
+
+La ficha en vivo se habilita para la revisión inglesa de Esmeralda identificada por el SHA-1
+`f3ae088181bf583e55daf962a92bb46f4f1d07b7`. Las demás ediciones pueden consultar la tabla
+de tipos y la ficha manual de especie. La ficha de ruta usa el último guardado cuando el catálogo
+puede resolverlo. El catálogo de encuentros indica la cobertura disponible por edición y las
+tablas de Negro 2 y Blanco 2 se limitan a las rutas numeradas. La verificación en el móvil
+forma parte del checklist final.
 
 ---
 
