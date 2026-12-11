@@ -1,6 +1,8 @@
 const { findMembership } = require(`${__hooks}/lib/members.js`);
 const { read, result, save } = require(`${__hooks}/lib/tournaments.js`);
 
+const { requireProfile } = require(`${__hooks}/lib/save_progress.js`);
+
 const sides = ["p1", "p2"];
 const choicePattern = /^(move [1-4]|switch [1-6]|pass)$/;
 
@@ -46,9 +48,11 @@ function assertPlayable(battle, actor) {
 }
 
 function play(battle, index, request) {
-  const { state, tournament } = battle;
+  const { state, tournament, room } = battle;
+  const profile = requireProfile(room.getString("game"));
   const input = {
     teams: state.teams, seed: state.seed, turns: state.turns,
+    generation: profile.readProgress && profile.platform === "nds" ? 4 : 3,
     format: tournament.getString("format"), levelCap: tournament.getInt("level_cap") || 100,
   };
   if (request.team !== undefined) {

@@ -9,8 +9,8 @@ const { TeamValidator } = require("./dist/sim/team-validator");
 const VALID_CHOICE = /^(?:move [1-4]|switch [1-6]|pass)$/;
 const SIDES = ["p1", "p2"];
 
-function simulate({ teams, seed, turns, format, levelCap }) {
-  if (!Array.isArray(teams) || teams.length !== 2 ||
+function simulate({ teams, seed, turns, format, levelCap, generation = 3 }) {
+  if (![3, 4].includes(generation) || !Array.isArray(teams) || teams.length !== 2 ||
       teams.some(team => typeof team !== "string" || team.length > 12_000) ||
       !Array.isArray(seed) || seed.length !== 4 || seed.some(n => !Number.isInteger(n) || n < 0 || n > 65535) ||
       !Array.isArray(turns) || turns.length > 400 ||
@@ -18,7 +18,7 @@ function simulate({ teams, seed, turns, format, levelCap }) {
         turn.some(choice => choice !== "" && !VALID_CHOICE.test(choice)))) {
     throw new Error("Estado de combate inválido");
   }
-  const formatid = "gen3customgame";
+  const formatid = `gen${generation}customgame`;
   const packed = teams.map(text => {
     const team = Teams.import(text);
     if (!team || !team.length || team.length > 6) throw new Error("Equipo inválido");

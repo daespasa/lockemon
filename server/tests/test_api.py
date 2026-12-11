@@ -405,6 +405,35 @@ class ApiTest(unittest.TestCase):
         final = call("GET", f"/api/collections/tournaments/records/{record['id']}", token=guest_token)[1]
         self.assertEqual((final["status"], final["winner"]), ("finished", owner["id"]))
 
+    @unittest.skipUnless(os.environ.get("LOCKEMON_TEST_TOURNAMENT_ENGINE"), "No hay simulador aislado")
+    def test_gen4_tournament_plays_a_complete_showdown_battle(self):
+        owner, owner_token = self.user()
+        guest, guest_token = self.user()
+        status, room = call("POST", "/api/lockemon/rooms/nds",
+                            {"name": "Platino", "game": "CPUS", "rom_sha1": "b" * 40}, owner_token)
+        self.assertEqual(status, 200, room)
+        self.created.append(("rooms", room["room"]))
+        self.make("members", {"room": room["room"], "user": guest["id"], "emulator_mode": "integrated"})
+        root = "/api/lockemon/tournaments"
+        status, record = call("POST", root, {"room": room["room"], "name": "Copa Gen 4", "format": "libre"}, owner_token)
+        self.assertEqual(status, 200, record)
+        for token in (owner_token, guest_token):
+            self.assertEqual(call("POST", f"{root}/{record['id']}/entry", {"active": True}, token)[0], 200)
+        self.assertEqual(call("POST", f"{root}/{record['id']}/draw", {}, owner_token)[0], 200)
+        match = call("GET", "/api/collections/tournament_matches/records", token=owner_token)[1]["items"][0]
+        path = f"{root}/matches/{match['id']}/battle"
+        for token, team in ((owner_token, "Garchomp\n- Earthquake"), (guest_token, "Squirtle\nLevel: 1\n- Tackle")):
+            status, view = call("POST", path, {"team": team}, token)
+            self.assertEqual(status, 200, view)
+        for token in (owner_token, guest_token):
+            status, view = call("POST", path, {"choice": "move 1", "turn": 0, "rematch": 0}, token)
+            self.assertEqual(status, 200, view)
+        self.assertEqual(view["winner"], owner["id"])
+        self.assertIn("|gen|4", view["history"])
+        self.assertEqual({sprite["number"] for sprite in view["active"]}, {7, 445})
+        final = call("GET", f"/api/collections/tournaments/records/{record['id']}", token=guest_token)[1]
+        self.assertEqual((final["status"], final["winner"]), ("finished", owner["id"]))
+
     def test_push_tokens_are_private_and_unique(self):
         owner, owner_token = self.user()
         _, other_token = self.user()
