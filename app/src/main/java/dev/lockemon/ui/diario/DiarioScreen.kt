@@ -50,7 +50,7 @@ private val Gen4Game.gymCaps: List<Int>
     get() = when (this) {
         Gen4Game.DP -> listOf(14, 22, 30, 30, 36, 39, 42, 49)
         Gen4Game.PT -> listOf(14, 22, 26, 32, 37, 41, 44, 50)
-        Gen4Game.HGSS -> listOf(13, 17, 19, 25, 31, 35, 34, 41, 53, 55, 55, 56, 56, 58, 59, 60)
+        Gen4Game.HGSS -> listOf(13, 17, 19, 25, 31, 35, 34, 41, 53, 55, 56, 54, 50, 54, 59, 60)
     }
 
 private val emeraldCaps = listOf(15, 19, 24, 29, 31, 33, 42, 46)
@@ -139,7 +139,10 @@ fun DiarioScreen(
                     state.room.finished -> "Locke terminado"
                     cap?.mode == "free" -> "Sin límite de nivel"
                     cap?.mode == "fixed" -> "Nivel máximo Nv ${cap.level}"
-                    else -> caps.getOrNull(mine?.badges ?: 0)?.let { "Próximo líder Nv $it" } ?: "$maxBadges medallas"
+                    else -> caps.getOrNull(mine?.badges ?: 0)?.let {
+                        if (nds == Gen4Game.HGSS && (mine?.badges ?: 0) >= 8) "Tope orientativo de Kanto Nv $it"
+                        else "Próximo líder Nv $it"
+                    } ?: "$maxBadges medallas"
                 }
                 val here = when {
                     mine?.eliminated == true -> "Has sido eliminado."

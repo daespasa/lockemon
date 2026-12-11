@@ -100,6 +100,21 @@ class RomImporterTest {
     }
 
     @Test
+    fun ndsCatalogAcceptsEncryptedDumpWithLocalBios() = runBlocking {
+        val bytes = ndsFixture("encrypted")
+        val digest = sha1(bytes)
+        val system = NdsSystem(context)
+        try {
+            for (file in NdsSystemFile.entries) system.install(file, ByteArray(file.sizes.min()).inputStream())
+            val importer = RomImporter(context, emptyMap(), mapOf(digest to "CPUS"))
+            assertEquals(ImportResult.Ok(File(roms, "$digest.nds"), "CPUS"),
+                importer.import(uri(bytes), null, platform = Platform.NDS))
+        } finally {
+            system.clear()
+        }
+    }
+
+    @Test
     fun importCopiesValidRom() = runBlocking {
         val bytes = fixture("BPRE")
         val digest = sha1(bytes)

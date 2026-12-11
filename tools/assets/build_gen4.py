@@ -59,7 +59,7 @@ def add_locations(db):
             if not label or not any(char.isalpha() for char in label):
                 continue
             labels[i] = label
-            route = re.fullmatch(r"Ruta (\d+)", label)
+            route = re.fullmatch(r"Ruta (\d+)", label) if i < 253 else None
             db.execute("INSERT INTO met_locations (id,name_es,route) VALUES (?,?,?)",
                        (i, label, int(route[1]) if route else None))
 
@@ -82,7 +82,7 @@ def add_locations(db):
 
     en = fetch(PKHEX + "text_hgss_00000_en.txt").decode("utf-8-sig").splitlines()
     sections = sorted(((re.sub(r"[^A-Z0-9]+", "_", name.upper()).strip("_"), i)
-                       for i, name in enumerate(en[:126]) if i in labels), key=lambda row: -len(row[0]))
+                       for i, name in enumerate(en[:126]) if i and i in labels), key=lambda row: -len(row[0]))
     for i, header in enumerate(fetch(PT + "generated/map_headers.txt").decode().splitlines()):
         location = header.removeprefix("MAP_HEADER_")
         match = next((section for name, section in sections if location == name or location.startswith(name + "_")), None)
@@ -126,7 +126,7 @@ def build(out):
     for change in past_moves:
         move = move_rows.get(int(change["move_id"]))
         if move is not None and int(change["changed_in_version_group_id"]) >= 11:
-            for field in ("type_id", "power", "pp", "accuracy"):
+            for field in ("type_id", "power", "accuracy"):
                 if change[field]:
                     move[field] = change[field]
 

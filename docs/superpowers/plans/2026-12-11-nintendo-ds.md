@@ -63,8 +63,8 @@
 | NDS-0 | Spike técnico de `melonDS DS` en Android (`LibretroDroid 0.13.2`) | `spike/melonds-android` | — | [x] Completada · Go condicionado (Opción A) |
 | NDS-1 | Abstracción multi-plataforma (`Platform`) y límites de servidor | `feat/nds-plataforma-y-servidor` | `m020_nds_games.js` | [x] Aprobada y fusionada en local |
 | NDS-2 | Núcleo `:core-nds` Gen 4 (lector/editor `.sav` 512 KiB) + verificación servidor | `feat/nds-core-gen4` | — | [x] Completada · revisión cruzada aprobada |
-| NDS-3 | `fetch-core.sh` + emulador NDS integrado + layout 2 pantallas y táctil | `feat/nds-melonds-y-controles` | — | [x] Implementada · revisión cruzada pendiente |
-| NDS-4 | Catálogo No-Intro Gen 4, assets `#387..#493`, UI sala Gen 4 y Torneos Gen 4 | `feat/nds-gen4-assets-y-ui` | — | [ ] Pendiente |
+| NDS-3 | `fetch-core.sh` + emulador NDS integrado + layout 2 pantallas y táctil | `feat/nds-melonds-y-controles` | — | [x] Revisada por Antigravity y fusionada en local |
+| NDS-4 | Catálogo No-Intro Gen 4, assets `#387..#493`, UI sala Gen 4 y Torneos Gen 4 | `feat/nds-gen4-assets-y-ui` | — | [x] Revisada por Antigravity y verificada con pruebas sintéticas |
 | NDS-5 | Gen 5 completo (BW/B2W2), **Boundless Black 2**, assets `#494..#649` y Torneos Gen 5 | `feat/nds-gen5-y-boundless-b2` | *(m021 si aplica)* | [ ] Pendiente |
 | NDS-6 | Endurecimiento, rendimiento APK universal, web y checklist físico final | `feat/nds-pulido-y-release` | — | [ ] Pendiente |
 | Posterior a NDS-6 | Asistente de combate y rutas en el emulador integrado | `feat/asistente-en-partida` | — | [ ] Pendiente |
@@ -173,7 +173,7 @@
   - Topes de nivel por defecto por juego en `DiarioScreen`:
     - Diamante/Perla: `[14, 22, 30, 30, 36, 39, 42, 49]` (ajustables al estándar elegido del juego; verificar contra datos oficiales antes de fijar).
     - Platino: `[14, 22, 26, 32, 37, 41, 44, 50]`.
-    - HeartGold/SoulSilver: `[13, 17, 19, 25, 31, 35, 34, 41]` + líderes de Kanto `[53, 55, 55, 56, 56, 58, 59, 60]` (mostrar insignia `n/16` y próximo líder hasta 16 en HGSS).
+    - HeartGold/SoulSilver: `[13, 17, 19, 25, 31, 35, 34, 41]` + líderes de Kanto `[53, 55, 56, 54, 50, 54, 59, 60] (recorrido orientativo)` (mostrar insignia `n/16` y próximo líder hasta 16 en HGSS).
   - `PartidaScreen`: mostrar 18 cajas y bolsillos Gen 4; ajustar caja de cementerio por defecto a caja `18` al crear salas Gen 4.
 - **Torneos Gen 4:**
   - En `server/showdown/tournament-engine.cjs`: usar `gen4customgame` cuando la sala sea Gen 4, manteniendo todas las reglas (`libre`, `level_cap`, `no_legendaries`).
