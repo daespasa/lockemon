@@ -11,6 +11,8 @@ Generado por `tools/assets/build_assets.py`.
 - **Pixelarticons** (https://github.com/halfmage/pixelarticons): iconos de interfaz. Licencia MIT.
 - **Emerald Pixel Vector** (https://github.com/pizzacatz/pokemon-custom-emerald-font, pizzacatz): fuente de los textos de juego, reconstrucción de la fuente de diálogo de Pokémon Esmeralda. La reconstrucción es de dominio público (Unlicense, `licenses/EmeraldPixelVector-Unlicense.txt`); Lockemon ensancha un píxel la tilde aguda para que no se confunda con el circunflejo bajo la sombra del texto (`tools/assets/fix_emerald_acute.py`); el diseño original de los glifos pertenece a Nintendo, Game Freak y Creatures, y se usa como fan-made sin ánimo de lucro.
 - **WikiDex** (https://www.wikidex.net): efectos de movimientos y habilidades en español. Licencia CC BY-SA 3.0; cada ficha enlaza a su página de origen.
+- **melonDS** (https://melonds.kuribo64.net, Arisotura y colaboradores): emulador de Nintendo DS. Licencia GPL-3.0.
+- **melonDS DS** (https://github.com/JesseTG/melonds-ds, Jesse Talavera y colaboradores): núcleo libretro de Nintendo DS. Licencia GPL-3.0.
 - **mGBA** (https://mgba.io, endrift y colaboradores): emulador de Game Boy Advance. Licencia MPL 2.0.
 - **LibretroDroid** (https://github.com/Swordfish90/LibretroDroid, Swordfish90): interfaz libretro para Android. Licencia GPL-3.0.
 - **Universal Pokémon Randomizer ZX 4.6.1** (https://github.com/Ajarmar/universal-pokemon-randomizer-zx, Dabomstew y equipo UPR ZX): motor de randomizado de Esmeralda. Licencia GPL v3.

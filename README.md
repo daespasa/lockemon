@@ -114,3 +114,11 @@ Las contribuciones son bienvenidas. Lee la [guía de contribución](CONTRIBUTING
 El código de Lockemon se distribuye bajo la [GNU General Public License v3.0](LICENSE).
 
 Los datos, sprites, fuentes y bibliotecas de terceros conservan sus propias licencias. La lista completa, con sus autores, está en [`CREDITS.md`](app/src/main/assets/gamedata/CREDITS.md) y en la pantalla de créditos de la app. Entre ellos están PokeAPI, pret/pokeemerald, Pixelarticons, mGBA (MPL 2.0), LibretroDroid (GPL-3.0) y PocketBase (MIT).
+
+### Núcleo Nintendo DS
+
+Lockemon integra **melonDS**, de Arisotura y colaboradores, y el núcleo libretro **melonDS DS**, de Jesse Talavera y colaboradores. Ambos se distribuyen bajo GPL-3.0. El núcleo Android usa melonDS DS v1.4.0, revisión f394adbacb5722ee97c1b37c8064da9a25818310, y melonDS 16f127dbb587a73371827ce79689c5d237c4b59b. [Fuentes y licencia de melonDS DS](https://github.com/JesseTG/melonds-ds/tree/f394adbacb5722ee97c1b37c8064da9a25818310), [fuentes de melonDS](https://github.com/JesseTG/melonDS/tree/16f127dbb587a73371827ce79689c5d237c4b59b).
+
+**tools/fetch-core.sh** verifica e instala mGBA y melonDS DS para arm64-v8a y x86_64. Para compilar la fuente fijada en Linux hacen falta Android NDK r28c (ANDROID_NDK_HOME), CMake 4.2.0 y Ninja 1.13.0 de PyPI. CMake y Ninja se pueden instalar en un entorno uv aislado. La compilación usa segmentos ELF alineados a 16 KiB y sus SHA-256 se comprueban antes de instalar. Para reutilizar binarios compilados con la misma receta, apunta MELONDS_CORE_DIR a la carpeta que contiene los subdirectorios de las dos ABI.
+
+FreeBIOS es la opción por defecto. **Opciones → BIOS NDS** permite importar los tres archivos locales para volcados cifrados. Los archivos permanecen en almacenamiento privado, excluidos de las copias del sistema.

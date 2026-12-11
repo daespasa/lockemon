@@ -39,7 +39,7 @@ private const val SCROLL_DP_PER_SECOND = 28f
 private val Gold = Color(0xFFF8D868)
 private val Pale = Color(0xFFE8E8F0)
 
-/** Entradas «- **Nombre** resto» de CREDITS.md, con sus líneas de continuación unidas. */
+/** Entradas «- **Nombre** resto» del manifiesto de créditos, incluidas las licencias GPL-3.0 de melonDS y melonDS DS. */
 internal fun creditItems(markdown: String): List<Pair<String, String>> {
     val items = mutableListOf<Pair<String, StringBuilder>>()
     for (line in markdown.lines()) {

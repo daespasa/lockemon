@@ -17,17 +17,57 @@ declare -A MACHINE=([arm64-v8a]=AArch64 [x86_64]="X86-64")
 root=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-for abi in "${!SHA256[@]}"; do
-    so="$tmp/$abi/libmgba_libretro_android.so"
-    mkdir -p "$tmp/$abi"
-    curl -fsSL --retry 3 "https://buildbot.libretro.com/nightly/android/latest/$abi/mgba_libretro_android.so.zip" -o "$tmp/$abi.zip"
-    unzip -p "$tmp/$abi.zip" mgba_libretro_android.so > "$so"
-    echo "${SHA256[$abi]}  $so" | sha256sum -c --quiet - \
-        || { echo "ERROR: SHA-256 mismatch for $abi (upstream changed? see header to update pins)" >&2; exit 1; }
-    LC_ALL=C readelf -h "$so" | grep -E '^ +Machine:' | grep -q "${MACHINE[$abi]}" \
-        || { echo "ERROR: $abi core is not ${MACHINE[$abi]}" >&2; exit 1; }
+declare -A MELONDS_SHA256=(
+    [arm64-v8a]=4e82f995313476360cc5b8c94f53e5f3907e512cf6ac390b3a250db7cdc1efb1
+    [x86_64]=80bbc69730b287c09902cd7943f66220579110c0d1e7e50a855c8a3e7c6c2da9
+)
+
+verify() {
+    local abi=$1 so=$2 hash=$3
+    [[ -f $so ]] || return 1
+    echo "$hash  $so" | sha256sum -c --quiet - || return 1
+    LC_ALL=C readelf -h "$so" | awk -v machine="${MACHINE[$abi]}" '
+        /Class:/ { is64 = ($2 == "ELF64") }
+        /Machine:/ { arch = index($0, machine) }
+        END { exit !(is64 && arch) }
+    ' || return 1
+    LC_ALL=C readelf -lW "$so" | awk '
+        $1 == "LOAD" { count++; if ($NF != "0x4000") bad = 1 }
+        END { exit !(count && !bad) }
+    '
+}
+
+destination="$root/app/src/main/jniLibs"
+nds="${MELONDS_CORE_DIR:-$destination}"
+for abi in arm64-v8a x86_64; do
+    if ! verify "$abi" "$nds/$abi/libmelondsds_libretro_android.so" "${MELONDS_SHA256[$abi]}"; then
+        if [[ -n ${MELONDS_CORE_DIR:-} ]]; then
+            echo "Invalid melonDS DS binary for $abi" >&2
+            exit 1
+        fi
+        nds="$tmp/melonds"
+        bash "$root/tools/build-melonds.sh" "$nds"
+        break
+    fi
 done
-for abi in "${!SHA256[@]}"; do
-    install -Dm755 "$tmp/$abi/libmgba_libretro_android.so" "$root/app/src/main/jniLibs/$abi/libmgba_libretro_android.so"
+
+for abi in arm64-v8a x86_64; do
+    mgba="$destination/$abi/libmgba_libretro_android.so"
+    if ! verify "$abi" "$mgba" "${SHA256[$abi]}"; then
+        mgba="$tmp/$abi.so"
+        curl -fsSL --retry 3 "https://buildbot.libretro.com/nightly/android/latest/$abi/mgba_libretro_android.so.zip" -o "$tmp/$abi.zip"
+        unzip -p "$tmp/$abi.zip" mgba_libretro_android.so > "$mgba"
+    fi
+    verify "$abi" "$mgba" "${SHA256[$abi]}" || { echo "Invalid mGBA binary for $abi" >&2; exit 1; }
+    verify "$abi" "$nds/$abi/libmelondsds_libretro_android.so" "${MELONDS_SHA256[$abi]}" ||
+        { echo "Invalid melonDS DS binary for $abi" >&2; exit 1; }
+    install -Dm755 "$mgba" "$tmp/verified/$abi/libmgba_libretro_android.so"
+    install -Dm755 "$nds/$abi/libmelondsds_libretro_android.so" "$tmp/verified/$abi/libmelondsds_libretro_android.so"
 done
-echo "mGBA core verified and installed"
+for abi in arm64-v8a x86_64; do
+    for core in mgba melondsds; do
+        so="lib${core}_libretro_android.so"
+        install -Dm755 "$tmp/verified/$abi/$so" "$destination/$abi/$so"
+    done
+done
+echo "mGBA and melonDS DS cores verified and installed"
