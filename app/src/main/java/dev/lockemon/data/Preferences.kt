@@ -22,6 +22,10 @@ data class GameOptions(
     /** Velocidad de la emulación: 1, 2 o 4. */
     val speed: Int = 1,
     val notifications: Boolean = true,
+    val battleAssist: Boolean = false,
+    val battleValues: Boolean = false,
+    val routeAssist: Boolean = false,
+    val encounterSpoilers: Boolean = false,
 )
 
 /** 1× → 2× → 4× → 1×. */
@@ -36,6 +40,10 @@ class OptionsStore(private val store: DataStore<Preferences>) {
     private val buttons = stringPreferencesKey("buttons")
     private val vibration = booleanPreferencesKey("vibration")
     private val notifications = booleanPreferencesKey("notifications")
+    private val battleAssist = booleanPreferencesKey("battle_assist")
+    private val battleValues = booleanPreferencesKey("battle_values")
+    private val routeAssist = booleanPreferencesKey("route_assist")
+    private val encounterSpoilers = booleanPreferencesKey("encounter_spoilers")
     private val gameSpeed = intPreferencesKey("game_speed")
 
     val options: Flow<GameOptions> = store.data.map(::read)
@@ -61,6 +69,10 @@ class OptionsStore(private val store: DataStore<Preferences>) {
             p[speed] = o.textSpeed.name; p[frame] = o.frame.name; p[sound] = o.sound
             p[buttons] = o.buttons.name; p[vibration] = o.vibration; p[gameSpeed] = o.speed
             p[notifications] = o.notifications
+            p[battleAssist] = o.battleAssist
+            p[battleValues] = o.battleValues
+            p[routeAssist] = o.routeAssist
+            p[encounterSpoilers] = o.encounterSpoilers
         }
     }
 
@@ -74,6 +86,10 @@ class OptionsStore(private val store: DataStore<Preferences>) {
             p[vibration] ?: d.vibration,
             p[gameSpeed]?.takeIf { it in listOf(1, 2, 4) } ?: d.speed,
             p[notifications] ?: d.notifications,
+            p[battleAssist] ?: d.battleAssist,
+            p[battleValues] ?: d.battleValues,
+            p[routeAssist] ?: d.routeAssist,
+            p[encounterSpoilers] ?: d.encounterSpoilers,
         )
     }
 }

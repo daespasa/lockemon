@@ -55,6 +55,7 @@ import dev.lockemon.data.*
 import dev.lockemon.push.*
 import dev.lockemon.gen3.EmeraldRandomizer
 import dev.lockemon.gen3.GameData
+import dev.lockemon.game.assist.GameAssistantData
 import dev.lockemon.game.ZxGameData
 import dev.lockemon.gen3.EditResult
 import dev.lockemon.game.*
@@ -573,6 +574,9 @@ private fun AppBody(
                     }
                     // La sala no se escucha en partida: se cuenta lo que sigue pendiente tras aplicar al arrancar.
                     var pendingRewards by remember(memberId) { mutableStateOf(0) }
+                    val assistant = remember(saveData, version, playingNds, state) {
+                        GameAssistantData(saveData, version, playingNds, state)
+                    }
                     EmulatorScreen(romFile,
                         savePath(memberId), { playing = null }, uploader::enqueue,
                         onSettings = { settings = true }, covered = settings || credits, leaveNow = leavingTo != null,
@@ -584,6 +588,7 @@ private fun AppBody(
                             pendingRewards = edits.pending(memberId).size
                         },
                         pendingRewards = pendingRewards, edition = playingNds,
+                        assistant = assistant, onAssistOptions = ::saveOptions,
                         onSpeed = { saveOptions { it.copy(speed = nextSpeed(it.speed)) } })
                     var swirling by rememberSaveable { mutableStateOf(true) }
                     if (swirling) BattleSwirl({ swirling = false })

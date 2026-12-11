@@ -52,6 +52,22 @@ class PreferencesTest {
     }
 
     @Test
+    fun assistantPreferencesAreOptInAndSurviveRestart() = runBlocking {
+        val scope = CoroutineScope(Job())
+        val initial = open(scope)
+        assertEquals(false, initial.options.first().encounterSpoilers)
+        initial.update { it.copy(battleAssist = true, battleValues = true, routeAssist = true, encounterSpoilers = true) }
+        scope.coroutineContext[Job]!!.cancelAndJoin()
+        val restarted = CoroutineScope(Job())
+        try {
+            assertEquals(GameOptions(battleAssist = true, battleValues = true, routeAssist = true, encounterSpoilers = true),
+                open(restarted).options.first())
+        } finally {
+            restarted.cancel()
+        }
+    }
+
+    @Test
     fun speedCycles() {
         assertEquals(listOf(2, 4, 1, 1), listOf(1, 2, 4, 3).map(::nextSpeed))
     }

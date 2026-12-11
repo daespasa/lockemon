@@ -19,7 +19,7 @@ import zipfile
 with zipfile.ZipFile(sys.argv[1]) as apk:
     paths = Counter(apk.namelist())
     resources = Path(sys.argv[2]) / "core-nds/src/main/resources"
-    assets = [f"assets/gamedata/{name}" for name in ("emerald.db", "gen4.db", "gen5.db", "nds-retail.txt")]
+    assets = [f"assets/gamedata/{name}" for name in ("emerald.db", "gen4.db", "gen5.db", "nds-retail.txt", "encounters.tsv")]
     data = [str(file.relative_to(resources)) for file in resources.rglob("*") if file.is_file()]
     libraries = [f"lib/{abi}/lib{core}_libretro_android.so"
                  for abi in ("arm64-v8a", "x86_64") for core in ("mgba", "melondsds")]

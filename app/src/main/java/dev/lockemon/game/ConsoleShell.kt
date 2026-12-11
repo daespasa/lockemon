@@ -324,6 +324,7 @@ internal val PauseOptions = listOf("CONTINUAR", "OPCIONES", "SALIR DEL JUEGO")
 @Composable
 internal fun PauseMenu(
     saving: Boolean, covered: Boolean, onContinue: () -> Unit, onSettings: () -> Unit, onExit: () -> Unit,
+    onAssist: (() -> Unit)? = null,
 ) {
     if (covered) return
     Box(
@@ -335,9 +336,12 @@ internal fun PauseMenu(
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (saving) GbaWindow { Text("Guardando la partida…", style = gbaText()) }
             else {
-                ChoiceMenu(PauseOptions, { when (it) {
-                    0 -> onContinue()
-                    1 -> onSettings()
+                val options = if (onAssist == null) PauseOptions
+                    else PauseOptions.toMutableList().apply { add(2, "ASISTENTE") }
+                ChoiceMenu(options, { when (options[it]) {
+                    "CONTINUAR" -> onContinue()
+                    "OPCIONES" -> onSettings()
+                    "ASISTENTE" -> onAssist?.invoke()
                     else -> onExit()
                 } }, onB = onContinue)
             }

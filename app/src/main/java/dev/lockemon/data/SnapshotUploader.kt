@@ -202,7 +202,7 @@ class SnapshotWorker(context: Context, parameters: WorkerParameters) : Coroutine
     }
 }
 
-private fun NdsSummary.asSaveSummary(): SaveSummary = SaveSummary(
+internal fun NdsSummary.asSaveSummary(): SaveSummary = SaveSummary(
     version = null, trainerName = trainerName, trainerId = trainerId, secretId = secretId,
     playSeconds = playSeconds.toLong(), money = money.toLong(), badges = badges, pokedexOwned = 0,
     mapGroup = 0, mapNum = location, party = party.filterNotNull().map { it.asPokemon() },

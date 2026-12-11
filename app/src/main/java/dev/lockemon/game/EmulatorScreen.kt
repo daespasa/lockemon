@@ -38,7 +38,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ShaderConfig
+import dev.lockemon.data.GameOptions
 import dev.lockemon.data.LocalGameOptions
+import dev.lockemon.game.assist.*
+import androidx.lifecycle.repeatOnLifecycle
 import dev.lockemon.ui.gba.EmeraldFont
 import dev.lockemon.ui.gba.GbaInk
 import dev.lockemon.ui.motion.rememberReducedMotion
@@ -47,6 +50,7 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
@@ -74,6 +78,7 @@ private class GameSession(
     private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private data class Capture(val bytes: Deferred<ByteArray?>, val periodic: Boolean)
     private val pollInFlight = AtomicBoolean(false)
+    private val assistInFlight = AtomicReference<CompletableDeferred<ByteArray?>?>(null)
     private val queue = Channel<Capture>(Channel.UNLIMITED)
     private val writer = CoroutineScope(Dispatchers.IO).launch {
         // Consume results in the same order as native reads, even across a pause/resume.
@@ -151,6 +156,23 @@ private class GameSession(
         }
     }
 
+    suspend fun assistState(): ByteArray? {
+        if (!ready || !view.isAttachedToWindow || lifecycle.currentState != Lifecycle.State.RESUMED) return null
+        val result = CompletableDeferred<ByteArray?>()
+        if (!assistInFlight.compareAndSet(null, result)) return null
+        return try {
+            view.queueEvent {
+                if (result.isActive) result.complete(runCatching {
+                    view.serializeState(useEmulationThread = false)
+                }.getOrNull())
+            }
+            withTimeoutOrNull(1_200L) { result.await() }
+        } finally {
+            result.cancel()
+            assistInFlight.compareAndSet(result, null)
+        }
+    }
+
     fun close(why: String = "close") {
         if (lifecycle.currentState == Lifecycle.State.DESTROYED) return
         Log.i("EmulatorScreen", "GameSession cerrada: $why")
@@ -191,7 +213,7 @@ internal fun writeSave(file: AtomicFile, bytes: ByteArray, replacing: Boolean = 
 }
 
 @Composable
-fun EmulatorScreen(
+internal fun EmulatorScreen(
     romFile: File,
     sramFile: File,
     onExit: () -> Unit,
@@ -206,6 +228,8 @@ fun EmulatorScreen(
     /** ⏩ y R2 del mando: pasa a la siguiente velocidad (lo guarda OPCIONES). */
     onSpeed: () -> Unit = {},
     edition: NdsEdition? = null,
+    assistant: GameAssistantData? = null,
+    onAssistOptions: ((GameOptions) -> GameOptions) -> Unit = {},
 ) {
     val context = LocalContext.current
     val host = LocalLifecycleOwner.current
@@ -271,6 +295,46 @@ fun EmulatorScreen(
     }
 
     val game = session
+    val options = LocalGameOptions.current
+    val romId = romFile.nameWithoutExtension
+    val liveSupported = assistant != null && edition == null && EmeraldBattleReader.supports(romId)
+    var liveInfo by remember(romId) { mutableStateOf<LiveGameInfo?>(null) }
+    var assistPage by remember(romId) { mutableStateOf<AssistPage?>(null) }
+    val showSavedRoute = assistant != null && (options.routeAssist || assistPage == AssistPage.ROUTE)
+    val routeSnapshot by produceState(RouteSave(null, emptySet()), assistant, showSavedRoute, savedSeq, sramFile) {
+        if (showSavedRoute && assistant != null) {
+            value = withContext(Dispatchers.IO) {
+                val bytes = try {
+                    if (hasLocalSave(sramFile)) AtomicFile(sramFile).readFully() else null
+                } catch (_: IOException) { null }
+                assistant.savedRoute(bytes)
+            }
+        }
+    }
+    LaunchedEffect(game, liveSupported, options.battleAssist, options.routeAssist, paused, covered, romId) {
+        // The game stops changing maps while paused. Keep that map for the route dialog.
+        liveInfo = if (paused && liveSupported && options.routeAssist) {
+            liveInfo?.copy(opponents = emptyList())
+        } else null
+        if (game == null || !liveSupported || paused || covered || (!options.battleAssist && !options.routeAssist)) return@LaunchedEffect
+        host.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var missed = 0
+            while (isActive) {
+                val sample = game.assistState()
+                if (sample != null) {
+                    liveInfo = EmeraldBattleReader.read(romId, sample)
+                    missed = 0
+                } else if (++missed >= 2) {
+                    liveInfo = null
+                }
+                delay(700)
+            }
+        }
+    }
+    val liveRoute = assistant?.liveMap(liveInfo?.map)?.takeIf { options.routeAssist }
+    val route = liveRoute?.let { RouteDisplay(it, live = true) }
+        ?: routeSnapshot.name?.let { RouteDisplay(it, live = false) }
+
     if (game != null) {
         DisposableEffect(host, game) {
             val observer = LifecycleEventObserver { _, event ->
@@ -298,7 +362,11 @@ fun EmulatorScreen(
         }
     }
     // Atrás y el botón MODE del mando abren y cierran la pausa; se sale desde el menú.
-    val togglePause by rememberUpdatedState { if (!exiting && !covered) paused = !paused }
+    val togglePause by rememberUpdatedState {
+        if (!exiting && !covered) {
+            if (assistPage != null) assistPage = null else paused = !paused
+        }
+    }
     BackHandler { togglePause() }
     DisposableEffect(Unit) {
         val open = { togglePause() }
@@ -342,8 +410,15 @@ fun EmulatorScreen(
                 }
             }, modifier = Modifier.fillMaxSize())
         }
-        if (edition == null) ConsoleShell(button, openPause, onSpeed, screen)
-        else NdsConsoleShell(button, openPause, onSpeed, screen)
+        Column(Modifier.fillMaxSize()) {
+            if (assistant != null && !paused && !covered) {
+                GameAssistantStrip(assistant, liveInfo, route, options)
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (edition == null) ConsoleShell(button, openPause, onSpeed, screen)
+                else NdsConsoleShell(button, openPause, onSpeed, screen)
+            }
+        }
         EmulatorNotices(
             error = error,
             pendingRewards = pendingRewards,
@@ -351,7 +426,13 @@ fun EmulatorScreen(
             onDismissRewards = { dismissedRewards = true },
             showSaved = showSaved,
         )
-        if (paused || exiting) PauseMenu(exiting, covered, { paused = false }, onSettings, { leave("menú Salir del juego") })
+        if (paused || exiting) PauseMenu(exiting, covered || assistPage != null, { paused = false }, onSettings,
+            { leave("menú Salir del juego") }, if (assistant == null) null else ({ assistPage = AssistPage.MENU }))
+        val page = assistPage
+        if (paused && page != null && assistant != null && !covered && !exiting) {
+            GameAssistantDialog(page, assistant, options, liveSupported, route, routeSnapshot,
+                onPage = { assistPage = it }, onChange = onAssistOptions, onClose = { assistPage = null })
+        }
     }
 }
 
