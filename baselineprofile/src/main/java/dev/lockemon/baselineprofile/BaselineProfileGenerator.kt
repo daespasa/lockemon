@@ -14,13 +14,13 @@ class BaselineProfileGenerator {
     @get:Rule val profile = BaselineProfileRule()
 
     @Test
-    fun startup() = profile.collect(packageName = "dev.lockemon", includeInStartupProfile = true) {
+    fun startup() = profile.collect(packageName = "dev.lockemon.profile", includeInStartupProfile = true) {
         pressHome()
         startActivityAndWait()
     }
 
     @Test
-    fun diario() = profile.collect(packageName = "dev.lockemon") {
+    fun diario() = profile.collect(packageName = "dev.lockemon.profile") {
         startActivityAndWait(Intent().setClassName(packageName, "dev.lockemon.benchmark.BenchmarkDiarioActivity"))
         check(device.wait(Until.hasObject(By.desc("Mapa de Hoenn")), 10_000))
         val x = device.displayWidth / 2

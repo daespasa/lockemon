@@ -3,7 +3,7 @@ package dev.lockemon.nds
 import dev.lockemon.gen3.GrowthRate
 
 internal fun dataLines(name: String): List<String> =
-    checkNotNull(Gen4Game::class.java.getResourceAsStream(name)) { "Missing Gen 4 data: $name" }
+    checkNotNull(Gen4Game::class.java.getResourceAsStream("/dev/lockemon/nds/$name")) { "Missing Nintendo DS data: $name" }
         .bufferedReader(Charsets.UTF_8).use { it.readLines() }
 
 object NdsCharset {

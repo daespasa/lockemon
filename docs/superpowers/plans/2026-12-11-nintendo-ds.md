@@ -66,7 +66,7 @@
 | NDS-3 | `fetch-core.sh` + emulador NDS integrado + layout 2 pantallas y táctil | `feat/nds-melonds-y-controles` | — | [x] Revisada por Antigravity y fusionada en local |
 | NDS-4 | Catálogo No-Intro Gen 4, assets `#387..#493`, UI sala Gen 4 y Torneos Gen 4 | `feat/nds-gen4-assets-y-ui` | — | [x] Revisada por Antigravity y verificada con pruebas sintéticas |
 | NDS-5 | Gen 5 completo (BW/B2W2), **Boundless Black 2**, assets `#494..#649` y Torneos Gen 5 | `feat/nds-gen5-y-boundless-b2` | — | [x] Revisada por Antigravity · validación real de Boundless pendiente |
-| NDS-6 | Endurecimiento, rendimiento APK universal, web y checklist físico final | `feat/nds-pulido-y-release` | — | [ ] Pendiente |
+| NDS-6 | Endurecimiento, rendimiento APK universal, web y checklist físico final | `feat/nds-pulido-y-release` | — | [x] Revisada y verificada en local · móvil, firma y publicación pendientes |
 | Posterior a NDS-6 | Asistente de combate y rutas en el emulador integrado | `feat/asistente-en-partida` | — | [ ] Pendiente |
 
 ---

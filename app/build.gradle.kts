@@ -55,6 +55,8 @@ android {
 
 // Both measurement targets exercise the same offline room. Production stays on the server-backed flow.
 androidComponents.finalizeDsl { extension ->
+    extension.buildTypes.findByName("benchmarkRelease")?.applicationIdSuffix = ".perf"
+    extension.buildTypes.findByName("nonMinifiedRelease")?.applicationIdSuffix = ".profile"
     listOf("nonMinifiedRelease", "benchmarkRelease").forEach { variant ->
         extension.sourceSets.maybeCreate(variant).apply {
             java.srcDir("src/benchmark/java")

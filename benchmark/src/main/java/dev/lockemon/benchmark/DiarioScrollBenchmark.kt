@@ -16,15 +16,22 @@ class DiarioScrollBenchmark {
     @get:Rule val benchmark = MacrobenchmarkRule()
 
     @Test
-    fun scrollFeed() = benchmark.measureRepeated(
-        packageName = "dev.lockemon",
+    fun scrollFeed() = scrollFeed(nds = false)
+
+    @Test
+    fun scrollNdsFeed() = scrollFeed(nds = true)
+
+    private fun scrollFeed(nds: Boolean) = benchmark.measureRepeated(
+        packageName = "dev.lockemon.perf",
         metrics = listOf(FrameTimingMetric()),
         iterations = 5,
         compilationMode = CompilationMode.Partial(),
         setupBlock = {
             killProcess()
-            startActivityAndWait(Intent().setClassName(packageName, "dev.lockemon.benchmark.BenchmarkDiarioActivity"))
-            check(device.wait(Until.hasObject(By.desc("Mapa de Hoenn")), 10_000))
+            startActivityAndWait(Intent().setClassName(packageName, "dev.lockemon.benchmark.BenchmarkDiarioActivity")
+                .putExtra("nds", nds))
+            val ready = if (nds) By.text("JUGAR") else By.desc("Mapa de Hoenn")
+            check(device.wait(Until.hasObject(ready), 10_000))
         },
     ) {
         val x = device.displayWidth / 2

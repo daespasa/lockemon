@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Validate the universal Android package before release.
+set -euo pipefail
+
+if [[ $# -lt 1 || $# -gt 2 || (${2:-} != "" && ${2:-} != --unsigned) ]]; then
+    echo "Usage: $0 APK [--unsigned]" >&2
+    exit 2
+fi
+apk=$1
+[[ -f $apk ]] || { echo "APK not found: $apk" >&2; exit 1; }
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+python3 - "$apk" "$root" <<'PY_CHECK'
+from collections import Counter
+from pathlib import Path
+import sys
+import zipfile
+
+with zipfile.ZipFile(sys.argv[1]) as apk:
+    paths = Counter(apk.namelist())
+    resources = Path(sys.argv[2]) / "core-nds/src/main/resources"
+    assets = [f"assets/gamedata/{name}" for name in ("emerald.db", "gen4.db", "gen5.db", "nds-retail.txt")]
+    data = [str(file.relative_to(resources)) for file in resources.rglob("*") if file.is_file()]
+    libraries = [f"lib/{abi}/lib{core}_libretro_android.so"
+                 for abi in ("arm64-v8a", "x86_64") for core in ("mgba", "melondsds")]
+    for path in assets + data + libraries:
+        if paths[path] != 1:
+            sys.exit(f"Expected exactly one {path}")
+    for path in libraries:
+        if apk.getinfo(path).compress_type != zipfile.ZIP_STORED:
+            sys.exit(f"Compressed native library: {path}")
+PY_CHECK
+
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+declare -A machines=([arm64-v8a]=AArch64 [x86_64]="X86-64")
+
+for abi in arm64-v8a x86_64; do
+    for core in mgba melondsds; do
+        entry="lib/$abi/lib${core}_libretro_android.so"
+        unzip -p "$apk" "$entry" > "$work/core.so"
+        LC_ALL=C readelf -h "$work/core.so" | awk -v machine="${machines[$abi]}" '
+            /Class:/ { is64 = ($2 == "ELF64") }
+            /Machine:/ { arch = index($0, machine) }
+            END { exit !(is64 && arch) }
+        ' || { echo "Wrong ELF architecture: $entry" >&2; exit 1; }
+        segments=$(LC_ALL=C readelf -lW "$work/core.so" | awk '$1 == "LOAD" { print $NF }')
+        [[ -n $segments ]] || { echo "No loadable ELF segments: $entry" >&2; exit 1; }
+        while IFS= read -r alignment; do
+            if ! [[ $alignment =~ ^0x[[:xdigit:]]+$ ]] ||
+                ! (( alignment >= 0x4000 && (alignment & (alignment - 1)) == 0 )); then
+                echo "Wrong ELF segment alignment: $entry" >&2
+                exit 1
+            fi
+        done <<< "$segments"
+        printf '%s  %s\n' "$(sha256sum "$work/core.so" | cut -d' ' -f1)" "$entry"
+    done
+done
+
+sdk=${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK}
+tools=${ANDROID_BUILD_TOOLS:-$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)}
+"$tools/zipalign" -c -P 16 4 "$apk"
+if [[ ${2:-} != --unsigned ]]; then
+    signature=$("$tools/apksigner" verify --verbose --print-certs "$apk")
+    grep -Eq '^Verified using v[23](\.1)? scheme .*: true$' <<< "$signature" ||
+        { echo "Missing APK signature scheme v2 or v3" >&2; exit 1; }
+    if [[ -n ${LOCKEMON_EXPECTED_CERT_SHA256:-} ]]; then
+        grep -Fiqx "Signer #1 certificate SHA-256 digest: $LOCKEMON_EXPECTED_CERT_SHA256" <<< "$signature" ||
+            { echo "Unexpected APK signing certificate" >&2; exit 1; }
+    fi
+fi
+printf 'APK size: %s bytes\n' "$(wc -c < "$apk")"

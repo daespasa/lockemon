@@ -1,5 +1,6 @@
 package dev.lockemon.benchmark
 
+import android.content.Intent
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
@@ -15,11 +16,24 @@ class StartupBenchmark {
 
     @Test
     fun coldStartup() = benchmark.measureRepeated(
-        packageName = "dev.lockemon",
+        packageName = "dev.lockemon.perf",
         metrics = listOf(StartupTimingMetric()),
         iterations = 5,
         startupMode = StartupMode.COLD,
         compilationMode = CompilationMode.Partial(),
         setupBlock = { pressHome() },
     ) { startActivityAndWait() }
+
+    @Test
+    fun coldNdsDiaryStartup() = benchmark.measureRepeated(
+        packageName = "dev.lockemon.perf",
+        metrics = listOf(StartupTimingMetric()),
+        iterations = 5,
+        startupMode = StartupMode.COLD,
+        compilationMode = CompilationMode.Partial(),
+        setupBlock = { pressHome() },
+    ) {
+        startActivityAndWait(Intent().setClassName(packageName, "dev.lockemon.benchmark.BenchmarkDiarioActivity")
+            .putExtra("nds", true))
+    }
 }

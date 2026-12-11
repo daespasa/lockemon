@@ -3,6 +3,7 @@ package dev.lockemon.benchmark
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
@@ -11,6 +12,7 @@ import androidx.compose.ui.Modifier
 import dev.lockemon.data.*
 import dev.lockemon.game.AssetGameData
 import dev.lockemon.gen3.*
+import dev.lockemon.nds.Gen5Game
 import dev.lockemon.ui.diario.DiarioScreen
 import dev.lockemon.ui.gba.Section
 import dev.lockemon.ui.gba.SectionTabs
@@ -25,11 +27,13 @@ import kotlinx.serialization.json.*
 class BenchmarkDiarioActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val nds = intent.getBooleanExtra("nds", false)
         setContent {
             val data by produceState<AssetGameData?>(null) {
-                value = withContext(Dispatchers.IO) { AssetGameData(applicationContext) }
+                value = withContext(Dispatchers.IO) { AssetGameData(applicationContext, if (nds) Gen5Game.B2W2 else null) }
             }
-            val room = remember { demoRoom() }
+            ReportDrawnWhen { data != null }
+            val room = remember { demoRoom(nds) }
             var tab by rememberSaveable { mutableIntStateOf(0) }
             LockemonTheme {
                 Surface {
@@ -87,22 +91,24 @@ private val trainers = listOf(
     )),
 )
 
-private fun demoRoom(): RoomState {
-    val room = RoomDto(id = "hoenn", name = "Liga Hoenn")
+private fun demoRoom(nds: Boolean): RoomState {
+    val room = if (nds) RoomDto(id = "unova", name = "Liga Teselia", game = "IREO", graveyardBox = 24)
+        else RoomDto(id = "hoenn", name = "Liga Hoenn")
+    val boxCount = if (nds) 24 else 14
     val zero = Stats(0, 0, 0, 0, 0, 0)
     val members = trainers.mapIndexed { index, trainer ->
         val party = trainer.team.mapIndexed { slot, mon ->
             Pokemon(
                 pid = (index * 100 + slot + 1).toLong(), otId = index.toLong(), nickname = mon.nickname,
-                otName = trainer.name, species = mon.species, heldItem = 0, experience = 0,
+                otName = trainer.name, species = if (nds) 495 + index * 6 + slot else mon.species, heldItem = 0, experience = 0,
                 friendship = 70, moves = List(4) { 0 }, pp = List(4) { 0 }, evs = zero, ivs = zero,
                 isEgg = false, abilitySlot = 0, metLocation = 0, level = mon.level,
                 currentHp = mon.hp, maxHp = 100, stats = null,
             )
         }
-        val summary = SaveSummary(GameVersion.EMERALD_ES, trainer.name, index, 0, 0, 0,
-            trainer.badges, party.size, 0, 0, party, List(14) { List(30) { null } },
-            List(14) { "Caja ${it + 1}" }, 0, emptyMap(), 1)
+        val summary = SaveSummary(if (nds) null else GameVersion.EMERALD_ES, trainer.name, index, 0, 0, 0,
+            trainer.badges, party.size, 0, 0, party, List(boxCount) { List(30) { null } },
+            List(boxCount) { "Caja ${it + 1}" }, 0, emptyMap(), 1)
         MemberView(trainer.id, trainer.name, trainer.color, index == 0, trainer.badges, summary, emptyList())
     }
     val now = Instant.now()

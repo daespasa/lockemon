@@ -43,3 +43,9 @@ CPH2797 con Android 17 y estado térmico 0. Rama `piloto/coherencia-visual`, sob
 | P90 de frameOverrunMs en el Diario | < 0 ms | **−4,1 ms** (P50 −6,7, P99 −1,7) |
 
 Se ejecutó el runner con `adb shell am instrument`. Tras guardar las trazas, se reinstaló el APK release original en el móvil.
+
+## Regresión de Nintendo DS
+
+La tarea `:benchmark:connectedBenchmarkAndroidTest` incluye el recorrido GBA y una sala de Blanco 2 con cuatro entrenadores y un Diario sintético. Se compara el arranque en frío con `StartupBenchmark.coldStartup`, el tiempo hasta que el catálogo DS y su Diario están dibujados con `StartupBenchmark.coldNdsDiaryStartup` y los desplazamientos con `DiarioScrollBenchmark.scrollNdsFeed`. El objetivo de 1 s se comprueba sobre la mediana de arranque en el dispositivo de referencia. Para el Diario se registra también el percentil 90 de `frameOverrunMs`.
+
+Las variantes de medición usan `dev.lockemon.perf` (benchmark) y `dev.lockemon.profile` (generador), con proveedores privados propios. Se pueden usar junto a la instalación habitual. Las mediciones reales de NDS se recogen al final del checklist de dispositivo.
