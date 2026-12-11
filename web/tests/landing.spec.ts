@@ -62,8 +62,8 @@ test("roadmap features are not advertised as available", async ({ page }) => {
   const claims = await page.locator("main section:not(#lo-que-viene):not(#preguntas)").allTextContents();
   expect(claims.join(" ")).not.toMatch(/\b(?:iOS|Google Play)\b/i);
   const roadmap = page.locator("#lo-que-viene");
-  await expect(roadmap).toContainText("Disponible en Lockemon 0.2.8 para Android.");
-  for (const feature of ["Cinco ediciones de GBA", "Torneos con Showdown", "Avisos y reacciones", "Restauración en la nube"]) {
+  await expect(roadmap).toContainText("Disponible en Lockemon 0.2.9-beta.1 para Android.");
+  for (const feature of ["Nintendo DS en pruebas", "Asistente de combate y rutas", "Cinco ediciones de GBA", "Torneos con Showdown", "Avisos y reacciones", "Restauración en la nube"]) {
     await expect(roadmap.getByRole("heading", { name: feature })).toBeVisible();
   }
   await expect(roadmap.locator(".roadmap")).not.toContainText("Torneos");
@@ -228,7 +228,7 @@ test("header Beta and source download links meet 44px touch target height", asyn
   const betaNav = page.locator(".nav-wide").getByRole("link", { name: "Beta" });
   const betaNavBox = await betaNav.boundingBox();
   expect(betaNavBox?.height).toBeGreaterThanOrEqual(44);
-  const sourceLink = page.locator("#beta").getByRole("link", { name: "Código fuente de Lockemon 0.2.8" });
+  const sourceLink = page.locator("#beta").getByRole("link", { name: "Código fuente de Lockemon 0.2.9-beta.1" });
   const sourceBox = await sourceLink.boundingBox();
   expect(sourceBox?.height).toBeGreaterThanOrEqual(44);
 });
