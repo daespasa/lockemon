@@ -484,15 +484,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--gen5", action="store_true", help="añade los datos y sprites de Nintendo DS Gen 5")
     ap.add_argument("--gen4", action="store_true", help="añade los datos y sprites de Nintendo DS Gen 4")
     ap.add_argument("--trainers", action="store_true", help="solo descarga los sprites de entrenador")
     ap.add_argument("--editor-data", action="store_true", help="solo añade al paquete existente los datos del editor de partida")
     ap.add_argument("--summary-data", action="store_true", help="solo añade al paquete existente los datos de la ficha")
     ap.add_argument("--map-data", action="store_true", help="solo añade al paquete existente el mapa de región")
     a = ap.parse_args()
-    from build_gen4 import build as build_gen4, check as check_gen4
-    if a.gen4:
-        build_gen4(a.out)
+    from build_nds import build as build_nds, check as check_nds
+    if a.gen4 or a.gen5:
+        if a.gen4:
+            build_nds(a.out, 4)
+        if a.gen5:
+            build_nds(a.out, 5)
     elif a.trainers:
         trainers(a.out)
     elif a.editor_data:
@@ -506,8 +510,11 @@ def main():
             add_map_data(db, a.out)
     elif not a.check:
         build(a.out)
-        build_gen4(a.out)
-    errs = check(a.out) + check_gen4(a.out)
+        build_nds(a.out, 4)
+        build_nds(a.out, 5)
+    errs = check(a.out) + check_nds(a.out, 4)
+    if a.gen5 or (a.out / "gen5.db").is_file():
+        errs += check_nds(a.out, 5)
     if errs:
         print("check FAILED:\n  " + "\n  ".join(errs))
         sys.exit(1)

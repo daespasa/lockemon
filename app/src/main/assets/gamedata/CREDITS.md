@@ -10,7 +10,7 @@ Generado por `tools/assets/build_assets.py`.
   (profesores Oak y Abedul, Bruno y Aura, y avatares de la ficha). Propiedad de Nintendo, Game Freak y The Pokémon Company; uso fan-made sin ánimo de lucro.
 - **No-Intro / libretro-database** (https://github.com/libretro/libretro-database): catálogo de códigos y hashes SHA-1 de cartuchos Nintendo DS. Solo se incluye metadato.
 - **PKHeX** (https://github.com/kwsch/PKHeX): nombres localizados de lugares de Gen 4. Consulta su licencia GPL-3.0.
-- **pret/pokediamond**, **pret/pokeplatinum** y **pret/pokeheartgold**: identificadores y secciones de mapas Gen 4. El generador fija las revisiones en `tools/assets/build_gen4.py`.
+- **pret/pokediamond**, **pret/pokeplatinum** y **pret/pokeheartgold**: identificadores y secciones de mapas Gen 4. El generador fija las revisiones en `tools/assets/build_nds.py`.
 - **Pixelarticons** (https://github.com/halfmage/pixelarticons): iconos de interfaz. Licencia MIT.
 - **Emerald Pixel Vector** (https://github.com/pizzacatz/pokemon-custom-emerald-font, pizzacatz): fuente de los textos de juego, reconstrucción de la fuente de diálogo de Pokémon Esmeralda. La reconstrucción es de dominio público (Unlicense, `licenses/EmeraldPixelVector-Unlicense.txt`); Lockemon ensancha un píxel la tilde aguda para que no se confunda con el circunflejo bajo la sombra del texto (`tools/assets/fix_emerald_acute.py`); el diseño original de los glifos pertenece a Nintendo, Game Freak y Creatures, y se usa como fan-made sin ánimo de lucro.
 - **WikiDex** (https://www.wikidex.net): efectos de movimientos y habilidades en español. Licencia CC BY-SA 3.0; cada ficha enlaza a su página de origen.

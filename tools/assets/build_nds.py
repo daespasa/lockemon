@@ -1,4 +1,4 @@
-"""Generate the Generation IV display database, sprites and push names."""
+"""Generate Nintendo DS display databases, sprites and push names."""
 import csv
 import io
 import json
@@ -37,14 +37,14 @@ def display(names, identifier, fallback):
     return names.get(identifier, {}).get(ES, en), en
 
 
-def values_by_slot(table, value, slot):
+def values_by_slot(table, value, slot, generation, species_limit):
     historical = {}
     for row in rows(table + "_past"):
         pokemon = int(row["pokemon_id"])
-        generation = int(row["generation_id"])
+        past_generation = int(row["generation_id"])
         key = pokemon, int(row[slot])
-        if pokemon <= 493 and generation >= 4 and (key not in historical or generation < historical[key][0]):
-            historical[key] = (generation, int(row[value]))
+        if pokemon <= species_limit and past_generation >= generation and (key not in historical or past_generation < historical[key][0]):
+            historical[key] = (past_generation, int(row[value]))
     result = {(int(row["pokemon_id"]), int(row[slot])): int(row[value]) for row in rows(table)}
     result.update({key: value for key, (_, value) in historical.items()})
     return result
@@ -90,53 +90,93 @@ def add_locations(db):
             db.execute("INSERT INTO locations (map_group,map_num,name_es) VALUES (?,?,?)", (1, i, labels[match]))
 
 
-def check(out):
+def add_unova_locations(db):
+    base_url = PKHEX.replace("/gen4/", "/gen5/")
+    en = fetch(base_url + "text_bw2_00000_en.txt").decode("utf-8-sig").splitlines()
+    # Read zone identifiers from the verified B2W2 header table, never from a cart dump.
+    zones = fetch("https://raw.githubusercontent.com/fuddlesworth/pokebw2/0d9be105b563c48dbff260a1e8d2e127f91ae35b/generated/zones.txt").decode().splitlines()
+    for base in (0, 30000, 40000, 60000):
+        raw = fetch(base_url + f"text_bw2_{base:05}_es.txt")
+        for identifier, label in enumerate(raw.decode("utf-8-sig").splitlines(), base):
+            label = label.strip()
+            if not label or not any(char.isalpha() for char in label):
+                continue
+            route = re.fullmatch(r"Ruta (\d+)", label) if identifier < 253 else None
+            db.execute("INSERT INTO met_locations (id,name_es,route) VALUES (?,?,?)",
+                       (identifier, label, int(route[1]) if route else None))
+        if base == 0:
+            tokens = sorted(((re.sub(r"[^A-Z0-9]+", "_", name.upper()).strip("_"), label.strip())
+                             for name, label in zip(en[1:], raw.decode("utf-8-sig").splitlines()[1:])
+                             if name and label), key=lambda row: -len(row[0]))
+            for map_id, header in enumerate(zones):
+                zone = header.removeprefix("ZONE_")
+                match = next((label for key, label in tokens
+                              if key and (zone == key or zone.startswith(key + "_"))), None)
+                if match is not None:
+                    db.execute("INSERT INTO locations (map_group,map_num,name_es) VALUES (1,?,?)", (map_id, match))
+
+
+def limits(generation):
+    return (493, 467, 123, 536) if generation == 4 else (649, 559, 164, 638)
+
+def check(out, generation=4):
     errors = []
-    database = out / "gen4.db"
+    database = out / f"gen{generation}.db"
     if not database.is_file():
-        return ["falta gen4.db"]
+        return [f"falta {database.name}"]
+    species_limit, move_limit, ability_limit, _ = limits(generation)
     with sqlite3.connect(database) as db:
-        for table, expected in (("species", 493), ("moves", 467), ("abilities", 123)):
+        for table, expected in (("species", species_limit), ("moves", move_limit), ("abilities", ability_limit)):
             count, = db.execute(f"SELECT count(*) FROM {table}").fetchone()
             if count != expected:
-                errors.append(f"Gen 4: {table} tiene {count}/{expected} filas")
+                errors.append(f"Gen {generation}: {table} tiene {count}/{expected} filas")
     for folder in ("pokemon", "pokemon-shiny"):
-        missing = [i for i in range(387, 494) if not (out / f"sprites/{folder}/{i}.webp").is_file()]
+        missing = [i for i in range(387 if generation == 4 else 494, species_limit + 1) if not (out / f"sprites/{folder}/{i}.webp").is_file()]
         if missing:
-            errors.append(f"Gen 4: faltan sprites {folder}: {missing}")
+            errors.append(f"Gen {generation}: faltan sprites {folder}: {missing}")
     return errors
 
 
-def build(out):
+def item_labels():
+    url = PKHEX.replace("/locations/gen4/", "/items/")
+    return tuple(fetch(url + f"text_Items_{lang}.txt").decode("utf-8-sig").splitlines() for lang in ("es", "en"))
+
+
+def build(out, generation=4):
+    species_limit, move_limit, ability_limit, item_limit = limits(generation)
+    personal = "pt" if generation == 4 else "b2w2"
+    past_version = 11 if generation == 4 else 15
     reference_db = out / "emerald.db"
     if not reference_db.is_file():
         raise FileNotFoundError("Genera primero emerald.db con build_assets.py")
     types = {int(row["id"]): row["identifier"] for row in rows("types")}
-    pokemon_types = values_by_slot("pokemon_types", "type_id", "slot")
-    pokemon_stats = values_by_slot("pokemon_stats", "base_stat", "stat_id")
+    pokemon_types = values_by_slot("pokemon_types", "type_id", "slot", generation, species_limit)
+    pokemon_stats = values_by_slot("pokemon_stats", "base_stat", "stat_id", generation, species_limit)
     abilities = translations("ability_names", "ability_id")
     moves = translations("move_names", "move_id")
     species_names = translations("pokemon_species_names", "pokemon_species_id")
     items = translations("item_names", "item_id")
     item_slugs = {int(row["id"]): row["identifier"] for row in rows("items")}
-    indices = {int(row["game_index"]): int(row["item_id"]) for row in rows("item_game_indices") if row["generation_id"] == "4"}
+    indices = {int(row["game_index"]): int(row["item_id"]) for row in rows("item_game_indices") if int(row["generation_id"]) == generation}
     item_fallbacks = (NDS / "items.txt").read_text().splitlines()
+    gen5_labels = item_labels() if generation == 5 else None
     past_moves = sorted(rows("move_changelog"), key=lambda row: -int(row["changed_in_version_group_id"]))
-    move_rows = {int(row["id"]): row for row in rows("moves") if 0 < int(row["id"]) <= 467}
+    move_rows = {int(row["id"]): row for row in rows("moves") if 0 < int(row["id"]) <= move_limit}
     for change in past_moves:
         move = move_rows.get(int(change["move_id"]))
-        if move is not None and int(change["changed_in_version_group_id"]) >= 11:
+        if move is not None and int(change["changed_in_version_group_id"]) >= past_version:
             for field in ("type_id", "power", "accuracy"):
                 if change[field]:
                     move[field] = change[field]
 
     sprite_jobs = {}
     nds_items = {}
-    out.joinpath("gen4.db").unlink(missing_ok=True)
-    with sqlite3.connect(reference_db.resolve().as_uri() + "?mode=ro", uri=True) as reference, sqlite3.connect(out / "gen4.db") as db:
+    database = out / f"gen{generation}.db"
+    database.unlink(missing_ok=True)
+    with sqlite3.connect(reference_db.resolve().as_uri() + "?mode=ro", uri=True) as reference, sqlite3.connect(database) as db:
         for (sql,) in reference.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND sql IS NOT NULL"):
             db.execute(sql)
-        for i, line in enumerate((NDS / "pt.tsv").read_text().splitlines()):
+        for i, line in enumerate((NDS / f"{personal}.tsv").read_text().splitlines()):
             if i == 0:
                 continue
             fields, _, learnset = line.partition("\t")
@@ -149,31 +189,37 @@ def build(out):
                         *(pokemon_stats[i, stat] for stat in (1, 2, 3, 6, 4, 5))))
             db.executemany("INSERT INTO learnsets VALUES (?,?,?)",
                            [(i, *map(int, entry.split(":"))) for entry in learnset.split(",") if entry])
-            if i >= 387:
+            if i >= (387 if generation == 4 else 494):
+                version = "generation-iv/platinum" if generation == 4 else "generation-v/black-white"
                 for shiny, target in (("", "pokemon"), ("shiny/", "pokemon-shiny")):
-                    sprite_jobs[out / f"sprites/{target}/{i}.webp"] = f"pokemon/versions/generation-iv/platinum/{shiny}{i}.png"
-        pp = (NDS / "pp.txt").read_text().strip().split(",")
+                    sprite_jobs[out / f"sprites/{target}/{i}.webp"] = f"pokemon/versions/{version}/{shiny}{i}.png"
+        pp = (NDS / ("pp.txt" if generation == 4 else "gen5-pp.txt")).read_text().strip().split(",")
         db.executemany("INSERT INTO moves (id,name_es,name_en,type,pp,power,accuracy) VALUES (?,?,?,?,?,?,?)", (
             (i, *display(moves, i, move["identifier"]), types[int(move["type_id"])], int(pp[i]),
              int(move["power"] or 0), int(move["accuracy"] or 0)) for i, move in sorted(move_rows.items())
         ))
         db.executemany("INSERT INTO abilities (id,name_es,name_en) VALUES (?,?,?)", (
-            (i, *display(abilities, i, fallback))
-            for i, fallback in enumerate((NDS / "abilities.txt").read_text().splitlines()[:124]) if i
+            (i, *display(abilities, i, f"Ability {i}")) for i in range(1, ability_limit + 1)
         ))
-        for i in range(1, 537):
+        for i in range(1, item_limit + 1):
             mapped = indices.get(i)
-            fallback = item_fallbacks[i]
-            if not mapped and (not fallback or re.fullmatch(r"\?+|\(.*\)|None", fallback)):
+            fallback = gen5_labels[1][i] if gen5_labels else item_fallbacks[i]
+            if not mapped and (not fallback or re.fullmatch(r"\?+|\(.*\)|None|Unused", fallback, re.I)):
                 continue
-            es, en = display(items, mapped, fallback)
+            if gen5_labels and not mapped:
+                es, en = gen5_labels[0][i], fallback
+            else:
+                es, en = display(items, mapped, fallback)
             slug = item_slugs.get(mapped)
             if slug:
                 sprite_jobs[out / f"sprites/items/{slug}.webp"] = f"items/{slug}.png"
             nds_items[i] = es
             db.execute("INSERT INTO items (gen3_id,name_es,name_en,sprite,pocket) VALUES (?,?,?,?,?)",
                        (i, es, en, slug, "items"))
-        add_locations(db)
+        if generation == 4:
+            add_locations(db)
+        else:
+            add_unova_locations(db)
 
         def sprite(job):
             path, asset = job
@@ -189,9 +235,9 @@ def build(out):
             missing = {path.stem for path in pool.map(sprite, sprite_jobs.items()) if path is not None}
         db.executemany("UPDATE items SET sprite = NULL WHERE sprite = ?", [(slug,) for slug in sorted(missing)])
     names = {
-        "species": {i: display(species_names, i, "")[0] for i in range(1, 494)},
+        "species": {i: display(species_names, i, "")[0] for i in range(1, species_limit + 1)},
         "items": nds_items,
     }
-    target = ROOT / "server/pb_hooks/lib/push_names_gen4.js"
-    target.write_text("// Generado por tools/assets/build_assets.py --gen4.\nmodule.exports = "
+    target = ROOT / f"server/pb_hooks/lib/push_names_gen{generation}.js"
+    target.write_text(f"// Generado por tools/assets/build_assets.py --gen{generation}.\nmodule.exports = "
                       + json.dumps(names, ensure_ascii=False, indent=2) + ";\n")
