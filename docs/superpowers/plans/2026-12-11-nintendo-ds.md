@@ -62,11 +62,12 @@
 | --- | --- | --- | --- | --- |
 | NDS-0 | Spike técnico de `melonDS DS` en Android (`LibretroDroid 0.13.2`) | `spike/melonds-android` | — | [x] Completada · Go condicionado (Opción A) |
 | NDS-1 | Abstracción multi-plataforma (`Platform`) y límites de servidor | `feat/nds-plataforma-y-servidor` | `m020_nds_games.js` | [x] Aprobada y fusionada en local |
-| NDS-2 | Núcleo `:core-nds` Gen 4 (lector/editor `.sav` 512 KiB) + verificación servidor | `feat/nds-core-gen4` | — | [x] Implementada · revisión cruzada pendiente |
+| NDS-2 | Núcleo `:core-nds` Gen 4 (lector/editor `.sav` 512 KiB) + verificación servidor | `feat/nds-core-gen4` | — | [x] Completada · revisión cruzada aprobada |
 | NDS-3 | `fetch-core.sh` + emulador NDS integrado + layout 2 pantallas y táctil | `feat/nds-emulador-y-controles` | — | [ ] Pendiente |
 | NDS-4 | Catálogo No-Intro Gen 4, assets `#387..#493`, UI sala Gen 4 y Torneos Gen 4 | `feat/nds-gen4-assets-y-ui` | — | [ ] Pendiente |
 | NDS-5 | Gen 5 completo (BW/B2W2), **Boundless Black 2**, assets `#494..#649` y Torneos Gen 5 | `feat/nds-gen5-y-boundless-b2` | *(m021 si aplica)* | [ ] Pendiente |
 | NDS-6 | Endurecimiento, rendimiento APK universal, web y checklist físico final | `feat/nds-pulido-y-release` | — | [ ] Pendiente |
+| Posterior a NDS-6 | Asistente de combate y rutas en el emulador integrado | `feat/asistente-en-partida` | — | [ ] Pendiente |
 
 ---
 
@@ -218,6 +219,17 @@
   1. Cerrar las pruebas reales pendientes de GBA (`0.2.8`): Rubí/Zafiro, Rojo Fuego/Verde Hoja y push real desde Contabo.
   2. Crear sala Gen 4 (Platino o HGSS), importar ROM `.nds`, jugar, usar pantalla táctil inferior, guardar (512 KiB), ver captura y medalla en tiempo real en otro móvil, recibir regalo en caja 1..17 y restaurar `.sav` tras reinstalar.
   3. Crear sala Gen 5 / Boundless Black 2, importar ROM, guardar (512 KiB), disputar duelo en `gen5customgame` y cobrar pokédólares.
+
+---
+
+## Entrega posterior a NDS-6 — Asistente de combate y rutas
+
+**Objetivo.** Consultar información del juego desde el emulador integrado, tanto al combatir como al explorar. Esta entrega empieza después de cerrar NDS-6.
+
+- **Ficha de combate opcional.** En encuentros salvajes y combates contra entrenadores, mostrar la especie, el nivel, los tipos y las estadísticas base del Pokémon rival activo. Actualizar la ficha cuando cambie el rival. Etiquetar las estadísticas como «base» y mostrar estadísticas efectivas del combate solo si pueden leerse con fiabilidad y el jugador activa esa ayuda. Permitir ocultar la ficha y conservar esa preferencia.
+- **Tabla de tipos.** Añadir una opción accesible desde el emulador, disponible también fuera de combate. Permitir consultar ataque y defensa, incluidos tipos dobles, debilidades, resistencias e inmunidades. Usar la tabla de la generación que se está jugando.
+- **Ficha de ruta.** Mostrar el nombre de la zona actual y su estado de captura según el diario y las reglas de sala. Ofrecer los encuentros posibles por edición y método cuando estén disponibles, con una opción para ocultarlos y evitar spoilers. Actualizar la ficha al cambiar de mapa.
+- **Validación.** Comprobar qué puede leerse de forma fiable por núcleo y edición antes de activar la información en vivo. Ocultar los datos dinámicos si la edición es desconocida o si el juego sale de combate. Verificar combates salvajes, combates de entrenador con cambio de rival, transiciones de mapa y multiplicadores de tipo por generación. Mantener los controles visibles y operables con la ayuda abierta.
 
 ---
 
