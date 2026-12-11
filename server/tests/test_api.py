@@ -494,6 +494,87 @@ class ApiTest(unittest.TestCase):
                     self.assertEqual(backup.headers["X-Lockemon-Save-Index"], "3")
                     self.assertEqual(backup.read(), save)
 
+    def test_nds_schema_retains_gba_catalog_and_sets_storage_limits(self):
+        def field(collection, name):
+            status, schema = call("GET", f"/api/collections/{collection}", token=self.admin)
+            self.assertEqual(status, 200, schema)
+            return next(field for field in schema["fields"] if field["name"] == name)
+
+        codes = set(field("rooms", "game")["values"])
+        gba = {title + suffix for title in ("AXP", "AXV", "BPE", "BPG", "BPR") for suffix in "DEFIJS"}
+        nds = {title + suffix for title in ("ADA", "APA", "CPU", "IPK", "IPG", "IRB", "IRA", "IRE", "IRD")
+               for suffix in "DEFIJKPS"}
+        self.assertEqual(codes, gba | nds | {"emerald-es", "boundless-b2"})
+        self.assertEqual(field("snapshots", "sav")["maxSize"], 1048576)
+        self.assertEqual(field("rooms", "graveyard_box")["max"], 24)
+        self.assertEqual(field("members", "badges")["max"], 16)
+        self.assertEqual(field("roulette_spins", "badge")["max"], 16)
+
+    def test_nds_join_requires_capability_for_private_and_public_rooms(self):
+        _, owner = self.user()
+        _, guest = self.user()
+        for game, mode in (("ADAE", "private"), ("boundless-b2", "public")):
+            with self.subTest(game=game):
+                status, room = call("POST", "/api/lockemon/rooms/create",
+                                    {"name": game, "game": game, "mode": mode, "rom_sha1": "b" * 40}, owner)
+                self.assertEqual(status, 200, room)
+                self.created.append(("rooms", room["room"]))
+                if mode == "private":
+                    path, body = "/api/lockemon/join", {"invite_code": room["invite_code"]}
+                else:
+                    path, body = f"/api/lockemon/world/{room['room']}/join", {}
+                rejected = call("POST", path, {**body, "gen3": True, "nds": "true"}, guest)
+                self.assertEqual(rejected[0], 409, rejected)
+                self.assertIn("Actualiza Lockemon", rejected[1]["message"])
+                self.assertEqual(call("POST", path, {**body, "nds": True}, guest)[0], 200)
+
+    def test_room_profiles_bound_snapshots_and_edits(self):
+        _, owner = self.user()
+        for game, badges, boxes, species, item in (
+            ("BPEE", 8, 14, 411, 376),
+            ("CPUE", 8, 18, 493, 536),
+            ("IPKS", 16, 18, 493, 536),
+            ("IRBE", 8, 24, 649, 638),
+        ):
+            with self.subTest(game=game):
+                status, room = call("POST", "/api/lockemon/rooms/create",
+                                    {"name": game, "game": game, "rom_sha1": "b" * 40}, owner)
+                self.assertEqual(status, 200, room)
+                self.created.append(("rooms", room["room"]))
+                self.assertEqual(self.get("rooms", room["room"])["graveyard_box"], boxes)
+                for op, key in (({"op": "give_egg", "species": species}, "species"),
+                                ({"op": "give_item", "item": item, "qty": 1}, "item")):
+                    self.assertEqual(self.send_edit(owner, room["room"], room["member"], op)[0], 200)
+                    invalid = {**op, key: op[key] + 1}
+                    self.assertEqual(self.send_edit(owner, room["room"], room["member"], invalid)[0], 400)
+
+                summary = {"saveIndex": 1, "badges": badges, "boxes": [[] for _ in range(boxes)]}
+                if boxes == 14:
+                    save = emerald_sav(summary).ljust(262144, b"\0")
+                    oversized = save + b"\0"
+                else:
+                    save = bytes(1048576)
+                    oversized = save + b"\0"
+                for invalid, message in (
+                    ({"badges": badges + 1}, "badges"),
+                    ({"boxes": summary["boxes"] + [[]]}, "Lista de Pokémon"),
+                    ({"party": [{"pid": 1, "otId": 2, "species": species + 1}]}, "Pokémon no válido"),
+                ):
+                    status, result = send_snapshot(owner, room["member"], {**summary, **invalid}, save)
+                    self.assertEqual(status, 400, result)
+                    self.assertIn(message, result["message"])
+                self.assertEqual(send_snapshot(owner, room["member"], summary, oversized)[0], 400)
+                status, result = send_snapshot(owner, room["member"], summary, save)
+                if boxes == 14:
+                    self.assertEqual(status, 200, result)
+                else:
+                    self.assertEqual(status, 400, result)
+                    self.assertIn("verificación", result["message"])
+                    status, result = send_snapshot(owner, room["member"], summary, bytes(524287))
+                    self.assertEqual(status, 400, result)
+                    self.assertIn("Adjunta el archivo SAV", result["message"])
+                    self.assertFalse(self.get("members", room["member"])["badges"])
+
     def test_backup_is_latest_readable_and_private(self):
         _, owner, room = self.room_via_api()
         _, peer, _ = self.join_room(room["room"])

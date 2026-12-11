@@ -22,6 +22,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -46,6 +47,8 @@ data class RoomDto(
 )
 
 val RoomDto.access: RoomMode get() = RoomMode.from(mode)
+
+val RoomDto.platform: Platform get() = Platform.forGame(game)
 
 val RoomDto.gameVersion: GameVersion get() = GameVersion.fromGameCode(game) ?: GameVersion.EMERALD_ES
 
@@ -133,6 +136,7 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
     suspend fun create(setup: RoomSetup, romSha1: String, rules: RulesChoice, game: String = "emerald-es"): String {
         // Un servidor anterior solo conoce la ruta original y crearía una sala privada.
         val path = when {
+            Platform.forGame(game) == Platform.NDS -> "/api/lockemon/rooms/create"
             game != "emerald-es" -> "/api/lockemon/rooms/gen3"
             setup.mode == RoomMode.PRIVATE && setup.emblem == RoomEmblem.LEAF -> "/api/lockemon/rooms"
             else -> "/api/lockemon/rooms/create"
@@ -154,7 +158,7 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
     }
 
     suspend fun joinPublic(id: String): String =
-        pb.post("/api/lockemon/world/${recordId(id)}/join", buildJsonObject { put("gen3", true) }).getValue("room").jsonPrimitive.content
+        pb.post("/api/lockemon/world/${recordId(id)}/join", buildJsonObject { putJoinCapabilities() }).getValue("room").jsonPrimitive.content
 
     suspend fun changeIdentity(id: String, name: String, emblem: RoomEmblem) {
         pb.post("/api/lockemon/rooms/${recordId(id)}/identity", buildJsonObject {
@@ -201,10 +205,11 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
         }
     }
 
-    internal suspend fun restore(roomId: String, memberId: String, file: AtomicFile) {
+    internal suspend fun restore(room: RoomDto, memberId: String, file: AtomicFile) {
+        check(room.platform == Platform.GBA) { "La restauración de guardados de Nintendo DS aún no está disponible." }
         val userId = requireNotNull(pb.session).userId
         db.uploadLock(pb.endpoint, userId, memberId).withLock {
-            val backup = pb.backup(recordId(roomId)) ?: error("No hay ningún guardado en la nube para esta sala.")
+            val backup = pb.backup(recordId(room.id), room.platform) ?: error("No hay ningún guardado en la nube para esta sala.")
             check(pb.session?.userId == userId)
             withContext(Dispatchers.IO) { restoreCloudSave(file, backup) }
             db.withTransaction { discardUploads(userId, memberId) }
@@ -218,8 +223,16 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
     }
 
     suspend fun join(code: String): String {
-        val result = pb.post("/api/lockemon/join", buildJsonObject { put("invite_code", code.trim().uppercase()); put("gen3", true) })
+        val result = pb.post("/api/lockemon/join", buildJsonObject {
+            put("invite_code", code.trim().uppercase())
+            putJoinCapabilities()
+        })
         return result.getValue("room").jsonPrimitive.content
+    }
+
+    private fun JsonObjectBuilder.putJoinCapabilities() {
+        put("gen3", true)
+        put("nds", true)
     }
 
     /** Última copia local de la sala (sin red); null si nunca se abrió o no se puede leer. */

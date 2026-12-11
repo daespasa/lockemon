@@ -16,17 +16,19 @@ onRecordCreateExecute((e) => {
       const cur = json(snap.get("summary"));
       // Validar antes de guardar para que un rechazo tampoco deje un fichero SAV.
       const { validateSummary } = require(`${__hooks}/lib/snapshot_validation.js`);
-      validateSummary(cur);
-      const { verifyUploadedProgress, readPreviousProgress } = require(`${__hooks}/lib/snapshot_progress.js`);
+      const { requireProfile } = require(`${__hooks}/lib/save_progress.js`);
       const game = room.getString("game");
-      verifyUploadedProgress(snap, cur, game);
+      const profile = requireProfile(game);
+      validateSummary(cur, profile);
+      const { verifyUploadedProgress, readPreviousProgress } = require(`${__hooks}/lib/snapshot_progress.js`);
+      verifyUploadedProgress(snap, cur, game, profile);
       snap.set("summary", cur);
       snap.set("progress_verified", true);
       const p = app.findRecordsByFilter("snapshots", "member = {:m}", "-@rowid", 1, 0, { m: member.id });
       const prev = p.length ? json(p[0].get("summary")) : null;
       let previousVerified = !!prev && p[0].getBool("progress_verified");
       if (prev && !previousVerified) {
-        const previousProgress = readPreviousProgress(app, p[0], game);
+        const previousProgress = readPreviousProgress(app, p[0], game, profile);
         if (previousProgress) {
           Object.assign(prev, previousProgress);
           previousVerified = true;
@@ -46,7 +48,7 @@ onRecordCreateExecute((e) => {
       e.next();
 
       const party = (s) => (s && Array.isArray(s.party) ? s.party : []);
-      const boxes = (s) => (s && Array.isArray(s.boxes) ? s.boxes.slice(0, 14).map((box) => Array.isArray(box) ? box.slice(0, 30) : []) : []);
+      const boxes = (s) => (s && Array.isArray(s.boxes) ? s.boxes.slice(0, profile.maxBoxes).map((box) => Array.isArray(box) ? box.slice(0, 30) : []) : []);
       // La Guarderia cuenta como presente: ni baja ni captura nueva.
       const daycare = (s) => (s && Array.isArray(s.daycare) ? s.daycare : []);
       const trainerOf = (s) => ((s.trainerId >>> 0) + (s.secretId >>> 0) * 65536) >>> 0;
@@ -88,7 +90,7 @@ onRecordCreateExecute((e) => {
       const events = [];
       member.set("reset_baseline", false);
       if (cur && prev && Number.isInteger(prev.saveIndex) && !baseline) {
-        for (let b = Math.max(0, prev.badges || 0) + 1; b <= Math.min(8, cur.badges || 0); b++) events.push(["badge", { badge: b }]);
+        for (let b = Math.max(0, prev.badges || 0) + 1; b <= Math.min(profile.maxBadges, cur.badges || 0); b++) events.push(["badge", { badge: b }]);
 
         const known = pidsOf(prev);
         const trainer = trainerOf(cur);
@@ -103,11 +105,11 @@ onRecordCreateExecute((e) => {
 
         // Bajas: solo si la snapshot se descifro entera (un Pokemon ilegible parece "desaparecido").
         const whole = (x) => x && Array.isArray(x.party) && Array.isArray(x.boxes)
-          && x.boxes.length === 14 && x.boxes.every((box) => Array.isArray(box) && box.length === 30);
+          && x.boxes.length === profile.maxBoxes && x.boxes.every((box) => Array.isArray(box) && box.length === 30);
         if (!(cur.undecodable > 0) && whole(cur) && whole(prev)) {
           let dead = json(member.get("dead_pids")) || [];
           const now = pidsOf(cur);
-          const gyBox = (room.getInt("graveyard_box") || 14) - 1;
+          const gyBox = (room.getInt("graveyard_box") || profile.maxBoxes) - 1;
           const inParty = {};
           party(cur).forEach((p) => { if (p) inParty[p.pid >>> 0] = p; });
           const inGrave = {};
@@ -126,7 +128,7 @@ onRecordCreateExecute((e) => {
           member.set("dead_pids", dead);
         }
       }
-      if (cur && typeof cur.badges === "number") member.set("badges", Math.max(0, Math.min(8, cur.badges)));
+      if (cur && typeof cur.badges === "number") member.set("badges", Math.max(0, Math.min(profile.maxBadges, cur.badges)));
 
       // Reglamento: uso del equipo, vidas, eliminación y Salón de la Fama. Con la sala terminada
       // se siguen registrando medallas, capturas y bajas, pero ya no cambian el resultado.
@@ -144,7 +146,7 @@ onRecordCreateExecute((e) => {
         party(cur).forEach((mon) => {
           if (!mon || mon.isEgg || !Array.isArray(mon.moves)) return;
           mon.moves.slice(0, 4).forEach((id) => {
-            if (Number.isInteger(id) && id > 0 && id <= 354) moves[id] = (moves[id] || 0) + 1;
+            if (Number.isInteger(id) && id > 0 && id <= profile.maxMoves) moves[id] = (moves[id] || 0) + 1;
           });
         });
         member.set("move_usage", moves);
@@ -188,8 +190,8 @@ onRecordCreateExecute((e) => {
           groupOut = left === 0;
         }
         const ending = rules.ending || "hall_of_fame";
-        // Ambos guardados deben acreditar las ocho medallas.
-        if (prev && !baseline && prev.badges === 8 && cur.badges === 8 && cur.hallOfFame === true && !member.getBool("hall_of_fame") &&
+        // Ambos guardados deben acreditar el máximo de medallas del juego.
+        if (prev && !baseline && prev.badges === profile.maxBadges && cur.badges === profile.maxBadges && cur.hallOfFame === true && !member.getBool("hall_of_fame") &&
             !member.getBool("eliminated") && !groupOut && ending === "hall_of_fame") {
           member.set("hall_of_fame", true);
           events.push(["hall_of_fame", {}]);
@@ -238,17 +240,18 @@ onRecordCreateExecute((e) => {
 
 routerAdd("GET", "/api/lockemon/rooms/{id}/backup", (e) => {
   const { findMembership } = require(`${__hooks}/lib/members.js`);
-  const { readStoredSave } = require(`${__hooks}/lib/snapshot_progress.js`);
-  const { readGen3Progress } = require(`${__hooks}/lib/gen3_progress.js`);
+  const { readStoredSave, readProgress } = require(`${__hooks}/lib/snapshot_progress.js`);
+  const { requireProfile } = require(`${__hooks}/lib/save_progress.js`);
   const member = findMembership(e.app, e.request.pathValue("id"), e.auth.id);
   if (!member) throw new ForbiddenError("Solo puedes descargar tu propio guardado");
 
   const game = e.app.findRecordById("rooms", member.getString("room")).getString("game");
+  const profile = requireProfile(game);
   const snapshots = e.app.findRecordsByFilter("snapshots", "member = {:m} && sav != ''",
     "-@rowid", 10, 0, { m: member.id });
   for (const snapshot of snapshots) {
-    const bytes = readStoredSave(e.app, snapshot);
-    const progress = bytes && readGen3Progress(bytes, game);
+    const bytes = readStoredSave(e.app, snapshot, profile);
+    const progress = bytes && readProgress(bytes, game, profile);
     if (!progress) continue;
     const headers = e.response.header();
     headers.set("Cache-Control", "no-store");

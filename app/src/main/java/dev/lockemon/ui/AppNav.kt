@@ -395,6 +395,7 @@ private fun AppBody(
         }
     }
     fun openIntegrated(romHash: String, member: String) {
+        check(state?.room?.platform != Platform.NDS) { "El emulador de Nintendo DS aún no está disponible." }
         playingZx = state?.room?.rules?.randomizer?.version == 2
         playingVersion = state?.room?.gameVersion ?: GameVersion.EMERALD_ES
         playing = romHash to member
@@ -409,7 +410,7 @@ private fun AppBody(
         // El emulador espera las escrituras locales al arrancar, incluso mientras muestra el menú de pausa.
         val localExists = pendingSaves[file] != null || withContext(Dispatchers.IO) { hasLocalSave(file) }
         val shouldOfferRestore = uploadConflict || (!localExists && try {
-            pb.backup(id) != null
+            pb.backup(id, state?.room?.platform ?: Platform.GBA) != null
         } catch (e: java.io.IOException) {
             // Si aún no hay progreso conocido, se puede empezar una partida sin conexión.
             if (member.summary != null || !e.isRetryablePocketBaseFailure()) throw e
@@ -895,7 +896,7 @@ private fun AppBody(
                 val path = savePath(restoreMember)
                 val hash = restoreRom
                 pendingSaves[path]?.join()
-                repo.restore(restoreRoom.id, restoreMember, AtomicFile(path))
+                repo.restore(restoreRoom, restoreMember, AtomicFile(path))
                 if (roomId == restoreRoom.id && memberId == restoreMember) {
                     dismissRestore()
                     if (hash == null) notice = "Guardado restaurado en este dispositivo."

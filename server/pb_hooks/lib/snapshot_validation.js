@@ -1,11 +1,11 @@
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const within = (value, max) => Number.isInteger(value) && value >= 0 && value <= max;
 
-function validateSummary(summary) {
+function validateSummary(summary, profile) {
   if (!record(summary) || !within(summary.saveIndex, 0xffffffff)) {
     throw new BadRequestError("El resumen necesita un saveIndex válido de la partida");
   }
-  for (const [field, max] of Object.entries({ badges: 8, trainerId: 65535, secretId: 65535, undecodable: 429 })) {
+  for (const [field, max] of Object.entries({ badges: profile.maxBadges, trainerId: 65535, secretId: 65535, undecodable: profile.maxUndecodable })) {
     if (summary[field] !== undefined && !within(summary[field], max)) {
       throw new BadRequestError("Campo de resumen fuera de rango: " + field);
     }
@@ -17,7 +17,7 @@ function validateSummary(summary) {
   const validateMon = (mon) => {
     if (mon === null) return;
     if (!record(mon) || !within(mon.pid, 0xffffffff) || !within(mon.otId, 0xffffffff)
-      || !within(mon.species, 65535)
+      || !within(mon.species, profile.maxSpecies)
       || (mon.nickname !== undefined && (typeof mon.nickname !== "string" || mon.nickname.length > 40))
       || (mon.moves !== undefined && (!Array.isArray(mon.moves) || mon.moves.length > 4
         || !mon.moves.every((move) => within(move, 65535))))) {
@@ -30,7 +30,7 @@ function validateSummary(summary) {
     list.forEach(check);
   };
   validateList(summary.party, 6, validateMon);
-  validateList(summary.boxes, 14, (box) => {
+  validateList(summary.boxes, profile.maxBoxes, (box) => {
     if (!Array.isArray(box)) throw new BadRequestError("Caja no válida");
     validateList(box, 30, validateMon);
   });

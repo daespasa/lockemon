@@ -7,10 +7,12 @@ const EMERALD = { small: 0xf2c, large: 0x3d88, flags: 0x1270, badge: 0x867, clea
 const RUBY_SAPPHIRE = { small: 0x890, large: 0x3ac0, flags: 0x1220, badge: 0x807, clear: 0x804 };
 const FIRE_RED_LEAF_GREEN = { small: 0xf24, large: 0x3d68, flags: 0xee0, badge: 0x820, clear: 0x82c };
 
+const LAYOUTS = { emerald: EMERALD, rs: RUBY_SAPPHIRE, frlg: FIRE_RED_LEAF_GREEN };
+
 function profileFor(game) {
-  if (game === "emerald-es" || /^BPE[DEFIJS]$/.test(game)) return EMERALD;
-  if (/^AX[PV][DEFIJS]$/.test(game)) return RUBY_SAPPHIRE;
-  if (/^BP[GR][DEFIJS]$/.test(game)) return FIRE_RED_LEAF_GREEN;
+  if (game === "emerald-es" || /^BPE[DEFIJS]$/.test(game)) return "emerald";
+  if (/^AX[PV][DEFIJS]$/.test(game)) return "rs";
+  if (/^BP[GR][DEFIJS]$/.test(game)) return "frlg";
   return null;
 }
 
@@ -44,7 +46,7 @@ function scanSlot(bytes, base, profile) {
 }
 
 function readGen3Progress(bytes, game) {
-  const profile = profileFor(game);
+  const profile = LAYOUTS[profileFor(game)];
   if (!profile) return null;
   if (bytes.length < SRAM_SIZE || bytes.length > MAX_SAVE_SIZE) return null;
   const first = scanSlot(bytes, 0, profile);

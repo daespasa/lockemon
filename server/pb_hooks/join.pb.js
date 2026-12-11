@@ -12,9 +12,10 @@ const createRoom = (e) => {
   const mode = body.mode === undefined ? "private" : body.mode;
   if (!["private", "public", "solo"].includes(mode)) throw new BadRequestError("mode: valor desconocido");
   const rules = resolveRules(body.rules);
-  const { profileFor } = require(`${__hooks}/lib/gen3_progress.js`);
+  const { requireProfile } = require(`${__hooks}/lib/save_progress.js`);
   const game = body.game === undefined ? "emerald-es" : body.game;
-  if (typeof game !== "string" || !profileFor(game)) throw new BadRequestError("Juego de Pokémon GBA no admitido");
+  if (typeof game !== "string") throw new BadRequestError("Juego de Pokémon no admitido");
+  const profile = requireProfile(game);
   if (rules.randomizer && !["emerald-es", "BPES"].includes(game)) {
     throw new BadRequestError("El randomizador admite Esmeralda en español");
   }
@@ -41,7 +42,7 @@ const createRoom = (e) => {
     room.set("invite_code", code);
     room.set("owner", e.auth.id);
     room.set("admins", [e.auth.id]);
-    room.set("graveyard_box", 14);
+    room.set("graveyard_box", profile.maxBoxes);
     room.set("rules", rules);
     room.set("status", "playing");
     if (rules.lives.mode === "group") room.set("group_lives", rules.lives.count);
@@ -60,15 +61,14 @@ routerAdd("POST", "/api/lockemon/join", (e) => {
   const body = e.requestInfo().body || {};
   const code = typeof body.invite_code === "string" ? body.invite_code.trim().toUpperCase() : "";
   if (code.length !== 6) throw new NotFoundError("Codigo de sala desconocido");
+  const { checkJoinCapability } = require(`${__hooks}/lib/save_progress.js`);
   let out;
   e.app.runInTransaction((tx) => {
     const rooms = tx.findRecordsByFilter("rooms",
       "invite_code = {:code} && (mode = 'private' || mode = '')", "", 1, 0, { code });
     if (!rooms.length) throw new NotFoundError("Codigo de sala desconocido");
     const room = rooms[0];
-    if (room.getString("game") !== "emerald-es" && e.requestInfo().body.gen3 !== true) {
-      throw new ApiError(409, "Actualiza Lockemon para jugar en esta sala");
-    }
+    checkJoinCapability(room.getString("game"), e.requestInfo().body || {});
     out = { room: room.id, member: addMember(tx, room, e.auth.id).id };
   });
   return e.json(200, out);
@@ -76,15 +76,14 @@ routerAdd("POST", "/api/lockemon/join", (e) => {
 
 routerAdd("POST", "/api/lockemon/world/{id}/join", (e) => {
   const { addMember } = require(`${__hooks}/lib/members.js`);
+  const { checkJoinCapability } = require(`${__hooks}/lib/save_progress.js`);
   let out;
   e.app.runInTransaction((tx) => {
     const rooms = tx.findRecordsByFilter("rooms",
       "id = {:id} && mode = 'public' && status = 'playing'", "", 1, 0, { id: e.request.pathValue("id") });
     if (!rooms.length) throw new NotFoundError("Sala pública desconocida");
     const room = rooms[0];
-    if (room.getString("game") !== "emerald-es" && e.requestInfo().body.gen3 !== true) {
-      throw new ApiError(409, "Actualiza Lockemon para jugar en esta sala");
-    }
+    checkJoinCapability(room.getString("game"), e.requestInfo().body || {});
     out = { room: room.id, member: addMember(tx, room, e.auth.id).id };
   });
   return e.json(200, out);

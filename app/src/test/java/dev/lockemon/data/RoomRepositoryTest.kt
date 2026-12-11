@@ -26,7 +26,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import dev.lockemon.gen3.GameVersion
 import dev.lockemon.gen3.SaveSummary
 import org.junit.Before
@@ -35,6 +37,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -51,6 +54,7 @@ class RoomRepositoryTest {
     private val afterHandshakeRefresh = CompletableDeferred<Unit>()
     private val eventTopic = CompletableDeferred<String>()
     private val eventVisible = AtomicBoolean(false)
+    private var backupBytes = ByteArray(0)
     private var joinBody: String? = null
     private var memberRecords = emptyList<String>()
     private var pendingRecords = emptyList<String>()
@@ -73,11 +77,13 @@ class RoomRepositoryTest {
             when {
                 path.endsWith("/auth-with-password") ->
                     respond("""{"token":"test-token","record":{"id":"$userId","name":"Rojo","color":"#3E7A34"}}""", headers = jsonHeaders)
-                path == "/api/lockemon/join" -> {
+                path in setOf("/api/lockemon/join", "/api/lockemon/world/$roomId/join") -> {
                     assertEquals(HttpMethod.Post, request.method)
                     joinBody = request.body.toByteArray().decodeToString()
                     respond("""{"room":"$roomId","member":"$memberId"}""", headers = jsonHeaders)
                 }
+                path == "/api/lockemon/rooms/$roomId/backup" ->
+                    respond(backupBytes, headers = headersOf("X-Lockemon-Save-Index", "1"))
                 path == "/api/realtime" && request.method == HttpMethod.Get ->
                     respond(stream, headers = headersOf(HttpHeaders.ContentType, "text/event-stream"))
                 path == "/api/realtime" && request.method == HttpMethod.Post -> {
@@ -151,12 +157,35 @@ class RoomRepositoryTest {
     }
 
     @Test
-    fun joinPostsInviteCodeAndGen3Capability() = runBlocking {
+    fun joinsAdvertiseBothPlatformCapabilities() = runBlocking {
         assertEquals(roomId, repository.join("ABC123"))
         assertEquals(buildJsonObject {
             put("invite_code", "ABC123")
             put("gen3", true)
+            put("nds", true)
         }, Json.parseToJsonElement(checkNotNull(joinBody)))
+        assertEquals(roomId, repository.joinPublic(roomId))
+        assertEquals(buildJsonObject {
+            put("gen3", true)
+            put("nds", true)
+        }, Json.parseToJsonElement(checkNotNull(joinBody)))
+    }
+
+    @Test
+    fun backupUsesPlatformSizeBounds() = runBlocking {
+        val ds = RoomDto(roomId, "HeartGold", game = "IPKS").platform
+        val gba = RoomDto(roomId, "Esmeralda").platform
+
+        backupBytes = ByteArray(262_144)
+        assertArrayEquals(backupBytes, pb.backup(roomId, gba)?.bytes)
+        assertTrue(runCatching { pb.backup(roomId, ds) }.exceptionOrNull() is IOException)
+        backupBytes = ByteArray(524_288) { it.toByte() }
+        assertArrayEquals(backupBytes, pb.backup(roomId, ds)?.bytes)
+        assertTrue(runCatching { pb.backup(roomId, gba) }.exceptionOrNull() is IOException)
+        backupBytes = ByteArray(1_048_576) { it.toByte() }
+        assertArrayEquals(backupBytes, pb.backup(roomId, ds)?.bytes)
+        backupBytes = ByteArray(1_048_577)
+        assertTrue(runCatching { pb.backup(roomId, ds) }.exceptionOrNull() is IOException)
     }
 
     @Test

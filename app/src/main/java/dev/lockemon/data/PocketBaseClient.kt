@@ -108,7 +108,7 @@ class PocketBaseClient internal constructor(
         }.checkStatus()
     }
 
-    internal suspend fun backup(roomId: String): CloudSave? = withContext(Dispatchers.IO) {
+    internal suspend fun backup(roomId: String, platform: Platform): CloudSave? = withContext(Dispatchers.IO) {
         require(roomId.matches(Regex("[a-z0-9]{1,15}")))
         http.prepareGet("$endpoint/api/lockemon/rooms/$roomId/backup") {
             authenticate()
@@ -119,8 +119,8 @@ class PocketBaseClient internal constructor(
             val index = response.headers["X-Lockemon-Save-Index"]?.toLongOrNull()
                 ?.takeIf { it in 0..0xffffffffL } ?: throw IOException("El respaldo no tiene un índice válido")
             val output = ByteArrayOutputStream()
-            response.bodyAsChannel().copyTo(output, 262_145L)
-            if (output.size() !in 131_072..262_144) throw IOException("El respaldo tiene un tamaño inválido")
+            response.bodyAsChannel().copyTo(output, platform.backupSizes.last.toLong() + 1)
+            if (output.size() !in platform.backupSizes) throw IOException("El respaldo tiene un tamaño inválido")
             CloudSave(index, output.toByteArray())
         }
     }

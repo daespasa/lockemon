@@ -1,20 +1,21 @@
-const { readGen3Progress, SRAM_SIZE, MAX_SAVE_SIZE } = require("./gen3_progress.js");
+function readProgress(bytes, game, profile) {
+  if (!profile.readProgress || bytes.length < profile.minSaveSize || bytes.length > profile.maxSaveSize) return null;
+  return profile.readProgress(bytes, game);
+}
 
-function readProgress(open, game) {
-  const reader = open();
+function verifyUploadedProgress(snapshot, summary, game, profile) {
+  const files = snapshot.getUnsavedFiles("sav");
+  if (files.length !== 1 || files[0].size < profile.minSaveSize || files[0].size > profile.maxSaveSize) {
+    throw new BadRequestError("Adjunta el archivo SAV de la sala");
+  }
+  if (!profile.readProgress) throw new BadRequestError("La verificación de guardados aún no está disponible para este juego");
+  const reader = files[0].reader.open();
+  let progress;
   try {
-    return readGen3Progress(toBytes(reader, MAX_SAVE_SIZE + 1), game);
+    progress = readProgress(toBytes(reader, profile.maxSaveSize + 1), game, profile);
   } finally {
     reader.close();
   }
-}
-
-function verifyUploadedProgress(snapshot, summary, game) {
-  const files = snapshot.getUnsavedFiles("sav");
-  if (files.length !== 1 || files[0].size < SRAM_SIZE || files[0].size > MAX_SAVE_SIZE) {
-    throw new BadRequestError("Adjunta el archivo SAV de la sala");
-  }
-  const progress = readProgress(() => files[0].reader.open(), game);
   if (!progress) throw new BadRequestError("El archivo SAV de la sala no se puede leer");
   for (const [field, value] of Object.entries(progress)) {
     if (summary[field] !== undefined && summary[field] !== value) {
@@ -24,14 +25,14 @@ function verifyUploadedProgress(snapshot, summary, game) {
   }
 }
 
-function readStoredSave(app, snapshot) {
+function readStoredSave(app, snapshot, profile) {
   const sav = snapshot.getString("sav");
   if (!sav) return null;
   const filesystem = app.newFilesystem();
   try {
     const reader = filesystem.getReader(snapshot.baseFilesPath() + "/" + sav);
     try {
-      return toBytes(reader, MAX_SAVE_SIZE + 1);
+      return toBytes(reader, profile.maxSaveSize + 1);
     } finally {
       reader.close();
     }
@@ -45,9 +46,9 @@ function readStoredSave(app, snapshot) {
   }
 }
 
-function readPreviousProgress(app, snapshot, game) {
-  const bytes = readStoredSave(app, snapshot);
-  return bytes ? readGen3Progress(bytes, game) : null;
+function readPreviousProgress(app, snapshot, game, profile) {
+  const bytes = readStoredSave(app, snapshot, profile);
+  return bytes ? readProgress(bytes, game, profile) : null;
 }
 
-module.exports = { verifyUploadedProgress, readPreviousProgress, readStoredSave };
+module.exports = { verifyUploadedProgress, readPreviousProgress, readStoredSave, readProgress };

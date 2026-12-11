@@ -1,0 +1,41 @@
+const { profileFor: gbaFamily, readGen3Progress, SRAM_SIZE, MAX_SAVE_SIZE } = require("./gen3_progress.js");
+
+function profileFor(game) {
+  const family = gbaFamily(game);
+  if (family) return {
+    platform: "gba", family, maxBadges: 8, maxBoxes: 14, maxSpecies: 411, maxItem: 376, maxMoves: 354,
+    maxUndecodable: 429, minSaveSize: SRAM_SIZE, maxSaveSize: MAX_SAVE_SIZE, readProgress: readGen3Progress,
+  };
+
+  let ndsFamily;
+  if (/^(ADA|APA)[DEFIJKPS]$/.test(game)) ndsFamily = "dp";
+  else if (/^CPU[DEFIJKPS]$/.test(game)) ndsFamily = "pt";
+  else if (/^IP[KG][DEFIJKPS]$/.test(game)) ndsFamily = "hgss";
+  else if (/^IR[BA][DEFIJKPS]$/.test(game)) ndsFamily = "bw";
+  else if (/^IR[ED][DEFIJKPS]$/.test(game) || game === "boundless-b2") ndsFamily = "b2w2";
+  else return null;
+
+  const gen5 = ndsFamily === "bw" || ndsFamily === "b2w2";
+  const maxBoxes = gen5 ? 24 : 18;
+  return {
+    platform: "nds", family: ndsFamily, maxBadges: ndsFamily === "hgss" ? 16 : 8, maxBoxes,
+    maxSpecies: gen5 ? 649 : 493, maxItem: gen5 ? 638 : 536, maxMoves: gen5 ? 559 : 467,
+    maxUndecodable: maxBoxes * 30 + 9, minSaveSize: 524288, maxSaveSize: 1048576,
+    // Incorporar lectores verificados en NDS-2 y NDS-5.
+    readProgress: null,
+  };
+}
+
+function requireProfile(game) {
+  const profile = profileFor(game);
+  if (!profile) throw new BadRequestError("Juego de Pokémon no admitido");
+  return profile;
+}
+
+function checkJoinCapability(game, body) {
+  const { platform } = requireProfile(game);
+  const supported = platform === "nds" ? body.nds === true : game === "emerald-es" || body.gen3 === true;
+  if (!supported) throw new ApiError(409, "Actualiza Lockemon para jugar en esta sala");
+}
+
+module.exports = { profileFor, requireProfile, checkJoinCapability };
