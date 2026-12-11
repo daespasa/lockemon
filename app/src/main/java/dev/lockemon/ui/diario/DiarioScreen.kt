@@ -43,6 +43,16 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlinx.serialization.json.*
 
+import dev.lockemon.game.ndsEdition
+import dev.lockemon.nds.Gen4Game
+
+private val Gen4Game.gymCaps: List<Int>
+    get() = when (this) {
+        Gen4Game.DP -> listOf(14, 22, 30, 30, 36, 39, 42, 49)
+        Gen4Game.PT -> listOf(14, 22, 26, 32, 37, 41, 44, 50)
+        Gen4Game.HGSS -> listOf(13, 17, 19, 25, 31, 35, 34, 41, 53, 55, 55, 56, 56, 58, 59, 60)
+    }
+
 private val emeraldCaps = listOf(15, 19, 24, 29, 31, 33, 42, 46)
 private val rubySapphireCaps = listOf(15, 18, 23, 28, 31, 33, 42, 43)
 private val kantoCaps = listOf(14, 21, 24, 29, 43, 43, 47, 50)
@@ -82,13 +92,15 @@ fun DiarioScreen(
     val today = LocalDate.now()
     // La creación de la sala inserta el primer evento joined en la misma transacción.
     val start = remember(state.events) { state.events.filter { it.kind == "joined" }.minOfOrNull { it.created }?.let(::localTime)?.toLocalDate() }
-    val hasEmeraldMap = state.room.gameVersion in setOf(GameVersion.EMERALD_ES, GameVersion.EMERALD_EN, GameVersion.EMERALD)
-    val caps = when (state.room.gameVersion) {
+    val nds = ndsEdition(state.room.game)?.game
+    val hasEmeraldMap = nds == null && state.room.gameVersion in setOf(GameVersion.EMERALD_ES, GameVersion.EMERALD_EN, GameVersion.EMERALD)
+    val caps = nds?.gymCaps ?: when (state.room.gameVersion) {
         GameVersion.RUBY, GameVersion.SAPPHIRE -> rubySapphireCaps
         GameVersion.FIRE_RED, GameVersion.LEAF_GREEN -> kantoCaps
         else -> emeraldCaps
     }
-    val location = mine?.summary?.takeIf { hasEmeraldMap }?.let { data.locationName(it.mapGroup, it.mapNum) }
+    val maxBadges = caps.size
+    val location = mine?.summary?.takeIf { hasEmeraldMap || nds != null }?.let { data.locationName(it.mapGroup, it.mapNum) }
     val feed = remember(state.events, today) { state.events.partition { localTime(it.created)?.toLocalDate() == today } }
     val positions = remember(state.room.id) { mutableMapOf<String, Pair<Float, Float>>() }
     SideEffect {
@@ -127,7 +139,7 @@ fun DiarioScreen(
                     state.room.finished -> "Locke terminado"
                     cap?.mode == "free" -> "Sin límite de nivel"
                     cap?.mode == "fixed" -> "Nivel máximo Nv ${cap.level}"
-                    else -> caps.getOrNull(mine?.badges ?: 0)?.let { "Próximo líder Nv $it" } ?: "8 medallas"
+                    else -> caps.getOrNull(mine?.badges ?: 0)?.let { "Próximo líder Nv $it" } ?: "$maxBadges medallas"
                 }
                 val here = when {
                     mine?.eliminated == true -> "Has sido eliminado."
@@ -158,6 +170,9 @@ fun DiarioScreen(
                     feed.first.take(3).forEach { line(it, false) }
                     if (feed.first.size > 3) RoomAction("VER TODA LA ACTIVIDAD", "full-today", { fullFeed = "today" })
                 }
+            }
+            if (nds != null && mine != null) item("nds-routes") {
+                RoomAction("VER RUTAS", "menu-routes", { routesFor = mine.memberId }, Modifier.fillMaxWidth())
             }
             if (hasEmeraldMap) item("map") {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -204,17 +219,19 @@ fun DiarioScreen(
             GbaWindow(modifier = Modifier.fillMaxWidth().padding(8.dp)) { LazyColumn(Modifier.testTag("playerSheet"), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                 item("profile") {
                     Text(member.name, style = gbaText())
-                    member.summary?.takeIf { hasEmeraldMap }?.let { save ->
+                    member.summary?.takeIf { hasEmeraldMap || nds != null }?.let { save ->
                         data.locationName(save.mapGroup, save.mapNum)?.let { Text(it, style = gbaText()) }
                     }
-                    Text("${member.badges} de 8 medallas", style = gbaText())
-                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        repeat(8) { i -> MedalBadge(i, got = i < member.badges, Modifier.size(30.dp)) }
+                    Text("${member.badges} de $maxBadges medallas", style = gbaText())
+                    repeat(maxBadges / 8) { row ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            repeat(8) { i -> MedalBadge(i, got = row * 8 + i < member.badges, Modifier.size(30.dp)) }
+                        }
                     }
                 }
                 item("routes") {
                     MenuWindow(buildList {
-                        if (hasEmeraldMap) add(MenuOption("VER RUTAS", "member-routes") {
+                        if (hasEmeraldMap || nds != null) add(MenuOption("VER RUTAS", "member-routes") {
                             selected = null
                             routesFor = member.memberId
                         })
@@ -251,7 +268,7 @@ fun DiarioScreen(
     if (recipient != null && onGift != null) {
         GiftSheet(data, recipient.name.ifBlank { "Entrenador" }, { onGift(recipient.memberId, it) }, { givingTo = null })
     }
-    if (hasEmeraldMap && routeTrainer != null) RoutesDialog(routeTrainer, data) { routesFor = null }
+    if ((hasEmeraldMap || nds != null) && routeTrainer != null) RoutesDialog(routeTrainer, data) { routesFor = null }
 }
 
 @Composable
@@ -347,6 +364,7 @@ private fun LockeResult(result: RoomResult, members: List<MemberView>) {
 @Composable
 private fun Trainers(state: RoomState, onPlayer: (String) -> Unit) {
     val rules = state.room.rules
+    val maxBadges = ndsEdition(state.room.game)?.game?.gymCaps?.size ?: 8
     if (rules?.lives?.mode == "group") state.room.groupLives?.let {
         Text("Vidas del grupo: $it", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium)
     }
@@ -358,8 +376,8 @@ private fun Trainers(state: RoomState, onPlayer: (String) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(12.dp).background(color, CircleShape).border(1.5.dp, GbaInk, CircleShape))
             Text(m.name.ifBlank { "Entrenador" }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Text("${m.badges}/8", style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.semantics { contentDescription = "${m.badges} de 8 medallas" })
+            Text("${m.badges}/$maxBadges", style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { contentDescription = "${m.badges} de $maxBadges medallas" })
             m.lives?.takeIf { rules?.lives?.mode != "group" }?.let { left ->
                 val total = maxOf(rules?.lives?.count ?: left, left)
                 Text("♥".repeat(left) + "♡".repeat(total - left), color = Ink.alert,

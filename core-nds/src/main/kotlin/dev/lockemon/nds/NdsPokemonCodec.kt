@@ -6,6 +6,8 @@ data class NdsPokemon(
     val heldItem: Int, val ability: Int, val experience: Long, val level: Int,
     val metLocation: Int, val eggLocation: Int, val metLevel: Int, val isEgg: Boolean,
     val moves: List<Int>, val evs: List<Int>, val ivs: List<Int>, val currentHp: Int?,
+    val friendship: Int = 0, val pp: List<Int> = List(4) { 0 }, val ppBonuses: Int? = null,
+    val stats: dev.lockemon.gen3.Stats? = null,
 ) {
     val nature: Int get() = (pid % 25).toInt()
     val shiny: Boolean get() = trainerId xor secretId xor (pid.toInt() and 0xffff) xor (pid ushr 16).toInt() < 8
@@ -73,6 +75,10 @@ object NdsPokemonCodec {
             data.u8(0x84) and 0x7f, ivs and (1 shl 30) != 0,
             List(4) { data.u16(0x28 + it * 2) }, List(6) { data.u8(0x18 + it) },
             List(6) { (ivs ushr (5 * it)) and 31 }, if (isParty) data.u16(0x8e) else null,
+            data.u8(0x14), List(4) { data.u8(0x30 + it) },
+            (0..3).sumOf { (data.u8(0x34 + it) and 3) shl (2 * it) },
+            if (isParty) dev.lockemon.gen3.Stats(data.u16(0x90), data.u16(0x92), data.u16(0x94),
+                data.u16(0x96), data.u16(0x98), data.u16(0x9a)) else null,
         )
     }
 

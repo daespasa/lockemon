@@ -34,6 +34,23 @@ class AssetGameDataTest {
     }
 
     @Test
+    fun gen4DataUsesNationalSpeciesAndGenerationSpecificItemsAndRoutes() {
+        val context = RuntimeEnvironment.getApplication()
+        val sinnoh = AssetGameData(context, dev.lockemon.nds.Gen4Game.DP)
+        val johto = AssetGameData(context, dev.lockemon.nds.Gen4Game.HGSS)
+        val platinum = AssetGameData(context, dev.lockemon.nds.Gen4Game.PT)
+        assertEquals("Turtwig", sinnoh.species(387)?.nameEs)
+        assertEquals(listOf("normal"), sinnoh.species(35)?.types)
+        assertEquals("Poción", sinnoh.item(17)?.nameEs)
+        assertEquals("Lugar lejano", sinnoh.metLocationName(3002))
+        assertEquals("Ciudad Jubileo", sinnoh.locationName(0, 3))
+        assertEquals("Ruta 1", johto.locationName(0, 9))
+        assertEquals("Mundo Distorsión", platinum.locationName(0, 573))
+        assertEquals("Ruta 201", sinnoh.routes().first().name)
+        assertEquals("Ruta 1", johto.routes().first().name)
+    }
+
+    @Test
     fun regionBoxForLittleroot() {
         val data = AssetGameData(RuntimeEnvironment.getApplication())
         assertEquals(dev.lockemon.gen3.RegionBox(4, 11, 1, 1), data.regionBox(0, 9))

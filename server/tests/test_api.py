@@ -847,6 +847,29 @@ class ApiTest(unittest.TestCase):
         _, pending = call("GET", "/api/collections/pending_edits/records", token=tok)
         self.assertCountEqual([e["source"] for e in pending["items"]], ["shop", "gacha"])
 
+    def test_nds_shop_uses_gen4_item_ids(self):
+        _, owner = self.user()
+        status, room = call("POST", "/api/lockemon/rooms/nds",
+                            {"name": "Platino", "game": "CPUS", "rom_sha1": "b" * 40}, owner)
+        self.assertEqual(status, 200, room)
+        self.created.append(("rooms", room["room"]))
+        self.assertEqual(self.get("rooms", room["room"])["graveyard_box"], 18)
+        self.assertEqual(call("PATCH", f"/api/collections/members/records/{room['member']}",
+                              {"pokedollars": 9000}, self.admin)[0], 200)
+        path = f"/api/lockemon/rooms/{room['room']}/economy"
+        for item, expected in (("potion", 17), ("rare-candy", 50)):
+            status, result = call("POST", path, {"action": "shop", "item": item, "nonce": str(uuid.uuid4())}, owner)
+            self.assertEqual(status, 200, result)
+            self.assertEqual(result["op"], {"op": "give_item", "item": expected, "qty": 1})
+        status, result = call("GET", path, token=owner)
+        self.assertEqual(status, 200, result)
+        offer = result["shopRotation"]["offers"][0]
+        self.assertIn(offer["item"], (2, 23, 24, 29, 38, 40, 51))
+        status, result = call("POST", path, {"action": "shop_offer", "item": offer["id"],
+                                            "nonce": str(uuid.uuid4())}, owner)
+        self.assertEqual(status, 200, result)
+        self.assertEqual(result["op"]["item"], offer["item"])
+
     def test_daily_shop_offers_are_shared_but_purchases_are_personal(self):
         _, owner, room = self.room_via_api()
         _, guest = self.user()

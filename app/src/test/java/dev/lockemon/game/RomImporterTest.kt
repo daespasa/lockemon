@@ -1,6 +1,9 @@
 package dev.lockemon.game
 
 import android.net.Uri
+import dev.lockemon.data.Platform
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
@@ -62,6 +65,38 @@ class RomImporterTest {
         assertEquals(ImportResult.WrongRom(digest), importer.import(uri(bytes), digest))
         assertEquals(ImportResult.Ok(File(roms, "$digest.gba"), "BPES"),
             importer.import(uri(bytes), digest, legacyRoom = true))
+    }
+
+    private fun ndsFixture(marker: String): ByteArray = ByteArray(0x8100).also {
+        "CPUS".encodeToByteArray().copyInto(it, 0x0c)
+        ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putInt(0x20, 0x4000)
+            putInt(0x2c, 0x4000)
+            putInt(0x30, 0x8000)
+            putInt(0x3c, 0x100)
+        }
+        marker.encodeToByteArray().copyInto(it, 0x4000)
+    }
+
+    @Test
+    fun ndsNewRoomsRequireCatalogButPinnedRoomsKeepTheirDump() = runBlocking {
+        val bytes = ndsFixture("encryObj")
+        val digest = sha1(bytes)
+        val expected = ImportResult.Ok(File(roms, "$digest.nds"), "CPUS")
+        val unknown = RomImporter(context, emptyMap(), emptyMap())
+        assertEquals(ImportResult.WrongRom(digest), unknown.import(uri(bytes), null, platform = Platform.NDS))
+        assertEquals(expected, unknown.import(uri(bytes), digest, platform = Platform.NDS))
+        val catalog = RomImporter(context, emptyMap(), mapOf(digest to "CPUS"))
+        assertEquals(expected, catalog.import(uri(bytes), null, platform = Platform.NDS))
+        assertEquals(ImportResult.NotGba, catalog.import(uri(bytes), null, platform = Platform.GBA))
+        assertEquals(ImportResult.NotGba, catalog.import(uri(bytes), digest, legacyRoom = true))
+    }
+
+    @Test
+    fun ndsEncryptedAreaRequiresLocalBiosEvenForPinnedDump() = runBlocking {
+        val bytes = ndsFixture("encrypted")
+        assertEquals(ImportResult.NdsBiosRequired,
+            RomImporter(context).import(uri(bytes), sha1(bytes), platform = Platform.NDS))
     }
 
     @Test

@@ -1,10 +1,16 @@
 const names = require("./push_names.js");
+const gen4Names = require("./push_names_gen4.js");
 const { requireProfile } = require("./save_progress.js");
 const json = (value) => JSON.parse(String(value || "{}"));
 
+function gameNames(game) {
+  const profile = requireProfile(game);
+  return profile.platform === "nds" ? gen4Names : names;
+}
+
 const eventText = {
-  capture: (who, p) => `${who} capturó a ${names.species[p.species] || "un Pokémon"}`,
-  death: (who, p) => `${who} perdió a ${names.species[p.species] || "un Pokémon"}`,
+  capture: (who, p, game) => `${who} capturó a ${gameNames(game).species[p.species] || "un Pokémon"}`,
+  death: (who, p, game) => `${who} perdió a ${gameNames(game).species[p.species] || "un Pokémon"}`,
   badge: (who, p, game) => `${who} ganó una medalla (${p.badge}/${requireProfile(game).maxBadges})`,
   life_lost: (who) => `${who} perdió una vida`,
   eliminated: (who) => `${who} ha sido eliminado`,
@@ -80,7 +86,8 @@ function deliver(app, row) {
     const tokens = app.findRecordsByFilter("push_tokens", "user = {:user}", "", 0, 0, { user })
       .map((token) => token.getString("token"));
     const op = json(edit.get("op"));
-    const name = op.op === "give_egg" ? "Huevo" : names.species[op.species] || names.items[op.item] || "Regalo";
+    const labels = gameNames(room.getString("game"));
+    const name = op.op === "give_egg" ? "Huevo" : labels.species[op.species] || labels.items[op.item] || "Regalo";
     sendInBatches(tokens, {
       room: room.id, recipient: user, title: room.getString("name"),
       body: `Tienes una recompensa: ${name}. Entra al juego para recibirla.`,

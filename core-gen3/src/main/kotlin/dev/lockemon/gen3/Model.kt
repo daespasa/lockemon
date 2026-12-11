@@ -25,6 +25,7 @@ class Pokemon(
     @Transient val raw: ByteArray = ByteArray(0),
     val ppBonuses: Int? = null, // Dos bits por movimiento. Null en resúmenes antiguos.
     val metLevel: Int? = null, // Cero si eclosionó. Null en resúmenes antiguos.
+    val abilityId: Int? = null, // ID explícito en NDS.
 ) {
     init { require(moves.size == 4 && pp.size == 4) { "moves y pp deben tener 4 elementos (moves=${moves.size}, pp=${pp.size})" } }
 
@@ -38,12 +39,12 @@ class Pokemon(
         abilitySlot: Int = this.abilitySlot, metLocation: Int = this.metLocation, level: Int? = this.level,
         currentHp: Int? = this.currentHp, maxHp: Int? = this.maxHp, stats: Stats? = this.stats,
         raw: ByteArray = this.raw,
-        ppBonuses: Int? = this.ppBonuses, metLevel: Int? = this.metLevel,
+        ppBonuses: Int? = this.ppBonuses, metLevel: Int? = this.metLevel, abilityId: Int? = this.abilityId,
     ) = Pokemon(pid, otId, nickname, otName, species, heldItem, experience, friendship, moves, pp, evs, ivs,
-        isEgg, abilitySlot, metLocation, level, currentHp, maxHp, stats, raw, ppBonuses, metLevel)
+        isEgg, abilitySlot, metLocation, level, currentHp, maxHp, stats, raw, ppBonuses, metLevel, abilityId)
 
     private fun fields() = listOf(pid, otId, nickname, otName, species, heldItem, experience, friendship, moves, pp,
-        evs, ivs, isEgg, abilitySlot, metLocation, level, currentHp, maxHp, stats, ppBonuses, metLevel)
+        evs, ivs, isEgg, abilitySlot, metLocation, level, currentHp, maxHp, stats, ppBonuses, metLevel, abilityId)
 
     fun maxPp(slot: Int, basePp: Int): Int? =
         ppBonuses?.let { basePp + basePp * ((it shr (2 * slot)) and 3) / 5 }
@@ -86,7 +87,7 @@ data class BagSlot(val item: Int, val quantity: Int)
  */
 @Serializable
 data class SaveSummary(
-    val version: GameVersion, val trainerName: String, val trainerId: Int, val secretId: Int,
+    val version: GameVersion?, val trainerName: String, val trainerId: Int, val secretId: Int,
     val playSeconds: Long, val money: Long, val badges: Int, val pokedexOwned: Int,
     val mapGroup: Int, val mapNum: Int,
     val party: List<Pokemon>, val boxes: List<List<Pokemon?>>, val boxNames: List<String>,

@@ -1,16 +1,22 @@
+const { requireProfile } = require("./save_progress.js");
+const { rewardItem } = require("./economy.js");
+
 const json = (v) => (v == null || v === "" ? null : JSON.parse(String(v)));
 const LEGENDARIES = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251,
   401, 402, 403, 404, 405, 406, 407, 408, 409, 410]);
+const NDS_LEGENDARIES = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251,
+  377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 480, 481, 482, 483, 484, 485, 486,
+  487, 488, 489, 490, 491, 492, 493]);
 const PRIZES = [
   "rare-candy", "mystery-egg", "revive", "coins-300", "lose-item", "random-pokemon", "nothing", "random-tm",
 ];
 
 const randomIndex = (size) => Math.floor(Math.random() * size);
 
-const randomSpecies = (noLegendaries) => {
+const randomSpecies = (noLegendaries, nds = false) => {
   const choices = [];
-  for (let id = 1; id <= 411; id++) {
-    if ((id <= 251 || id >= 277) && (!noLegendaries || !LEGENDARIES.has(id))) choices.push(id);
+  for (let id = 1; id <= (nds ? 493 : 411); id++) {
+    if ((nds || id <= 251 || id >= 277) && (!noLegendaries || !(nds ? NDS_LEGENDARIES : LEGENDARIES).has(id))) choices.push(id);
   }
   return choices[randomIndex(choices.length)];
 };
@@ -35,14 +41,16 @@ const resolveSpin = (app, room, member, spin, createEdit, lastSummary) => {
   const index = options.findIndex((option) => (ticket -= option.weight) < 0);
   const prize = options[index].prize;
   const result = { prize, index };
+  const profile = requireProfile(room.getString("game"));
+  const nds = profile.platform === "nds";
   let op = null;
   switch (prize) {
-    case "rare-candy": op = { op: "give_item", item: 68, qty: 1 }; break;
-    case "revive": op = { op: "give_item", item: 24, qty: 1 }; break;
-    case "random-tm": op = { op: "give_item", item: 289 + randomIndex(50), qty: 1 }; break;
-    case "mystery-egg": op = { op: "give_egg", species: randomSpecies(spin.getBool("no_legendaries")) }; break;
+    case "rare-candy": op = { op: "give_item", item: rewardItem(68, nds), qty: 1 }; break;
+    case "revive": op = { op: "give_item", item: rewardItem(24, nds), qty: 1 }; break;
+    case "random-tm": op = { op: "give_item", item: (nds ? 328 + randomIndex(92) : 289 + randomIndex(50)), qty: 1 }; break;
+    case "mystery-egg": op = { op: "give_egg", species: randomSpecies(spin.getBool("no_legendaries"), nds) }; break;
     case "random-pokemon":
-      op = { op: "give_pokemon", species: randomSpecies(spin.getBool("no_legendaries")), level: 5 };
+      op = { op: "give_pokemon", species: randomSpecies(spin.getBool("no_legendaries"), nds), level: 5 };
       break;
     case "coins-300":
       member.set("pokedollars", member.getInt("pokedollars") + 300);
@@ -50,7 +58,7 @@ const resolveSpin = (app, room, member, spin, createEdit, lastSummary) => {
       break;
     case "lose-item": {
       const summary = lastSummary(app, member.id) || {};
-      const slots = (summary.bag?.items || []).filter((s) => Number.isInteger(s.item) && s.item >= 1 && s.item <= 376 && s.quantity > 0);
+      const slots = (summary.bag?.items || []).filter((s) => Number.isInteger(s.item) && s.item >= 1 && s.item <= profile.maxItem && s.quantity > 0);
       if (slots.length) op = { op: "remove_item", item: slots[randomIndex(slots.length)].item, qty: 1 };
       else result.emptyBag = true;
       break;

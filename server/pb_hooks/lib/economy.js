@@ -5,6 +5,9 @@ const MISSIONS = [
 ];
 const SHOP_ITEMS = { potion: 13, "rare-candy": 68, revive: 24, "mystery-egg": 0 };
 
+const NDS_ITEM_IDS = { 2: 2, 13: 17, 19: 23, 20: 24, 24: 28, 25: 29, 34: 38, 36: 40, 68: 50, 69: 51 };
+const rewardItem = (gbaId, nds) => nds ? NDS_ITEM_IDS[gbaId] : gbaId;
+
 const DAY_MS = 86400000;
 const SPECIAL_STOCK = [
   { item: 2, regularPrice: 1200, price: 900 },
@@ -16,7 +19,7 @@ const SPECIAL_STOCK = [
   { item: 69, regularPrice: 3600, price: 2520 },
 ];
 
-const shopRotation = (roomId, now) => {
+const shopRotation = (roomId, now, nds = false) => {
   const dayIndex = Math.floor(now.getTime() / DAY_MS);
   const day = now.toISOString().slice(0, 10);
   let seed = 0;
@@ -24,7 +27,8 @@ const shopRotation = (roomId, now) => {
   const start = (seed + dayIndex * 2) % SPECIAL_STOCK.length;
   const offers = [0, 1].map((delta) => {
     const entry = SPECIAL_STOCK[(start + delta) % SPECIAL_STOCK.length];
-    return { ...entry, id: `${day}-${entry.item}` };
+    const item = rewardItem(entry.item, nds);
+    return { ...entry, item, id: `${day}-${item}` };
   });
   return { endsInMs: (dayIndex + 1) * DAY_MS - now.getTime(), offers };
 };
@@ -83,14 +87,14 @@ const resolveAction = (rules, progress, action, item, nonce) => {
   throw new BadRequestError("Esta recompensa todavía no está disponible.");
 };
 
-const reward = (action, item, rules, randomSpecies) => {
+const reward = (action, item, rules, randomSpecies, nds = false) => {
   if (action === "shop") {
     return SHOP_ITEMS[item] > 0
-      ? { op: "give_item", item: SHOP_ITEMS[item], qty: 1 }
-      : { op: "give_egg", species: randomSpecies(rules.noLegendaries) };
+      ? { op: "give_item", item: rewardItem(SHOP_ITEMS[item], nds), qty: 1 }
+      : { op: "give_egg", species: randomSpecies(rules.noLegendaries, nds) };
   }
-  if (action === "gacha") return { op: "give_egg", species: randomSpecies(rules.noLegendaries) };
+  if (action === "gacha") return { op: "give_egg", species: randomSpecies(rules.noLegendaries, nds) };
   return null;
 };
 
-module.exports = { MISSIONS, calendar, receipt, resolveAction, reward, shopRotation, offerReceiptKey };
+module.exports = { MISSIONS, calendar, receipt, resolveAction, reward, shopRotation, offerReceiptKey, rewardItem };

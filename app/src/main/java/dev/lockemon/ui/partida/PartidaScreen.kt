@@ -84,6 +84,12 @@ internal fun DeathLine(pid: Long, events: List<EventDto>, member: MemberView, da
 private fun LineRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) =
     Row(modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, content = content)
 
+private val ndsPocketNames = mapOf(
+    "items" to "Objetos", "key_items" to "Objetos clave", "machines" to "MT y MO",
+    "mail" to "Cartas", "medicine" to "Medicinas", "berries" to "Bayas",
+    "balls" to "Poké Balls", "battle" to "Combate",
+)
+
 private val PAGES = listOf("EQUIPO", "CAJAS", "MOCHILA", "MUERTOS")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,6 +103,7 @@ fun PartidaScreen(
     var export by rememberSaveable(state.room.id) { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<Pokemon?>(null) }
     viewing?.let { MonDialog(it, data) { viewing = null } }
+    val nds = save?.version == null && state.room.platform == Platform.NDS
     val color = Section.PARTIDA.color
     Column(Modifier.fillMaxSize().background(GbaMenuSky).padding(horizontal = 12.dp)) {
         onRules?.let {
@@ -129,32 +136,37 @@ fun PartidaScreen(
                     }
                     1 -> {
                         val boxes = save!!.boxes
-                        if (boxes.all { box -> box.all { it == null } }) {
+                        if (!nds && boxes.all { box -> box.all { it == null } }) {
                             item("boxes-empty") {
                                 TextBox(Modifier.fillMaxWidth()) { Text("Aún no tienes Pokémon en las cajas.", style = gbaText()) }
                             }
                         } else boxes.forEachIndexed { index, box ->
                             val filled = box.filterNotNull()
-                            if (filled.isNotEmpty()) item("box-$index") {
+                            if (nds || filled.isNotEmpty()) item("box-$index") {
                                 val name = save.boxNames.getOrNull(index).orEmpty().ifBlank { "Caja ${index + 1}" }
-                                TabCard("$name · ${filled.size}/${box.size}", color, Modifier.fillMaxWidth()) {
+                                val label = if (nds && index + 1 == state.room.graveyardBox) "$name · Cementerio" else name
+                                TabCard("$label · ${filled.size}/${box.size}", color, Modifier.fillMaxWidth()) {
                                     filled.forEach { PokemonLine(it, data) { viewing = it } }
                                 }
                             }
                         }
                     }
                     2 -> {
-                        val entries = save!!.bag.values.flatten().filter { it.item != 0 && it.quantity > 0 }
-                            .groupBy { it.item }
-                        item("bag") {
-                            TabCard("MOCHILA", color, Modifier.fillMaxWidth()) {
-                                if (entries.isEmpty()) Text("Mochila vacía", style = gbaText())
-                                entries.forEach { (id, stacks) ->
-                                    val item = data.item(id)
-                                    LineRow {
-                                        item?.sprite?.takeIf { it.isNotBlank() }?.let { ItemSprite(it, sizeDp = 44) }
-                                        Text(item?.nameEs ?: "Objeto $id", Modifier.weight(1f).padding(start = 8.dp), style = gbaText())
-                                        Text("×${stacks.sumOf { it.quantity }}", style = gbaText())
+                        val pockets = if (nds) ndsPocketNames.map { (id, name) ->
+                            name to save!!.bag[id].orEmpty()
+                        } else listOf("MOCHILA" to save!!.bag.values.flatten())
+                        for ((name, slots) in pockets) {
+                            val entries = slots.filter { it.item != 0 && it.quantity > 0 }.groupBy { it.item }
+                            item("bag-$name") {
+                                TabCard(name, color, Modifier.fillMaxWidth()) {
+                                    if (entries.isEmpty()) Text(if (nds) "Bolsillo vacío" else "Mochila vacía", style = gbaText())
+                                    entries.forEach { (id, stacks) ->
+                                        val item = data.item(id)
+                                        LineRow {
+                                            item?.sprite?.takeIf { it.isNotBlank() }?.let { ItemSprite(it, sizeDp = 44) }
+                                            Text(item?.nameEs ?: "Objeto $id", Modifier.weight(1f).padding(start = 8.dp), style = gbaText())
+                                            Text("×${stacks.sumOf { it.quantity }}", style = gbaText())
+                                        }
                                     }
                                 }
                             }

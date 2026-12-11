@@ -83,6 +83,7 @@ fun ReglamentoScreen(
     editable: Boolean = true,
     onChangeRom: (() -> Unit)? = null,
     busy: Boolean = false,
+    nds: Boolean = false,
 ) {
     val initialPreset = RulesPreset.entries.find { it.id == initial?.preset } ?: RulesPreset.CLASICO
     var activeTab by rememberSaveable { mutableIntStateOf(0) }
@@ -302,7 +303,7 @@ fun ReglamentoScreen(
         }
 
         SmallTabs(
-            labels = listOf("REGLAS", "RANDOM", "ECONOMÍA"),
+            labels = listOf("REGLAS", if (nds) "JUEGO" else "RANDOM", "ECONOMÍA"),
             selected = activeTab,
             color = activeColor,
             tag = { "rules-tab-$it" },
@@ -336,7 +337,12 @@ fun ReglamentoScreen(
                     onCaptures = ::setCaptures,
                     onChangeRom = onChangeRom,
                 )
-                1 -> RandomizerTabContent(
+                1 -> if (nds) {
+                    TabCard("NINTENDO DS · GEN 4", activeColor, Modifier.fillMaxWidth()) {
+                        Text("Usa tu volcado original de Diamante, Perla, Platino, Oro HeartGold o Plata SoulSilver. Estas salas juegan sin randomizador integrado.",
+                            style = gbaText())
+                    }
+                } else RandomizerTabContent(
                     existingRandomizer = initial?.randomizer,
                     isExistingRoom = initial != null,
                     editable = editable,

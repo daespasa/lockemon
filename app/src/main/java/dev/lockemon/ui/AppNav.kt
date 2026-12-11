@@ -170,8 +170,13 @@ private fun AppBody(
     var rooms by remember(pb, session) { mutableStateOf(emptyList<RoomCard>()) }
     var state by remember(roomId, pb, session) { mutableStateOf<RoomState?>(null) }
     val needData = roomId != null || profileId != null
-    val data by produceState<AssetGameData?>(null, needData) {
-        if (needData && value == null) value = withContext(Dispatchers.IO) { AssetGameData(context) }
+    val gen4Data = (playingNds ?: state?.room?.game?.let(::ndsEdition))?.game
+    val data by key(gen4Data) {
+        produceState<AssetGameData?>(null, needData || playing != null) {
+            if ((needData || playing != null) && value == null) {
+                value = withContext(Dispatchers.IO) { AssetGameData(context, gen4 = gen4Data) }
+            }
+        }
     }
     val pilot = remember(pb) { PilotRepository(pb) }
     var accountAvatar by remember(pb, session?.userId) { mutableStateOf("boy") }
@@ -269,6 +274,9 @@ private fun AppBody(
     fun requireRom(result: ImportResult): ImportResult.Ok = when (result) {
         is ImportResult.Ok -> result
         is ImportResult.WrongRom -> throw IllegalArgumentException("Elige una edición compatible de Pokémon que coincida con la de la sala")
+        ImportResult.NdsBiosRequired -> throw IllegalArgumentException(
+            "El área segura está cifrada. Usa un volcado descifrado o importa tus BIOS en OPCIONES → BIOS NDS.",
+        )
         ImportResult.NotGba -> throw IllegalArgumentException("Elige una ROM compatible de Game Boy Advance o Nintendo DS")
     }
     val activePb = pb
@@ -632,7 +640,7 @@ private fun AppBody(
                                     reload++
                                 }
                             }, onBack = { rulesOpen = false }, initial = st.room.rules ?: Rules(),
-                                editable = rulesEdit && session?.userId in st.room.admins, busy = busy)
+                                editable = rulesEdit && session?.userId in st.room.admins, busy = busy, nds = st.room.platform == Platform.NDS)
                         }
                         "identity" -> current?.room?.takeIf { it.owner == session?.userId }?.let { room ->
                             RoomIdentityScreen("IDENTIDAD DE LA SALA", room.name, room.access, editedEmblem,
@@ -703,9 +711,11 @@ private fun AppBody(
                                 })
                         }
                         "picker" -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
-                            { setup, uri, rules -> act {
+                            { setup, uri, rules, platform -> act {
                                 val options = rules.randomizer
-                                val imported = requireRom(importer.import(uri, if (options == null) null else EmeraldRandomizer.BASE_SHA1))
+                                val imported = requireRom(importer.import(uri,
+                                    if (options == null) null else EmeraldRandomizer.BASE_SHA1, platform = platform))
+
                                 val base = imported.file
                                 val romHash = when {
                                     options == null -> base.nameWithoutExtension

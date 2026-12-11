@@ -52,6 +52,7 @@ private const val JOIN = 1
 private const val NAME = 2
 private const val RULES = 3
 private const val IDENTITY = 4
+private const val PLATFORM = 5
 
 /** Ficha de una sala. Solo lo que ya está en la caché local: la lista no hace una petición por sala. */
 data class RoomCard(val room: RoomDto, val players: Int?, val badges: Int?, val playSeconds: Long?) {
@@ -91,7 +92,7 @@ data class RoomCard(val room: RoomDto, val players: Int?, val badges: Int?, val 
 @Composable
 fun SalaPickerScreen(
     rooms: List<RoomCard>, busy: Boolean, onRoom: (String) -> Unit, onJoin: (String) -> Unit,
-    onCreate: (RoomSetup, Uri, RulesChoice) -> Unit, onOptions: () -> Unit, onRetry: (() -> Unit)? = null,
+    onCreate: (RoomSetup, Uri, RulesChoice, Platform) -> Unit, onOptions: () -> Unit, onRetry: (() -> Unit)? = null,
     /** Lector de QR del sistema; null si el móvil no tiene Google Play. */
     onScan: (() -> Unit)? = null,
     onProfile: (() -> Unit)? = null,
@@ -103,6 +104,7 @@ fun SalaPickerScreen(
     var name by rememberSaveable { mutableStateOf("") }
     var cursor by rememberSaveable { mutableIntStateOf(0) }
     var rom by rememberSaveable { mutableStateOf("") }
+    var selectedPlatform by rememberSaveable { mutableStateOf(Platform.GBA) }
     var roomMode by rememberSaveable { mutableStateOf(RoomMode.PRIVATE) }
     var emblem by rememberSaveable { mutableStateOf(RoomEmblem.LEAF) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -110,12 +112,30 @@ fun SalaPickerScreen(
     }
     if (mode == IDENTITY) {
         RoomIdentityScreen("NUEVA PARTIDA", name.trim(), roomMode, emblem, onEmblem = { emblem = it },
-            onBack = { mode = NAME }, onAccept = { picker.launch(arrayOf("*/*")) }, onMode = { roomMode = it })
+            onBack = { mode = NAME }, onAccept = { mode = PLATFORM }, onMode = { roomMode = it })
+        return
+    }
+    if (mode == PLATFORM) {
+        BackHandler { mode = IDENTITY }
+        Column(Modifier.fillMaxSize().background(GbaMenuSky).padding(8.dp)) {
+            MenuWindow(listOf(
+                MenuOption("GAME BOY ADVANCE", "platform-gba") {
+                    selectedPlatform = Platform.GBA
+                    picker.launch(arrayOf("*/*"))
+                },
+                MenuOption("NINTENDO DS · GEN 4", "platform-nds") {
+                    selectedPlatform = Platform.NDS
+                    picker.launch(arrayOf("*/*"))
+                },
+                MenuOption("VOLVER", "platform-back") { mode = IDENTITY },
+            ))
+        }
         return
     }
     if (mode == RULES) {
-        ReglamentoScreen(onChoose = { onCreate(RoomSetup(name.trim(), roomMode, emblem), Uri.parse(rom), it) },
-            onBack = { mode = IDENTITY }, onChangeRom = { picker.launch(arrayOf("*/*")) }, busy = busy)
+        ReglamentoScreen(onChoose = { onCreate(RoomSetup(name.trim(), roomMode, emblem), Uri.parse(rom), it, selectedPlatform) },
+            onBack = { mode = PLATFORM }, onChangeRom = { picker.launch(arrayOf("*/*")) },
+            busy = busy, nds = selectedPlatform == Platform.NDS)
         return
     }
     val actions = buildList {

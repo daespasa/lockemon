@@ -21,6 +21,10 @@ import dev.lockemon.gen3.GrowthRate
 import dev.lockemon.gen3.SaveReader
 import dev.lockemon.gen3.SaveSummary
 import dev.lockemon.nds.Gen4Edition
+import dev.lockemon.gen3.BagSlot
+import dev.lockemon.gen3.Pokemon
+import dev.lockemon.gen3.Stats
+import dev.lockemon.nds.NdsSummary
 import dev.lockemon.nds.NdsPokemon
 import dev.lockemon.nds.NdsSaveFile
 import dev.lockemon.nds.NdsSaveReader
@@ -117,18 +121,7 @@ class SnapshotUploader internal constructor(
                 val save = NdsSaveFile.parse(sram, edition.game) ?: return@withContext null
                 val summary = NdsSaveReader.read(save)
                 if (summary.party.isEmpty() && summary.boxes.all { box -> box.all { it == null } }) return@withContext null
-                summary.saveIndex to buildJsonObject {
-                    put("saveIndex", summary.saveIndex)
-                    put("trainerId", summary.trainerId)
-                    put("secretId", summary.secretId)
-                    put("playSeconds", summary.playSeconds)
-                    put("badges", summary.badges)
-                    put("hallOfFame", summary.hallOfFame)
-                    put("undecodable", summary.undecodable)
-                    put("party", JsonArray(summary.party.map(::ndsPokemonJson)))
-                    put("daycare", JsonArray(summary.daycare.map(::ndsPokemonJson)))
-                    put("boxes", JsonArray(summary.boxes.map { JsonArray(it.map(::ndsPokemonJson)) }))
-                }.toString()
+                summary.saveIndex to Json.encodeToString(SaveSummary.serializer(), summary.asSaveSummary())
             }
             PendingSnapshot(pb.endpoint, userId, memberId, progress.first, progress.second, sram)
         } ?: return false
@@ -212,14 +205,22 @@ class SnapshotWorker(context: Context, parameters: WorkerParameters) : Coroutine
     }
 }
 
-private fun ndsPokemonJson(mon: NdsPokemon?): JsonElement = if (mon == null) JsonNull else buildJsonObject {
-    put("pid", mon.pid)
-    put("otId", mon.trainerId.toLong() or (mon.secretId.toLong() shl 16))
-    put("species", mon.species)
-    put("nickname", mon.nickname)
-    put("isEgg", mon.isEgg)
-    put("metLocation", mon.metLocation)
-    put("metLevel", mon.metLevel)
-    put("moves", JsonArray(mon.moves.map(::JsonPrimitive)))
-    mon.currentHp?.let { put("currentHp", it) }
-}
+private fun NdsSummary.asSaveSummary(): SaveSummary = SaveSummary(
+    version = null, trainerName = trainerName, trainerId = trainerId, secretId = secretId,
+    playSeconds = playSeconds.toLong(), money = money.toLong(), badges = badges, pokedexOwned = 0,
+    mapGroup = 0, mapNum = location, party = party.filterNotNull().map { it.asPokemon() },
+    boxes = boxes.map { box -> box.map { it?.asPokemon() } }, boxNames = boxNames, undecodable = undecodable,
+    bag = bag.entries.associate { (pocket, items) ->
+        pocket.name.lowercase() to items.map { BagSlot(it.id, it.count) }
+    },
+    saveIndex = saveIndex, daycare = daycare.filterNotNull().map { it.asPokemon() }, hallOfFame = hallOfFame,
+)
+
+private fun NdsPokemon.asPokemon(): Pokemon = Pokemon(
+    pid, trainerId.toLong() or (secretId.toLong() shl 16), nickname, trainerName,
+    species, heldItem, experience, friendship, moves, pp, evs.asStats(), ivs.asStats(),
+    isEgg, 0, metLocation, level, currentHp, stats?.hp, stats,
+    ppBonuses = ppBonuses, metLevel = metLevel, abilityId = ability,
+)
+
+private fun List<Int>.asStats() = Stats(this[0], this[1], this[2], this[3], this[4], this[5])

@@ -17,8 +17,8 @@ object ShowdownExport {
             else "${p.nickname} (${sp.nameEn})"
         val item = data.item(p.heldItem)?.nameEn
         lines += name + (item?.let { " @ $it" } ?: "")
-        sp.abilityIds.takeIf { it.isNotEmpty() }?.let { data.ability(it.getOrElse(p.abilitySlot) { _ -> it.first() })?.nameEn }
-            ?.let { lines += "Ability: $it" }
+        val ability = p.abilityId ?: sp.abilityIds.getOrNull(p.abilitySlot) ?: sp.abilityIds.firstOrNull()
+        ability?.let(data::ability)?.let { lines += "Ability: ${it.nameEn}" }
         p.level?.let { lines += "Level: $it" }
         stats(p.evs, 0)?.let { lines += "EVs: $it" }
         lines += "${natures[p.nature]} Nature"

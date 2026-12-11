@@ -4,10 +4,11 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import dev.lockemon.gen3.*
+import dev.lockemon.nds.Gen4Game
 import java.io.File
 
 /** Construir en Dispatchers.IO. El Diario consulta después estos índices en memoria. */
-class AssetGameData(context: Context) : GameData {
+class AssetGameData(context: Context, private val gen4: Gen4Game? = null) : GameData {
     private val species = mutableMapOf<Int, SpeciesInfo>()
     private val items = mutableMapOf<Int, ItemInfo>()
     private val moves = mutableMapOf<Int, MoveInfo>()
@@ -20,9 +21,10 @@ class AssetGameData(context: Context) : GameData {
     private val learnsets = mutableMapOf<Int, MutableList<Pair<Int, Int>>>()
 
     init {
-        val copy = File.createTempFile("emerald-", ".db", context.cacheDir)
+        val name = if (gen4 != null) "gen4" else "emerald"
+        val copy = File.createTempFile("$name-", ".db", context.cacheDir)
         try {
-            context.assets.open("gamedata/emerald.db").use { input -> copy.outputStream().use { input.copyTo(it) } }
+            context.assets.open("gamedata/$name.db").use { input -> copy.outputStream().use { input.copyTo(it) } }
             SQLiteDatabase.openDatabase(copy.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
                 fun rows(sql: String, read: Cursor.() -> Unit) {
                     db.rawQuery(sql, null).use { while (it.moveToNext()) it.read() }
@@ -67,16 +69,20 @@ class AssetGameData(context: Context) : GameData {
     override fun item(gen3Id: Int) = items[gen3Id]
     override fun move(id: Int) = moves[id]
     override fun ability(id: Int) = abilities[id]
-    override fun locationName(mapGroup: Int, mapNum: Int) = locations[mapGroup to mapNum]
+    override fun locationName(mapGroup: Int, mapNum: Int) = locations[(gen4?.ordinal ?: mapGroup) to mapNum]
     override fun regionBox(mapGroup: Int, mapNum: Int) = mapSections[mapGroup to mapNum]?.let(sections::get)
     override fun sectionBox(section: String) = sections[section]
-    override fun metLocationName(id: Int) = when (id) {
+    override fun metLocationName(id: Int) = if (gen4 != null) metLocations[id] else when (id) {
         0xfd -> "Huevo especial"
         0xfe -> "Intercambio"
         0xff -> "Encuentro fatídico"
         else -> metLocations[id]
     }
-    override fun routes(): List<HoennRoute> = routes
+    override fun routes(): List<HoennRoute> = when (gen4) {
+        Gen4Game.DP, Gen4Game.PT -> routes.filter { it.number >= 201 }
+        Gen4Game.HGSS -> routes.filter { it.number < 201 }
+        null -> routes
+    }
     override fun learnset(internalId: Int): List<Pair<Int, Int>> = learnsets[internalId].orEmpty()
     override fun allSpecies(): List<SpeciesInfo> = species.values.toList()
     override fun allItems(): List<ItemInfo> = items.values.toList()

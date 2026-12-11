@@ -164,7 +164,8 @@ private fun StatsPage(mon: Pokemon, species: SpeciesInfo?, data: GameData) {
                 Text("${evs[i]}", style = gbaText(), modifier = Modifier.weight(1f))
             }
         }
-        val ability = species?.abilityIds?.let { it.getOrNull(mon.abilitySlot) ?: it.firstOrNull() }?.let(data::ability)
+        val abilityId = mon.abilityId ?: species?.abilityIds?.let { it.getOrNull(mon.abilitySlot) ?: it.firstOrNull() }
+        val ability = abilityId?.let(data::ability)
         Text("HABILIDAD", style = gbaText(), modifier = Modifier.padding(top = 6.dp))
         TextBox(Modifier.fillMaxWidth()) {
             Column {

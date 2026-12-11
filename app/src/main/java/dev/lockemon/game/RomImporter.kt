@@ -18,21 +18,25 @@ import kotlinx.coroutines.withContext
 sealed interface ImportResult {
     data class Ok(val file: File, val gameCode: String) : ImportResult
     data class WrongRom(val sha1: String) : ImportResult
+    data object NdsBiosRequired : ImportResult
     data object NotGba : ImportResult
 }
 
 class RomImporter internal constructor(
     private val context: Context,
     private val catalog: Map<String, String>?,
+    private val ndsCatalog: Map<String, String>? = null,
 ) {
     constructor(context: Context) : this(context, null)
-    private val retail by lazy {
-        catalog ?: context.assets.open("gamedata/gen3-retail.txt").bufferedReader().useLines { lines ->
-            lines.filterNot { it.isBlank() || it.startsWith("#") }.associate { line ->
+    private val retail by lazy { catalog ?: retailCatalog("gen3") }
+    private val ndsRetail by lazy { ndsCatalog ?: retailCatalog("nds") }
+
+    private fun retailCatalog(platform: String): Map<String, String> =
+        context.assets.open("gamedata/$platform-retail.txt").bufferedReader().useLines { lines ->
+            lines.map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.associate { line ->
                 line.substringAfter(' ') to line.substringBefore(' ')
             }
         }
-    }
 
     suspend fun import(uri: Uri, expectedSha1: String?, legacyRoom: Boolean = false, platform: Platform? = null): ImportResult = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, "roms").also { it.mkdirs() }
@@ -48,7 +52,7 @@ class RomImporter internal constructor(
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
-                        if (total > (if (platform == Platform.GBA || legacyRoom) 32L else 256L) * 1024 * 1024) return@withContext ImportResult.NotGba
+                        if (total > (if (platform == Platform.GBA || legacyRoom) 32L else 512L) * 1024 * 1024) return@withContext ImportResult.NotGba
                         output.write(buffer, 0, count)
                     }
                 }
@@ -77,10 +81,13 @@ class RomImporter internal constructor(
             val sha1 = digest.digest().joinToString("") { "%02x".format(it) }
             val sameRom = expectedSha1?.equals(sha1, ignoreCase = true) == true
             val existingBpEs = legacyRoom && sameRom && code == "BPES"
-            if ((expectedSha1 != null && !sameRom) ||
-                (platform == Platform.NDS && ndsCode == null) ||
-                (ndsCode == null && (tmp.length() > 32L * 1024 * 1024 ||
-                    (!existingBpEs && (GameVersion.fromGameCode(code) == null || retail[sha1] != code))))) {
+            if (expectedSha1 != null && !sameRom) return@withContext ImportResult.WrongRom(sha1)
+            if (ndsCode != null) {
+                val needsBios = RandomAccessFile(tmp, "r").use { it.hasEncryptedNdsSecureArea() }
+                if (needsBios && !NdsSystem(context).ready()) return@withContext ImportResult.NdsBiosRequired
+                if (!sameRom && ndsRetail[sha1] != code) return@withContext ImportResult.WrongRom(sha1)
+            } else if (platform == Platform.NDS || tmp.length() > 32L * 1024 * 1024 ||
+                (!existingBpEs && (GameVersion.fromGameCode(code) == null || retail[sha1] != code))) {
                 return@withContext ImportResult.WrongRom(sha1)
             }
             val file = File(dir, "$sha1.${if (ndsCode == null) "gba" else "nds"}")
@@ -90,6 +97,18 @@ class RomImporter internal constructor(
             tmp.delete()
         }
     }
+    private fun RandomAccessFile.hasEncryptedNdsSecureArea(): Boolean {
+        seek(0x20)
+        val arm9 = Integer.reverseBytes(readInt()).toLong() and 0xffffffffL
+        if (arm9 !in 0x4000L..<0x8000L || length() - arm9 < 8) return false
+        seek(arm9)
+        val first = readInt()
+        val second = readInt()
+        // Raw decrypted ID and the pair written by the BIOS after decryption.
+        return !((first == 0x656e6372 && second == 0x794f626a) ||
+            (first == 0xffdeffe7.toInt() && second == first))
+    }
+
     /** Writes a separate content-addressed ROM. Personal rooms pin the recipe instead of one output. */
     suspend fun randomize(
         base: File, options: RoomRandomizer, expected: String? = null, playerKey: String? = null,

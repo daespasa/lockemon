@@ -27,7 +27,7 @@ class SalaPickerScreenTest {
         var opened = ""
         compose.setContent {
             SalaPickerScreen(listOf(RoomCard.of(RoomDto("r1", "Los Cracks"), null)), false, { opened = it }, { joined += it },
-                { _, _, _ -> }, {})
+                { _, _, _, _ -> }, {})
         }
         compose.onNodeWithText("LOS CRACKS").assertExists()
         compose.onNodeWithTag("room-r1").performClick()
@@ -44,7 +44,7 @@ class SalaPickerScreenTest {
 
     @Test
     fun roomNameAllowsSpacesAndDigitsOnTheFirstKeyboardPage() {
-        compose.setContent { SalaPickerScreen(emptyList(), false, {}, {}, { _, _, _ -> }, {}) }
+        compose.setContent { SalaPickerScreen(emptyList(), false, {}, {}, { _, _, _, _ -> }, {}) }
         compose.onNodeWithTag("action-1").performClick()
         for (tag in listOf("key-L", "key-space", "key-2", "key-0")) {
             compose.onNodeWithTag(tag).performScrollTo().performClick()
@@ -58,7 +58,7 @@ class SalaPickerScreenTest {
         var rooms by mutableStateOf(listOf(RoomCard.of(RoomDto("r1", "Uno"), null), RoomCard.of(RoomDto("r2", "Dos"), null)))
         var retry by mutableStateOf<(() -> Unit)?>({})
         var options = 0
-        compose.setContent { SalaPickerScreen(rooms, false, {}, {}, { _, _, _ -> }, { options++ }, retry) }
+        compose.setContent { SalaPickerScreen(rooms, false, {}, {}, { _, _, _, _ -> }, { options++ }, retry) }
         // Cursor en la última acción (OPCIONES), luego la lista se vacía y desaparece «VOLVER A CARGAR».
         repeat(8) { compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) } }
         rooms = emptyList()
@@ -90,7 +90,7 @@ class SalaPickerScreenTest {
     fun scanOptionWhenAvailable() {
         var scans = 0
         var scanner by androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
-        compose.setContent { SalaPickerScreen(emptyList(), false, {}, {}, { _, _, _ -> }, {}, onScan = scanner) }
+        compose.setContent { SalaPickerScreen(emptyList(), false, {}, {}, { _, _, _, _ -> }, {}, onScan = scanner) }
         compose.onNodeWithText("ESCANEAR UN QR").assertDoesNotExist()
         scanner = { scans++ }
         compose.onNodeWithText("ESCANEAR UN QR").performClick()
@@ -99,7 +99,7 @@ class SalaPickerScreenTest {
 
     @Test
     fun emptyRoomsShowsGuideAndCreationStepsAreShown() {
-        compose.setContent { SalaPickerScreen(emptyList(), false, {}, {}, { _, _, _ -> }, {}) }
+        compose.setContent { SalaPickerScreen(emptyList(), false, {}, {}, { _, _, _, _ -> }, {}) }
         compose.onNodeWithText("Aún no estás en ninguna sala. Crea una o únete con un código.").assertExists()
         compose.onNodeWithTag("action-1").performClick()
         compose.onNodeWithText("PASO 1/3 · NOMBRE DE LA SALA").assertExists()

@@ -5,6 +5,8 @@ import dev.lockemon.game.platinumSram
 import dev.lockemon.game.sram
 import dev.lockemon.gen3.*
 import dev.lockemon.nds.Gen4Edition
+import dev.lockemon.nds.NdsSaveEditor
+import dev.lockemon.nds.NdsSaveFile
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
@@ -94,6 +96,22 @@ class SnapshotUploaderTest {
         assertFalse(scheduled)
         assertTrue(payloads.isEmpty())
         assertNull(db.pendingSnapshots().get(pb.endpoint, "user", memberId))
+    }
+
+    @Test
+    fun ndsUploadsReadableBoxesAndBag() = runBlocking {
+        val edition = Gen4Edition.PLATINUM
+        val save = requireNotNull(NdsSaveFile.parse(platinumSram(), edition.game))
+        val sram = NdsSaveEditor.apply(save, listOf(SaveEdit.GivePokemon(387, 5), SaveEdit.GiveItem(17, 2)), edition).sram
+        val nds = SnapshotUploader(pb, db, memberId, { GrowthRate.MEDIUM_FAST }, {}, edition = edition)
+
+        nds.offer(sram)
+
+        val decoded = Json.decodeFromJsonElement(SaveSummary.serializer(), summary(payloads.single()))
+        assertNull(decoded.version)
+        assertEquals(18, decoded.boxes.size)
+        assertEquals(387, decoded.boxes.first().first()?.species)
+        assertEquals(listOf(BagSlot(17, 2)), decoded.bag["medicine"])
     }
 
     @Test

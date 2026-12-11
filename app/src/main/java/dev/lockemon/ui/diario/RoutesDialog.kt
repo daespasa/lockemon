@@ -37,7 +37,7 @@ internal fun MemberView.recordedLocations(): Set<Int> = buildSet {
     sequenceOf(save.party.asSequence(), save.boxes.asSequence().flatMap { it.asSequence().filterNotNull() },
         save.daycare.asSequence()).flatten().forEach { mon ->
         if (!mon.isEgg && mon.otId == trainer && (mon.metLevel ?: 0) in 1..100 &&
-            mon.metLocation in 0 until 0xfd && !mon.isEmeraldRouteGift()
+            mon.metLocation in 0 until 0xfd && (save.version == null || !mon.isEmeraldRouteGift())
         ) {
             add(mon.metLocation)
         }
