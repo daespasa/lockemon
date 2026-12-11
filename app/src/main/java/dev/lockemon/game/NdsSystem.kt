@@ -27,13 +27,19 @@ internal enum class NdsSystemFile(val filename: String, val sizes: Set<Int>) {
 internal class NdsSystem(val directory: File) {
     constructor(context: Context) : this(File(context.noBackupFilesDir, "nds-system"))
 
-    fun ready(): Boolean = NdsSystemFile.entries.all {
-        File(directory, it.filename).length() in it.sizes.map(Int::toLong)
+    fun installed(): Set<NdsSystemFile> = NdsSystemFile.entries.filterTo(mutableSetOf()) { type ->
+        val file = File(directory, type.filename)
+        file.isFile && type.sizes.any { file.length() == it.toLong() }
     }
+
+    fun ready(): Boolean = installed().size == NdsSystemFile.entries.size
 
     fun install(type: NdsSystemFile, input: InputStream) {
         val bytes = input.use { it.readBounded(type.sizes.max()) }
-        require(bytes.size in type.sizes) { "Tamaño incorrecto para ${type.filename}" }
+        require(bytes.size in type.sizes) {
+            val expected = type.sizes.sorted().joinToString(" / ") { "${it / 1024}" }
+            "Tamaño incorrecto para ${type.filename}. Se esperaba $expected KiB."
+        }
         val file = AtomicFile(File(directory, type.filename))
         val output = file.startWrite()
         try {

@@ -1,15 +1,19 @@
 package dev.lockemon.game
 
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +22,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -26,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.swordfish.libretrodroid.GLRetroView
 import dev.lockemon.ui.gba.gbaText
+import dev.lockemon.data.LocalGameOptions
 
 internal data class NdsControl(val label: String, val description: String, val key: Int)
 internal data class NdsLayout(val screen: Rect, val controls: Map<NdsControl, Rect>)
@@ -88,6 +94,18 @@ internal fun ndsLayout(width: Float, height: Float): NdsLayout {
     return NdsLayout(screen, keys)
 }
 
+private val directionalControls = setOf(up, down, left, right)
+
+internal fun ndsKeysAt(layout: NdsLayout, point: Offset): Set<Int> {
+    if (layout.screen.contains(point)) return emptySet()
+    layout.controls.entries.firstOrNull { (control, rect) ->
+        control !in directionalControls && rect.contains(point)
+    }?.let { return if (it.key.key >= 0) setOf(it.key.key) else emptySet() }
+    val dpad = Rect(layout.controls.getValue(left).left, layout.controls.getValue(up).top,
+        layout.controls.getValue(right).right, layout.controls.getValue(down).bottom)
+    return if (dpad.contains(point)) dpadDirections(dpad, point) else emptySet()
+}
+
 // LibretroDroid 0.13.2 accepts [0,1] and converts to the signed libretro coordinates itself.
 internal fun ndsPointer(x: Float, y: Float, width: Float, height: Float): Offset? =
     if (width > 0 && height > 0 && x in 0f..<width && y in height / 2..<height) Offset(x / width, y / height) else null
@@ -95,9 +113,11 @@ internal fun ndsPointer(x: Float, y: Float, width: Float, height: Float): Offset
 internal fun GLRetroView.installNdsTouch() {
     var pointer = -1
     setOnTouchListener { view, event ->
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            pointer = if (ndsPointer(event.x, event.y, view.width.toFloat(), view.height.toFloat()) != null)
-                event.getPointerId(0) else -1
+        if (event.actionMasked == MotionEvent.ACTION_DOWN ||
+            (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && pointer == -1)) {
+            val index = event.actionIndex
+            pointer = if (ndsPointer(event.getX(index), event.getY(index), view.width.toFloat(), view.height.toFloat()) != null)
+                event.getPointerId(index) else -1
         }
         val released = event.actionMasked == MotionEvent.ACTION_CANCEL || event.actionMasked == MotionEvent.ACTION_UP ||
             (event.actionMasked == MotionEvent.ACTION_POINTER_UP && event.getPointerId(event.actionIndex) == pointer)
@@ -116,21 +136,47 @@ internal fun NdsConsoleShell(
 ) {
     val send by rememberUpdatedState(onKey)
     val view = LocalView.current
+    val options = LocalGameOptions.current
+    val vibrate by rememberUpdatedState(options.vibration)
+    var pressed by remember { mutableStateOf(emptySet<Int>()) }
+    val density = LocalDensity.current.density
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF0C3B3A)).safeDrawingPadding()) {
         val layout = ndsLayout(maxWidth.value, maxHeight.value)
         fun Modifier.place(rect: Rect) = offset(rect.left.dp, rect.top.dp).size(rect.width.dp, rect.height.dp)
+        Canvas(Modifier.fillMaxSize().pointerInput(layout, density) {
+            var held = emptySet<Int>()
+            try {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val now = event.changes.filter { it.pressed && !it.isConsumed }.flatMapTo(mutableSetOf()) {
+                            ndsKeysAt(layout, it.position / density)
+                        }
+                        val added = now - held
+                        (held - now).forEach { send(it, false) }
+                        added.forEach { send(it, true) }
+                        if (vibrate && added.isNotEmpty()) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        held = now
+                        pressed = now
+                        event.changes.forEach {
+                            if (ndsKeysAt(layout, it.position / density).isNotEmpty()) it.consume()
+                        }
+                    }
+                }
+            } finally {
+                held.forEach { send(it, false) }
+                pressed = emptySet()
+            }
+        }) {}
         Box(Modifier.place(layout.screen).background(Color.Black)) { screen() }
         for ((control, rect) in layout.controls) {
-            val base = Modifier.place(rect).background(Color(0xFF1C2A28), RoundedCornerShape(8.dp))
+            val base = Modifier.place(rect).background(
+                if (control.key in pressed) Color(0xFF070D0C) else Color(0xFF1C2A28), RoundedCornerShape(8.dp),
+            )
             val input = when (control) {
                 speed -> Modifier.clickable(role = Role.Button, onClickLabel = control.description, onClick = onSpeed)
                 pause -> Modifier.clickable(role = Role.Button, onClickLabel = control.description, onClick = onMenu)
-                else -> Modifier.pointerInput(control) {
-                    detectTapGestures(onPress = {
-                        send(control.key, true)
-                        try { tryAwaitRelease() } finally { send(control.key, false) }
-                    })
-                }.semantics {
+                else -> Modifier.semantics {
                     role = Role.Button
                     onClick {
                         send(control.key, true)
@@ -139,8 +185,10 @@ internal fun NdsConsoleShell(
                     }
                 }
             }
-            Box(base.then(input).semantics { contentDescription = control.description }, contentAlignment = Alignment.Center) {
-                Text(control.label, style = gbaText(), color = Color(0xFFF8F8F0))
+            Box(base.then(input).semantics {
+                contentDescription = if (control == speed) "Velocidad ${options.speed}×" else control.description
+            }, contentAlignment = Alignment.Center) {
+                Text(if (control == speed && options.speed > 1) "${options.speed}×" else control.label, style = gbaText(), color = Color(0xFFF8F8F0))
             }
         }
     }

@@ -28,20 +28,21 @@ internal fun NdsBiosDialog(onClose: () -> Unit) {
     val system = remember(context) { NdsSystem(context) }
     val scope = rememberCoroutineScope()
     var selected by rememberSaveable { mutableStateOf<NdsSystemFile?>(null) }
-    var ready by remember { mutableStateOf(false) }
+    var installed by remember { mutableStateOf(emptySet<NdsSystemFile>()) }
+    val ready = installed.size == NdsSystemFile.entries.size
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(system) { ready = withContext(Dispatchers.IO) { system.ready() } }
+    LaunchedEffect(system) { installed = withContext(Dispatchers.IO) { system.installed() } }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val type = selected
         selected = null
         if (uri != null && type != null) scope.launch {
             busy = true
             try {
-                ready = withContext(Dispatchers.IO) {
+                installed = withContext(Dispatchers.IO) {
                     val stream = context.contentResolver.openInputStream(uri) ?: throw IOException("Archivo inaccesible")
                     system.install(type, stream)
-                    system.ready()
+                    system.installed()
                 }
                 status = "${type.filename} importado. Se aplicará al volver a abrir el juego."
             } catch (e: IllegalArgumentException) {
@@ -63,7 +64,7 @@ internal fun NdsBiosDialog(onClose: () -> Unit) {
             }
             if (!busy) MenuWindow(
                 NdsSystemFile.entries.map { file ->
-                    MenuOption(file.filename, "nds-bios-${file.name}") {
+                    MenuOption(file.filename + if (file in installed) " · OK" else "", "nds-bios-${file.name}") {
                         selected = file
                         picker.launch(arrayOf("*/*"))
                     }
@@ -73,7 +74,7 @@ internal fun NdsBiosDialog(onClose: () -> Unit) {
                         scope.launch {
                             try {
                                 withContext(Dispatchers.IO) { system.clear() }
-                                ready = false
+                                installed = emptySet()
                                 status = "FreeBIOS se usará la próxima vez."
                             } finally {
                                 busy = false

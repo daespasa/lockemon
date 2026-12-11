@@ -143,9 +143,13 @@ internal fun keysAt(s: ShellLayout, p: Offset): Set<Int> {
         s.a.inflate(slack) to KeyEvent.KEYCODE_BUTTON_A, s.b.inflate(slack) to KeyEvent.KEYCODE_BUTTON_B,
     ).firstOrNull { it.first.contains(p) }?.let { return setOf(it.second) }
     if (!s.dpadReach.contains(p) || s.menu.contains(p) || s.speed.contains(p)) return emptySet()
-    val dx = p.x - s.dpad.center.x
-    val dy = p.y - s.dpad.center.y
-    if (hypot(dx, dy) < s.dpad.width * 0.08f) return emptySet()
+    return dpadDirections(s.dpad, p)
+}
+
+internal fun dpadDirections(dpad: Rect, p: Offset): Set<Int> {
+    val dx = p.x - dpad.center.x
+    val dy = p.y - dpad.center.y
+    if (hypot(dx, dy) < dpad.width * 0.08f) return emptySet()
     // tan(67,5°): cada eje cubre 135°, así que los sectores de 45° entre ejes pulsan los dos.
     return buildSet {
         if (abs(dy) <= abs(dx) * 2.414f) add(if (dx > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)

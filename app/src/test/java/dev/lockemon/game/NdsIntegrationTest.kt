@@ -46,6 +46,32 @@ class NdsIntegrationTest {
         assertNull(ndsPointer(256f, 250f, 256f, 384f))
     }
 
+    @Test fun draggingAcrossDpadResolvesEightDirectionsWithoutInterceptingScreen() {
+        val up = KeyEvent.KEYCODE_DPAD_UP
+        val down = KeyEvent.KEYCODE_DPAD_DOWN
+        val left = KeyEvent.KEYCODE_DPAD_LEFT
+        val right = KeyEvent.KEYCODE_DPAD_RIGHT
+        val drag = listOf(
+            Offset(-20f, 0f) to setOf(left),
+            Offset(-20f, -20f) to setOf(left, up),
+            Offset(0f, -20f) to setOf(up),
+            Offset(20f, -20f) to setOf(up, right),
+            Offset(20f, 0f) to setOf(right),
+            Offset(20f, 20f) to setOf(right, down),
+            Offset(0f, 20f) to setOf(down),
+            Offset(-20f, 20f) to setOf(down, left),
+        )
+        for ((width, height) in listOf(360f to 640f, 640f to 360f)) {
+            val layout = ndsLayout(width, height)
+            val centers = layout.controls.entries.associate { it.key.key to it.value.center }
+            val center = Offset(centers.getValue(up).x, centers.getValue(left).y)
+            assertEquals(emptySet<Int>(), ndsKeysAt(layout, center))
+            for ((delta, expected) in drag) assertEquals(expected, ndsKeysAt(layout, center + delta))
+            val lowerScreen = Offset(layout.screen.center.x, layout.screen.top + layout.screen.height * .75f)
+            assertEquals(emptySet<Int>(), ndsKeysAt(layout, lowerScreen))
+        }
+    }
+
     @Test fun physicalXAndYReachRetroPad() {
         assertEquals(KeyEvent.KEYCODE_BUTTON_Y, gamepadKey(KeyEvent.KEYCODE_BUTTON_X, InputDevice.SOURCE_GAMEPAD))
         assertEquals(KeyEvent.KEYCODE_BUTTON_X, gamepadKey(KeyEvent.KEYCODE_BUTTON_Y, InputDevice.SOURCE_GAMEPAD))
@@ -55,13 +81,21 @@ class NdsIntegrationTest {
         val system = NdsSystem(folder.newFolder())
         assertFalse(system.ready())
         val bios7 = NdsSystemFile.ARM7
-        assertThrows(IllegalArgumentException::class.java) { system.install(bios7, ByteArray(16385).inputStream()) }
+        val invalid = assertThrows(IllegalArgumentException::class.java) {
+            system.install(bios7, ByteArray(16385).inputStream())
+        }
+        assertTrue(invalid.message.orEmpty().contains("16 KiB"))
+        assertEquals(emptySet<NdsSystemFile>(), system.installed())
+        system.install(bios7, ByteArray(bios7.sizes.min()).inputStream())
+        assertEquals(setOf(bios7), system.installed())
         assertFalse(system.ready())
-        for (file in NdsSystemFile.entries) system.install(file, ByteArray(file.sizes.min()).inputStream())
+        for (file in NdsSystemFile.entries - bios7) system.install(file, ByteArray(file.sizes.min()).inputStream())
+        assertEquals(NdsSystemFile.entries.toSet(), system.installed())
         assertTrue(system.ready())
         assertThrows(IllegalArgumentException::class.java) { system.install(bios7, ByteArray(2).inputStream()) }
         assertTrue(system.ready())
         system.clear()
+        assertEquals(emptySet<NdsSystemFile>(), system.installed())
         assertFalse(system.ready())
     }
 
