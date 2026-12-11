@@ -1,10 +1,11 @@
 const names = require("./push_names.js");
+const { requireProfile } = require("./save_progress.js");
 const json = (value) => JSON.parse(String(value || "{}"));
 
 const eventText = {
   capture: (who, p) => `${who} capturó a ${names.species[p.species] || "un Pokémon"}`,
   death: (who, p) => `${who} perdió a ${names.species[p.species] || "un Pokémon"}`,
-  badge: (who, p) => `${who} ganó una medalla (${p.badge}/8)`,
+  badge: (who, p, game) => `${who} ganó una medalla (${p.badge}/${requireProfile(game).maxBadges})`,
   life_lost: (who) => `${who} perdió una vida`,
   eliminated: (who) => `${who} ha sido eliminado`,
   hall_of_fame: (who) => `¡${who} entró en el Salón de la Fama!`,
@@ -22,7 +23,7 @@ function message(app, event) {
   const room = app.findRecordById("rooms", event.getString("room"));
   const member = app.findRecordById("members", event.getString("member"));
   const user = app.findRecordById("users", member.getString("user"));
-  const body = eventText[event.getString("kind")](user.getString("name") || "Un entrenador", json(event.get("payload")));
+  const body = eventText[event.getString("kind")](user.getString("name") || "Un entrenador", json(event.get("payload")), room.getString("game"));
   return { title: room.getString("name"), body, room: room.id };
 }
 

@@ -55,6 +55,7 @@ const createRoom = (e) => {
 routerAdd("POST", "/api/lockemon/rooms", createRoom, $apis.requireAuth());
 routerAdd("POST", "/api/lockemon/rooms/create", createRoom, $apis.requireAuth());
 routerAdd("POST", "/api/lockemon/rooms/gen3", createRoom, $apis.requireAuth());
+routerAdd("POST", "/api/lockemon/rooms/nds", createRoom, $apis.requireAuth());
 
 routerAdd("POST", "/api/lockemon/join", (e) => {
   const { addMember } = require(`${__hooks}/lib/members.js`);

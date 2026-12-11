@@ -136,7 +136,7 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
     suspend fun create(setup: RoomSetup, romSha1: String, rules: RulesChoice, game: String = "emerald-es"): String {
         // Un servidor anterior solo conoce la ruta original y crearía una sala privada.
         val path = when {
-            Platform.forGame(game) == Platform.NDS -> "/api/lockemon/rooms/create"
+            Platform.forGame(game) == Platform.NDS -> "/api/lockemon/rooms/nds"
             game != "emerald-es" -> "/api/lockemon/rooms/gen3"
             setup.mode == RoomMode.PRIVATE && setup.emblem == RoomEmblem.LEAF -> "/api/lockemon/rooms"
             else -> "/api/lockemon/rooms/create"

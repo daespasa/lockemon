@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 
 const NDS_GAME_CODES = ["ADA", "APA", "CPU", "IPK", "IPG", "IRB", "IRA", "IRE", "IRD"]
-  .flatMap((title) => [..."DEFIJKPS"].map((region) => title + region))
+  .flatMap((title) => [..."DEFIJKOPS"].map((region) => title + region))
   .concat("boundless-b2");
 
 function setNdsLimits(app, rooms, savSize, boxes, badges) {

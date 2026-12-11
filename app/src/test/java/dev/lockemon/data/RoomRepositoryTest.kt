@@ -55,6 +55,8 @@ class RoomRepositoryTest {
     private val eventTopic = CompletableDeferred<String>()
     private val eventVisible = AtomicBoolean(false)
     private var backupBytes = ByteArray(0)
+    private var createPath: String? = null
+    private var createBody: String? = null
     private var joinBody: String? = null
     private var memberRecords = emptyList<String>()
     private var pendingRecords = emptyList<String>()
@@ -77,6 +79,11 @@ class RoomRepositoryTest {
             when {
                 path.endsWith("/auth-with-password") ->
                     respond("""{"token":"test-token","record":{"id":"$userId","name":"Rojo","color":"#3E7A34"}}""", headers = jsonHeaders)
+                path.startsWith("/api/lockemon/rooms/") && request.method == HttpMethod.Post -> {
+                    createPath = path
+                    createBody = request.body.toByteArray().decodeToString()
+                    respond("""{"room":"$roomId","member":"$memberId"}""", headers = jsonHeaders)
+                }
                 path in setOf("/api/lockemon/join", "/api/lockemon/world/$roomId/join") -> {
                     assertEquals(HttpMethod.Post, request.method)
                     joinBody = request.body.toByteArray().decodeToString()
@@ -169,6 +176,20 @@ class RoomRepositoryTest {
             put("gen3", true)
             put("nds", true)
         }, Json.parseToJsonElement(checkNotNull(joinBody)))
+    }
+
+    @Test
+    fun createsEnglishGen5RoomsOnNdsRoute() = runBlocking {
+        val setup = RoomSetup("Teselia", RoomMode.PRIVATE, RoomEmblem.LEAF)
+        for (game in listOf("IREO", "IRBO")) {
+            assertEquals(Platform.NDS, RoomDto(roomId, setup.name, game = game).platform)
+            assertEquals(roomId, repository.create(setup, "a".repeat(40), RulesChoice(RulesPreset.CLASICO), game))
+            assertEquals("/api/lockemon/rooms/nds", createPath)
+            assertEquals(game, Json.parseToJsonElement(checkNotNull(createBody)).jsonObject
+                .getValue("game").jsonPrimitive.content)
+        }
+        assertEquals(roomId, repository.create(setup, "a".repeat(40), RulesChoice(RulesPreset.CLASICO), "BPEE"))
+        assertEquals("/api/lockemon/rooms/gen3", createPath)
     }
 
     @Test

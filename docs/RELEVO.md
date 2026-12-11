@@ -472,3 +472,10 @@ Nintendo DS, después de la prueba real de GBA. Boundless Black 2 será la únic
 - Con JDK 17, sin configuración Firebase, pasaron `:core-gen3:test` (68 pasadas, 2 omitidas), `:app:testDebugUnitTest` (247 pasadas, 2 omitidas) y `:app:assembleDebug`.
 - `:app:lintRelease` sigue fallando con nueve errores. La comparación de informes confirmó los mismos identificadores, mensajes y archivos que en `main` (`a3fa080`).
 - Siguiente paso: revisión cruzada de NDS-1. Tras la aprobación, NDS-2 incorpora el lector y verificador Gen 4.
+
+### Correcciones de la revisión cruzada de NDS-1
+
+- El esquema, el perfil del servidor y Android reconocen la región `O`, incluidos `IRBO`, `IRAO`, `IREO` e `IRDO`. Android crea salas NDS mediante `POST /api/lockemon/rooms/nds`. La ruta de creación Gen 3 sigue disponible.
+- El Salón de la Fama exige al menos ocho medallas en ambos resúmenes verificados. En HGSS, el máximo sigue siendo 16 y se usa para los avisos push. Las pruebas cubren el umbral de Johto, el aviso `(9/16)` de HGSS y `(8/8)` en GBA. El lector de guardados NDS sigue pendiente.
+- En Docker pasaron las 103 pruebas de `python3 -m unittest test_api test_legal`, con Showdown y un puente push simulado, y `node --test server/tests/save_progress.test.js`. La ida y vuelta de `m020` comprobó el bloqueo de la reversión con una sala `IREO`, la restauración de los límites anteriores y la conservación de la sala GBA y el registro de su respaldo.
+- Con JDK 17, la nueva prueba de Android reprodujo la clasificación errónea de `IREO` como GBA. Con la corrección pasaron `:core-gen3:test` (68 pasadas, 2 omitidas), `:app:testDebugUnitTest` (248 pasadas, 2 omitidas) y `:app:assembleDebug`. Se retiraron los contenedores y el worktree de pruebas y se detuvo Gradle. Falta la aprobación del cierre de NDS-1 antes de continuar con NDS-2.

@@ -463,6 +463,37 @@ class ApiTest(unittest.TestCase):
         self.assertEqual([n["tokens"] for n in endings], [[prefix + "actor"]])
         self.assertEqual([n["recipient"] for n in endings], [actor["id"]])
 
+    @unittest.skipUnless(os.environ.get("LOCKEMON_PUSH_CAPTURE"), "requiere puente push simulado en Docker")
+    def test_push_badges_use_room_badge_limit(self):
+        actor, owner = self.user()
+        guest, guest_token = self.user()
+        status, token = call("POST", "/api/collections/push_tokens/records",
+                             {"user": guest["id"], "token": "badge-" + uuid.uuid4().hex}, guest_token)
+        self.assertEqual(status, 200, token)
+
+        expected = {}
+        for game, badge, max_badges in (("IPKS", 9, 16), ("emerald-es", 8, 8)):
+            status, room = call("POST", "/api/lockemon/rooms/create",
+                                {"name": game, "game": game, "rom_sha1": "b" * 40}, owner)
+            self.assertEqual(status, 200, room)
+            room_id = room["room"]
+            self.created.append(("rooms", room_id))
+            self.make("members", {"room": room_id, "user": guest["id"], "emulator_mode": "integrated"})
+            self.make("events", {"room": room_id, "member": room["member"], "kind": "badge",
+                                 "payload": {"badge": badge}})
+            expected[room_id] = f"{actor['name']} ganó una medalla ({badge}/{max_badges})"
+
+        self.assertEqual(call("POST", "/api/crons/push-outbox", {}, self.admin)[0], 204)
+        for _ in range(30):
+            with urllib.request.urlopen(os.environ["LOCKEMON_PUSH_CAPTURE"], timeout=2) as response:
+                notices = json.load(response)
+            received = {n["room"]: n["body"] for n in notices if n["room"] in expected
+                        and "ganó una medalla" in n["body"] and n["recipient"] == guest["id"]}
+            if received.keys() == expected.keys():
+                break
+            time.sleep(.1)
+        self.assertEqual(received, expected)
+
     def test_gba_room_checks_save_layout_and_restores_backup(self):
         for game, profile in (
             ("BPEE", (0xF2C, 0x3D88, 0x1270, 0x867, 0x864)),
@@ -503,7 +534,7 @@ class ApiTest(unittest.TestCase):
         codes = set(field("rooms", "game")["values"])
         gba = {title + suffix for title in ("AXP", "AXV", "BPE", "BPG", "BPR") for suffix in "DEFIJS"}
         nds = {title + suffix for title in ("ADA", "APA", "CPU", "IPK", "IPG", "IRB", "IRA", "IRE", "IRD")
-               for suffix in "DEFIJKPS"}
+               for suffix in "DEFIJKOPS"}
         self.assertEqual(codes, gba | nds | {"emerald-es", "boundless-b2"})
         self.assertEqual(field("snapshots", "sav")["maxSize"], 1048576)
         self.assertEqual(field("rooms", "graveyard_box")["max"], 24)
@@ -513,12 +544,13 @@ class ApiTest(unittest.TestCase):
     def test_nds_join_requires_capability_for_private_and_public_rooms(self):
         _, owner = self.user()
         _, guest = self.user()
-        for game, mode in (("ADAE", "private"), ("boundless-b2", "public")):
+        for game, mode in (("IRBO", "private"), ("IREO", "public"), ("boundless-b2", "public")):
             with self.subTest(game=game):
-                status, room = call("POST", "/api/lockemon/rooms/create",
+                status, room = call("POST", "/api/lockemon/rooms/nds",
                                     {"name": game, "game": game, "mode": mode, "rom_sha1": "b" * 40}, owner)
                 self.assertEqual(status, 200, room)
                 self.created.append(("rooms", room["room"]))
+                self.assertEqual(self.get("rooms", room["room"])["game"], game)
                 if mode == "private":
                     path, body = "/api/lockemon/join", {"invite_code": room["invite_code"]}
                 else:

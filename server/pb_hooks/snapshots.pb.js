@@ -16,7 +16,7 @@ onRecordCreateExecute((e) => {
       const cur = json(snap.get("summary"));
       // Validar antes de guardar para que un rechazo tampoco deje un fichero SAV.
       const { validateSummary } = require(`${__hooks}/lib/snapshot_validation.js`);
-      const { requireProfile } = require(`${__hooks}/lib/save_progress.js`);
+      const { requireProfile, qualifiesForHallOfFame } = require(`${__hooks}/lib/save_progress.js`);
       const game = room.getString("game");
       const profile = requireProfile(game);
       validateSummary(cur, profile);
@@ -190,8 +190,8 @@ onRecordCreateExecute((e) => {
           groupOut = left === 0;
         }
         const ending = rules.ending || "hall_of_fame";
-        // Ambos guardados deben acreditar el máximo de medallas del juego.
-        if (prev && !baseline && prev.badges === profile.maxBadges && cur.badges === profile.maxBadges && cur.hallOfFame === true && !member.getBool("hall_of_fame") &&
+        // El requisito de la Liga puede ser inferior al total de medallas del juego.
+        if (prev && !baseline && qualifiesForHallOfFame(prev, cur, profile) && !member.getBool("hall_of_fame") &&
             !member.getBool("eliminated") && !groupOut && ending === "hall_of_fame") {
           member.set("hall_of_fame", true);
           events.push(["hall_of_fame", {}]);
