@@ -1,5 +1,6 @@
 package dev.lockemon.nds
 
+import dev.lockemon.gen3.EditResult
 import dev.lockemon.gen3.SaveEdit
 
 import java.nio.ByteBuffer
@@ -17,7 +18,7 @@ class NdsSaveTest {
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         fun block(start: Int, size: Int, id: Short) {
             bytes.fill(0, start, start + size)
-            buffer.putInt(start + size - 20, 1)
+            if (excluded == 20) buffer.putInt(start + size - 20, 1)
             buffer.putInt(start + size - 16, 9)
             buffer.putInt(start + size - 12, size)
             buffer.putInt(start + size - 8, 0x20060623)
@@ -64,13 +65,18 @@ class NdsSaveTest {
             val changed = NdsSaveEditor.apply(save, listOf(
                 SaveEdit.GiveItem(17, 3), SaveEdit.RemoveItem(17, 1),
                 SaveEdit.GivePokemon(25, 12), SaveEdit.GiveEgg(133),
-            ))
+            )).sram
             assertContentEquals(original.copyOfRange(0x40000, 0x80000), changed.copyOfRange(0x40000, 0x80000))
             val reopened = assertNotNull(NdsSaveFile.parse(changed, game))
             val result = NdsSaveReader.read(reopened)
             assertEquals(10L, reopened.saveIndex)
             assertEquals(listOf(NdsItem(17, 2)), result.bag.getValue(NdsPocket.MEDICINE))
-            assertEquals(12, assertNotNull(result.boxes[0][0]).level)
+            val gift = assertNotNull(result.boxes[0][0])
+            assertEquals(12, gift.level)
+            assertEquals(3002, gift.metLocation)
+            val pk4 = assertNotNull(NdsPokemonCodec.decrypt(reopened.storage().copyOfRange(game.firstBox, game.firstBox + 136)))
+            assertEquals(3002, pk4.u16(0x80))
+            assertEquals(if (game == Gen4Game.DP) 0 else 3002, pk4.u16(0x46))
             assertTrue(assertNotNull(result.boxes[0][1]).isEgg)
             assertTrue(result.boxes.last().all { it == null })
             changed[0] = (changed[0].toInt() xor 1).toByte()
@@ -108,7 +114,7 @@ class NdsSaveTest {
     @Test fun readsPartyDaycareMapAndBoxNamesAndExportsShowdown() {
         val game = Gen4Game.HGSS
         val initial = assertNotNull(NdsSaveFile.parse(fixture(game), game))
-        val populated = NdsSaveEditor.apply(initial, listOf(SaveEdit.GivePokemon(479, 28), SaveEdit.GiveEgg(133)))
+        val populated = NdsSaveEditor.apply(initial, listOf(SaveEdit.GivePokemon(479, 28), SaveEdit.GiveEgg(133))).sram
         val save = assertNotNull(NdsSaveFile.parse(populated, game))
         val general = save.general()
         val storage = save.storage()
@@ -174,7 +180,7 @@ class NdsSaveTest {
         blank.copyInto(storage, 4 + 136)
         val save = assertNotNull(NdsSaveFile.parse(initial.withBlocks(initial.general(), storage), game))
         assertEquals(1, NdsSaveReader.read(save).undecodable)
-        val edited = assertNotNull(NdsSaveFile.parse(NdsSaveEditor.apply(save, listOf(SaveEdit.GivePokemon(25, 4))), game))
+        val edited = assertNotNull(NdsSaveFile.parse(NdsSaveEditor.apply(save, listOf(SaveEdit.GivePokemon(25, 4))).sram, game))
         assertContentEquals(damaged, edited.storage().copyOfRange(4, 4 + 136))
         assertEquals(25, NdsSaveReader.read(edited).boxes[0][1]?.species)
     }
@@ -187,12 +193,77 @@ class NdsSaveTest {
             for (slot in 0 until 30) storage[game.boxSlot(box, slot)] = 1
         }
         val crowded = assertNotNull(NdsSaveFile.parse(initial.withBlocks(initial.general(), storage), game))
-        assertFailsWith<IllegalArgumentException> {
-            NdsSaveEditor.apply(crowded, listOf(SaveEdit.GiveItem(17, 1), SaveEdit.GiveEgg(25)))
-        }
-        val summary = NdsSaveReader.read(crowded)
-        assertTrue(summary.bag.getValue(NdsPocket.MEDICINE).isEmpty())
+        val outcome = NdsSaveEditor.apply(crowded, listOf(SaveEdit.GiveItem(17, 1), SaveEdit.GiveEgg(25)))
+        assertEquals(listOf(EditResult.Applied, EditResult.Failed("boxes_full")), outcome.results)
+        val summary = NdsSaveReader.read(assertNotNull(NdsSaveFile.parse(outcome.sram, game)))
+        assertEquals(listOf(NdsItem(17, 1)), summary.bag.getValue(NdsPocket.MEDICINE))
         assertTrue(summary.boxes.last().all { it == null })
+    }
+
+    @Test fun mixedEditsAndFailedOnlyBatch() {
+        val game = Gen4Game.DP
+        val initial = assertNotNull(NdsSaveFile.parse(fixture(game), game))
+        val general = initial.general()
+        repeat(40) { slot ->
+            general.put16(0x624 + 0x51c + slot * 4, 17)
+            general.put16(0x624 + 0x51c + slot * 4 + 2, 1)
+        }
+        val original = initial.withBlocks(general, initial.storage())
+        val save = assertNotNull(NdsSaveFile.parse(original, game))
+        val failures = listOf(SaveEdit.RemoveItem(18, 1), SaveEdit.RemoveItem(17, 2), SaveEdit.GiveItem(112, 1),
+            SaveEdit.GiveItem(18, 1), SaveEdit.GivePokemon(25, 101))
+        val expected = listOf("not_enough", "not_enough", "unknown_item", "bag_full", "invalid").map { EditResult.Failed(it) }
+        val mixed = NdsSaveEditor.apply(save, failures + SaveEdit.GiveItem(1, 1))
+        assertEquals(expected + EditResult.Applied, mixed.results)
+        val changed = assertNotNull(NdsSaveFile.parse(mixed.sram, game))
+        assertEquals(save.saveIndex + 1, changed.saveIndex)
+        assertEquals(listOf(NdsItem(1, 1)), NdsSaveReader.read(changed).bag.getValue(NdsPocket.BALLS))
+        for (edits in listOf(failures, emptyList())) {
+            val result = NdsSaveEditor.apply(save, edits)
+            assertEquals(if (edits.isEmpty()) emptyList() else expected, result.results)
+            assertContentEquals(original, result.sram)
+            assertEquals(save.saveIndex, assertNotNull(NdsSaveFile.parse(result.sram, game)).saveIndex)
+        }
+    }
+
+    @Test fun readsHighSlotsCompactsRemovalsAndSortsMachinesAndBerries() {
+        for (game in Gen4Game.entries) {
+            val save = assertNotNull(NdsSaveFile.parse(fixture(game), game))
+            val general = save.general()
+            val hgss = game == Gen4Game.HGSS
+            val medicine = game.bag + if (hgss) 0x520 else 0x51c
+            val battle = game.bag + if (hgss) 0x720 else 0x6f8
+            val berries = game.bag + if (hgss) 0x5c0 else 0x5bc
+            val machines = game.bag + 0x35c
+            fun item(offset: Int, slot: Int, id: Int) {
+                general.put16(offset + slot * 4, id)
+                general.put16(offset + slot * 4 + 2, 1)
+            }
+            item(medicine, 37, 17)
+            item(medicine, 38, 18)
+            item(medicine, 39, 19)
+            item(battle, 28, 55)
+            item(battle, 29, 56)
+            item(machines, if (hgss) 100 else 99, 330)
+            item(berries, 63, 151)
+            val original = assertNotNull(NdsSaveFile.parse(save.withBlocks(general, save.storage()), game))
+            val bag = NdsSaveReader.read(original).bag
+            assertEquals(listOf(17, 18, 19), bag.getValue(NdsPocket.MEDICINE).map(NdsItem::id))
+            assertEquals(listOf(55, 56), bag.getValue(NdsPocket.BATTLE).map(NdsItem::id))
+            assertEquals(listOf(330), bag.getValue(NdsPocket.MACHINES).map(NdsItem::id))
+            val outcome = NdsSaveEditor.apply(original, listOf(
+                SaveEdit.RemoveItem(19, 1), SaveEdit.RemoveItem(18, 1), SaveEdit.RemoveItem(56, 1),
+                SaveEdit.GiveItem(328, 1), SaveEdit.GiveItem(149, 1),
+            ))
+            assertEquals(List(5) { EditResult.Applied }, outcome.results)
+            val edited = assertNotNull(NdsSaveFile.parse(outcome.sram, game)).general()
+            for ((offset, ids) in mapOf(medicine to listOf(17, 0), battle to listOf(55, 0),
+                machines to listOf(328, 330, 0), berries to listOf(149, 151, 0))) {
+                assertEquals(ids, ids.indices.map { edited.u16(offset + it * 4) })
+            }
+            assertEquals(0L, edited.u32(medicine + 39 * 4))
+            assertEquals(0L, edited.u32(battle + 29 * 4))
+        }
     }
 
     @Test fun realSaveOptIn() {

@@ -80,7 +80,9 @@ def gen4_sav(game, index, badges, hall_of_fame=False):
     base = 0x40000
     for block_id, (start, size) in enumerate(((base, general), (base + storage, length))):
         save[start:start + size] = bytes(size)
-        struct.pack_into("<IIIIH", save, start + size - 20, 1, index, size, 0x20060623, block_id)
+        if excluded == 20:
+            struct.pack_into("<I", save, start + size - 20, 1)
+        struct.pack_into("<IIIH", save, start + size - 16, index, size, 0x20060623, block_id)
     struct.pack_into("<HH", save, base + trainer + 0x10, 123, 456)
     save[base + trainer + 0x1A] = (1 << min(8, badges)) - 1
     save[base + trainer + 0x1D] = int(hall_of_fame)

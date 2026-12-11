@@ -1,5 +1,7 @@
 package dev.lockemon.nds
 
+import dev.lockemon.gen3.EditOutcome
+import dev.lockemon.gen3.EditResult
 import dev.lockemon.gen3.SaveEdit
 import kotlin.random.Random
 
@@ -9,8 +11,8 @@ enum class Gen4Edition(val game: Gen4Game, internal val origin: Int) {
 }
 
 object NdsSaveEditor {
-    /** The source save stays untouched if any operation is invalid or there is no space. */
-    fun apply(save: NdsSaveFile, edits: List<SaveEdit>, edition: Gen4Edition? = null): ByteArray {
+    /** Applies each edit independently, writing a new save only when an edit succeeds. */
+    fun apply(save: NdsSaveFile, edits: List<SaveEdit>, edition: Gen4Edition? = null): EditOutcome {
         require(edition == null || edition.game == save.game)
         val general = save.general()
         val storage = save.storage()
@@ -19,35 +21,52 @@ object NdsSaveEditor {
             it.game == save.game && it.origin == general.u8(trainer + 0x1c)
         } ?: Gen4Edition.entries.first { it.game == save.game }
 
-        for (edit in edits) when (edit) {
-            is SaveEdit.GiveItem -> changeItem(save.game, general, edit.item, edit.qty, remove = false)
-            is SaveEdit.RemoveItem -> changeItem(save.game, general, edit.item, edit.qty, remove = true)
-            is SaveEdit.GivePokemon -> addPokemon(origin, general, storage, edit.species, edit.level, egg = false)
-            is SaveEdit.GiveEgg -> addPokemon(origin, general, storage, edit.species, 1, egg = true)
+        val results = edits.map { edit ->
+            when (edit) {
+                is SaveEdit.GiveItem -> changeItem(save.game, general, edit.item, edit.qty, remove = false)
+                is SaveEdit.RemoveItem -> changeItem(save.game, general, edit.item, edit.qty, remove = true)
+                is SaveEdit.GivePokemon -> addPokemon(origin, general, storage, edit.species, edit.level, egg = false)
+                is SaveEdit.GiveEgg -> addPokemon(origin, general, storage, edit.species, 1, egg = true)
+            }
         }
-        return save.withBlocks(general, storage)
+        val sram = if (results.any { it == EditResult.Applied }) save.withBlocks(general, storage) else save.copyRaw()
+        return EditOutcome(sram, results)
     }
 
-    private fun changeItem(game: Gen4Game, bytes: ByteArray, item: Int, quantity: Int, remove: Boolean) {
-        require(quantity in 1..999)
-        val pocket = game.pockets().getValue(itemPocket(game, item))
-        val slots = List(pocket.slots) { pocket.offset + it * 4 }
+    private fun changeItem(game: Gen4Game, bytes: ByteArray, item: Int, quantity: Int, remove: Boolean): EditResult {
+        if (item !in 1..536 || quantity !in 1..999) return EditResult.Failed("invalid")
+        val type = itemPocket(game, item) ?: return EditResult.Failed("unknown_item")
+        val pocket = game.pockets().getValue(type)
+        val slots = pocket.offset until pocket.offset + pocket.slots * 4 step 4
         val existing = slots.firstOrNull { bytes.u16(it) == item }
-        val slot = existing ?: slots.firstOrNull { bytes.u32(it) == 0L }
-        require(slot != null) { "El bolsillo está lleno" }
-        val oldCount = if (existing == null) 0 else bytes.u16(existing + 2)
-        val newCount = if (remove) oldCount - quantity else oldCount + quantity
-        val limit = if (item in 420..427) 1 else pocket.maxStack
-        require(newCount in 0..limit) { "Cantidad fuera del rango del bolsillo" }
+        val oldCount = existing?.let { bytes.u16(it + 2) } ?: 0
 
-        if (newCount == 0) {
-            val end = pocket.offset + pocket.slots * 4
-            bytes.copyInto(bytes, slot, slot + 4, end)
-            bytes.put32(end - 4, 0)
+        if (remove) {
+            if (existing == null || oldCount < quantity) return EditResult.Failed("not_enough")
+            val remaining = oldCount - quantity
+            if (remaining == 0) {
+                bytes.put32(existing, 0)
+                reorderPocket(bytes, slots, sortById = false)
+            } else {
+                bytes.put16(existing + 2, remaining)
+            }
         } else {
+            val limit = if (item in 420..427) 1 else pocket.maxStack
+            val newCount = oldCount + quantity
+            if (newCount > limit) return EditResult.Failed("bag_full")
+            val slot = existing ?: slots.firstOrNull { bytes.u16(it) == 0 }
+                ?: return EditResult.Failed("bag_full")
             bytes.put16(slot, item)
             bytes.put16(slot + 2, newCount)
+            if (type == NdsPocket.MACHINES || type == NdsPocket.BERRIES) reorderPocket(bytes, slots, sortById = true)
         }
+        return EditResult.Applied
+    }
+
+    private fun reorderPocket(bytes: ByteArray, slots: IntProgression, sortById: Boolean) {
+        val entries = slots.filter { bytes.u16(it) != 0 && bytes.u16(it + 2) != 0 }.map { bytes.u32(it) }
+        val ordered = if (sortById) entries.sortedBy { it and 0xffffL } else entries
+        slots.forEachIndexed { index, offset -> bytes.put32(offset, ordered.getOrElse(index) { 0L }) }
     }
 
     private val johtoKeys = setOf(
@@ -56,7 +75,7 @@ object NdsSaveEditor {
         501, 502, 503, 504, 532, 533, 534, 535, 536,
     )
 
-    private fun itemPocket(game: Gen4Game, item: Int): NdsPocket = when {
+    private fun itemPocket(game: Gen4Game, item: Int): NdsPocket? = when {
         item in 1..16 && item != 5 -> NdsPocket.BALLS
         item in 492..500 && game == Gen4Game.HGSS -> NdsPocket.BALLS
         item in 17..54 -> NdsPocket.MEDICINE
@@ -69,23 +88,25 @@ object NdsSaveEditor {
         game == Gen4Game.DP && item in 428..464 -> NdsPocket.KEY_ITEMS
         game == Gen4Game.PT && item in 428..467 -> NdsPocket.KEY_ITEMS
         game == Gen4Game.HGSS && item in johtoKeys -> NdsPocket.KEY_ITEMS
-        else -> throw IllegalArgumentException("Objeto no disponible en este juego")
+        else -> null
     }
 
     private fun addPokemon(
         edition: Gen4Edition, general: ByteArray, storage: ByteArray, species: Int, level: Int, egg: Boolean,
-    ) {
-        require(species in 1..493 && level in 1..100)
+    ): EditResult {
+        if (species !in 1..493 || level !in 1..100) return EditResult.Failed("invalid")
         val game = edition.game
+        val info = NdsData.speciesOrNull(game, species) ?: return EditResult.Failed("unknown_species")
         val box = (0 until 17).firstOrNull { box ->
             (0 until 30).any { emptySlot(storage, game.boxSlot(box, it)) }
-        } ?: throw IllegalArgumentException("No hay sitio en las cajas disponibles")
+        } ?: return EditResult.Failed("boxes_full")
         val slot = (0 until 30).first { emptySlot(storage, game.boxSlot(box, it)) }
-        val mon = makePokemon(edition, general, species, level, egg)
+        val mon = makePokemon(edition, general, species, level, egg, info)
         NdsPokemonCodec.encrypt(mon).copyInto(storage, game.boxSlot(box, slot))
         if (game == Gen4Game.HGSS) {
             storage.put32(0x12004, 0x3ffff)
         }
+        return EditResult.Applied
     }
 
     private fun emptySlot(storage: ByteArray, start: Int): Boolean =
@@ -93,10 +114,10 @@ object NdsSaveEditor {
 
     private fun makePokemon(
         edition: Gen4Edition, general: ByteArray, species: Int, level: Int, egg: Boolean,
+        info: SpeciesData,
     ): ByteArray {
         val game = edition.game
         val trainer = game.trainer
-        val info = NdsData.species(game, species)
         val language = general.u8(trainer + 0x19).takeIf { it in 1..8 && it != 6 } ?: 2
         val pid = Random.nextInt().toLong() and 0xffffffffL
         val gender = when (info.genderRatio) {
@@ -129,9 +150,9 @@ object NdsSaveEditor {
                 put16(0x7e, 2000)
                 if (game != Gen4Game.DP) put16(0x44, 2000)
             } else {
-                val map = if (game == Gen4Game.HGSS) 182 else 4
-                put16(0x80, if (game == Gen4Game.HGSS) 3002 else map)
-                if (game != Gen4Game.DP) put16(0x46, map)
+                // Los regalos no consumen una ubicación de captura del Nuzlocke.
+                put16(0x80, 3002)
+                if (game != Gen4Game.DP) put16(0x46, 3002)
             }
             this[0x83] = 4
             this[0x84] = (((general.u8(trainer + 0x18) and 1) shl 7) or if (egg) 0 else level).toByte()

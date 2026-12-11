@@ -36,6 +36,8 @@ class NdsSaveFile private constructor(
     val generalSlot: Int get() = generalBlock.start / PARTITION
     val storageSlot: Int get() = storageBlock.start / PARTITION
 
+    internal fun copyRaw(): ByteArray = raw.copyOf()
+
     fun general(): ByteArray = raw.copyOfRange(generalBlock.start, generalBlock.start + game.generalSize)
     fun storage(): ByteArray = raw.copyOfRange(storageBlock.start, storageBlock.start + game.storageSize)
 

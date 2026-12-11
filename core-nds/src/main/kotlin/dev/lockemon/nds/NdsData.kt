@@ -72,7 +72,9 @@ internal object NdsData {
     fun name(species: Int, language: Int): String =
         (localized[language] ?: names)[species].let { if (species == 0) it else it.uppercase() }
 
-    fun species(game: Gen4Game, id: Int): SpeciesData = species.getValue(game)[id]
+    fun speciesOrNull(game: Gen4Game, id: Int): SpeciesData? = species.getValue(game).getOrNull(id)
+
+    fun species(game: Gen4Game, id: Int): SpeciesData = checkNotNull(speciesOrNull(game, id))
 
     private val growthRates = listOf(
         GrowthRate.MEDIUM_FAST, GrowthRate.ERRATIC, GrowthRate.FLUCTUATING,

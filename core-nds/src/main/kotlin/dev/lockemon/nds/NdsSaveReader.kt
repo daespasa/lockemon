@@ -16,14 +16,14 @@ internal data class PocketLayout(val offset: Int, val slots: Int, val maxStack: 
 internal fun Gen4Game.pockets(): Map<NdsPocket, PocketLayout> {
     val johto = this == Gen4Game.HGSS
     return mapOf(
-        NdsPocket.ITEMS to PocketLayout(bag, if (this == Gen4Game.DP) 161 else 162),
-        NdsPocket.KEY_ITEMS to PocketLayout(bag + 0x294, if (johto) 38 else if (this == Gen4Game.PT) 40 else 37, 1),
-        NdsPocket.MACHINES to PocketLayout(bag + 0x35c, 100, 99),
+        NdsPocket.ITEMS to PocketLayout(bag, 165),
+        NdsPocket.KEY_ITEMS to PocketLayout(bag + 0x294, 50, 1),
+        NdsPocket.MACHINES to PocketLayout(bag + 0x35c, if (johto) 101 else 100, 99),
         NdsPocket.MAIL to PocketLayout(bag + if (johto) 0x4f0 else 0x4ec, 12),
-        NdsPocket.MEDICINE to PocketLayout(bag + if (johto) 0x520 else 0x51c, 38),
+        NdsPocket.MEDICINE to PocketLayout(bag + if (johto) 0x520 else 0x51c, 40),
         NdsPocket.BERRIES to PocketLayout(bag + if (johto) 0x5c0 else 0x5bc, 64),
         NdsPocket.BALLS to PocketLayout(bag + if (johto) 0x6c0 else 0x6bc, if (johto) 24 else 15),
-        NdsPocket.BATTLE to PocketLayout(bag + if (johto) 0x720 else 0x6f8, 13),
+        NdsPocket.BATTLE to PocketLayout(bag + if (johto) 0x720 else 0x6f8, 30),
     )
 }
 
