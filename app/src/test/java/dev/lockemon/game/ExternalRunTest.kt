@@ -63,6 +63,7 @@ class ExternalRunTest {
             if (tag != "diary") compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("menu-$tag"))
             compose.onNodeWithTag("menu-$tag").performScrollTo().performClick()
         }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("menu-diary").fetchSemanticsNodes().size == 1 }
         tap("diary")
         compose.onNodeWithContentDescription("Nombre de partida").performTextInput("Paldea")
         tap("create-run")

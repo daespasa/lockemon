@@ -13,6 +13,15 @@ import org.junit.rules.TemporaryFolder
 class EncounterArchiveTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun literalBlocksRoundTripAcrossFlagBoundaries() {
+        val codec = cuecompressors.BLZCoder(null)
+        for (size in listOf(0, 1, 7, 8, 9, 4097)) {
+            val input = kotlin.random.Random(9).nextBytes(size)
+            val encoded = codec.BLZ_EncodePub(input, false, false, "GARC")
+            assertContentEquals(input, codec.BLZ_DecodePub(encoded, "GARC"), "size=$size")
+        }
+    }
+
     @Test fun compressedTablesCanShrinkAndUseArchivePadding() {
         val original = temp.newFile()
         val out = temp.newFile()
