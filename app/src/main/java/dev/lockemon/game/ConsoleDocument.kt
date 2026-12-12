@@ -9,7 +9,15 @@ import kotlinx.serialization.Serializable
 @Serializable
 internal data class ConsoleDocument(
     val uri: String, val name: String, val platform: String, val kind: String, val generation: Int?,
+    val galar: GalarEdition? = null,
 ) {
+    fun matchesLink(checked: ConsoleDocument): Boolean {
+        if (checked == this) return true
+        // Older links lack the edition and generation for Galar packages.
+        return platform == "Switch" && generation == null && galar == null && checked.generation == 8 &&
+            checked.copy(generation = null, galar = null) == this
+    }
+
     val extension get() = name.substringAfterLast('.').lowercase()
     val title get() = name.substringBeforeLast('.').substringBefore('[').trim().take(32)
 }
@@ -23,6 +31,7 @@ internal fun inspectConsole(uri: String, name: String, size: Long?, source: Inpu
     fun fits(length: Long) = require(length > 0 && (size == null || size >= length))
     var kind = "Imagen"
     var generation: Int? = null
+    var galar: GalarEdition? = null
     fun title(id: Long) {
         kind = when (id ushr 32) {
             0x40000L -> "Juego"
@@ -82,6 +91,7 @@ internal fun inspectConsole(uri: String, name: String, size: Long?, source: Inpu
             val table = read(count * 24 + names)
             val kinds = mutableSetOf<String>()
             val generations = mutableSetOf<Int>()
+            val editions = mutableSetOf<GalarEdition?>()
             var content = false
             for (i in 0 until count) {
                 val offset = table.getLong(i * 24)
@@ -102,8 +112,10 @@ internal fun inspectConsole(uri: String, name: String, size: Long?, source: Inpu
                         "000" -> "Juego"
                         else -> "DLC"
                     }
+                    val edition = GalarEdition.fromId(id)
+                    editions += edition
                     when {
-                        GalarEdition.fromId(id) != null -> generations += 8
+                        edition != null -> generations += 8
                         id.startsWith("0100a3d008c5c") || id.startsWith("01008f6008c5e") -> generations += 9
                     }
                 }
@@ -111,8 +123,9 @@ internal fun inspectConsole(uri: String, name: String, size: Long?, source: Inpu
             require(content)
             generation = generations.singleOrNull()
             kind = kinds.singleOrNull() ?: "Paquete"
+            if ("Juego" in kinds) galar = editions.singleOrNull()
         }
         else -> throw IllegalArgumentException("Extensión incompatible")
     }
-    return ConsoleDocument(uri, name, if (ext !in setOf("nsp", "nsz", "xci")) "3DS" else "Switch", kind, generation)
+    return ConsoleDocument(uri, name, if (ext !in setOf("nsp", "nsz", "xci")) "3DS" else "Switch", kind, generation, galar)
 }

@@ -21,11 +21,11 @@ import dev.lockemon.ui.gba.*
 import kotlinx.coroutines.*
 
 @Composable
-internal fun GalarScreen(exit: () -> Unit) {
+internal fun GalarScreen(initial: GalarEdition?, exit: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val resolver = context.contentResolver
     val scope = rememberCoroutineScope()
-    var edition by rememberSaveable { mutableStateOf(GalarEdition.SWORD) }
+    var edition by rememberSaveable { mutableStateOf(initial ?: GalarEdition.SWORD) }
     var seed by rememberSaveable { mutableStateOf(kotlin.random.Random.nextInt(1, Int.MAX_VALUE).toString()) }
     var source by remember { mutableStateOf<Uri?>(null) }
     var mod by remember { mutableStateOf<GalarMod?>(null) }

@@ -17,6 +17,7 @@ class ConsoleDocumentTest {
         assertFailsWith<IllegalArgumentException> { inspect("cci", 512) }
         "HEAD".toByteArray().copyInto(image, 256)
         assertEquals("Switch", inspect("xci").platform)
+        assertNull(inspect("xci").galar)
     }
 
     @Test fun rejectsOversizedIndexesAndOutOfBoundsContent() {
@@ -61,6 +62,16 @@ class ConsoleDocumentTest {
             val item = inspectConsole("test", "Game.nsp", 512, b.array().inputStream())
             assertEquals("Paquete", item.kind)
             assertEquals(8, item.generation)
+            assertEquals(GalarEdition.SWORD, item.galar)
+            val old = item.copy(generation = null, galar = null)
+            assertTrue(old.matchesLink(item))
+            assertFalse(old.matchesLink(item.copy(uri = "other")))
+            assertFalse(old.matchesLink(item.copy(kind = "DLC")))
+            val shield = String(names).replace("0100abf008968", "01008db008c2c")
+            shield.toByteArray().copyInto(b.array(), 88)
+            val linked = inspectConsole("test", "Game.nsp", 512, b.array().inputStream())
+            assertEquals(GalarEdition.SHIELD, linked.galar)
+            assertFalse(item.matchesLink(linked))
         }
     }
 

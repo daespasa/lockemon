@@ -95,7 +95,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
         return
     }
     if (galar) {
-        GalarScreen { galar = false }
+        GalarScreen(current?.galar) { galar = false }
         return
     }
     if (current != null && mod) {
@@ -163,9 +163,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                         perform("No se pudo abrir. Vuelve a vincular el archivo o cambia de emulador.") {
                             if (handler.opensRom) {
                                 val checked = withContext(Dispatchers.IO) { context.inspect(uri) }
-                                // Beta 3 did not infer generation VIII. Keep old links usable.
-                                require(checked == current || (current.generation == null && checked.generation == 8 &&
-                                    checked.copy(generation = null) == current))
+                                require(current.matchesLink(checked))
                             }
                             context.startActivity(bridge.documentIntent(handler, uri))
                         }
@@ -176,7 +174,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                 if (current.extension == "cia" && current.kind == "Juego" && current.generation in listOf(6, 7)) {
                     RoomAction("RANDOM 3DS", "random-3ds", { mod = true }, Modifier.fillMaxWidth(), enabled = !busy)
                 }
-                if (current.platform == "Switch" && current.generation != 9 && current.kind !in listOf("Actualización", "DLC")) {
+                if (current.galar != null) {
                     RoomAction("RANDOM SWITCH", "galar", { galar = true }, Modifier.fillMaxWidth(),
                         detail = "Solo Espada y Escudo", enabled = !busy)
                 }
