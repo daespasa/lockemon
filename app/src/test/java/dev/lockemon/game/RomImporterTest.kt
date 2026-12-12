@@ -5,6 +5,9 @@ import dev.lockemon.data.Platform
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.io.File
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -33,6 +36,42 @@ class RomImporterTest {
 
     private fun sha1(bytes: ByteArray): String = MessageDigest.getInstance("SHA-1")
         .digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private fun archive(bytes: ByteArray, vararg names: String): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            for (name in names) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+        return out.toByteArray()
+    }
+
+    @Test fun zipUsesTheUncompressedGamesIdentity() = runBlocking {
+        val bytes = ndsFixture("encryObj")
+        val digest = sha1(bytes)
+        val importer = RomImporter(context, emptyMap(), mapOf(digest to "CPUS"))
+        val result = importer.import(uri(archive(bytes, "folder/edición.NDS")), digest)
+        assertEquals(ImportResult.Ok(File(roms, "$digest.nds"), "CPUS"), result)
+        assertArrayEquals(bytes, File(roms, "$digest.nds").readBytes())
+        assertEquals(result, importer.import(uri(bytes), digest))
+    }
+
+    @Test fun refusesAmbiguousUnsafeAndOversizedArchives() = runBlocking {
+        val bytes = fixture("BPES")
+        val importer = RomImporter(context, mapOf(sha1(bytes) to "BPES"))
+        val valid = archive(bytes, "game.gba")
+        for (zip in listOf(archive(bytes, "../a.gba"), archive(bytes, "/a.gba"),
+            archive(bytes, "one.gba", "two.gba"), archive(bytes, "a.txt"), valid.copyOf(41))) {
+            assertEquals(ImportResult.NotGba, importer.import(uri(zip), null))
+        }
+        val out = ByteArrayOutputStream()
+        assertTrue(!copyGame(valid.inputStream(), out, 511))
+        assertTrue(out.size() <= 511)
+        assertTrue(roms.list().isNullOrEmpty())
+    }
 
     @Test
     fun importRejectsWrongSha1() = runBlocking {

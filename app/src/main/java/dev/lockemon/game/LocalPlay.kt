@@ -206,7 +206,7 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                 GbaWindow {
                     Column {
                         Text("JUEGO LOCAL", style = gbaText())
-                        Text("GB, GBC, GBA y DS en pruebas. La partida se guarda en este móvil, sin sala ni nube.", style = gbaText())
+                        Text("GB, GBC, GBA y DS en pruebas. Elige una ROM o un ZIP con un solo juego. Guardado local, sin sala ni nube.", style = gbaText())
                         if (random) {
                             Text(when (preset) {
                                 RandomPreset.LEAGUE -> "Iniciales, encuentros y entrenadores. En GBA y DS también líderes temáticos, habilidades, movimientos, MT y objetos."

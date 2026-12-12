@@ -10,7 +10,7 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
-import java.security.DigestInputStream
+import java.security.DigestOutputStream
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -83,19 +83,11 @@ class RomImporter internal constructor(
             val digest = MessageDigest.getInstance("SHA-1")
             val patchedDigest = if (platform != Platform.GBA && !legacyRoom) MessageDigest.getInstance("SHA-256") else null
             val stream = context.contentResolver.openInputStream(uri) ?: return@withContext ImportResult.NotGba
-            DigestInputStream(stream, digest).use { input ->
-                tmp.outputStream().use { output ->
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    var total = 0L
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        if (total > (if (platform == Platform.GBA || legacyRoom) 32L else 512L) * 1024 * 1024) return@withContext ImportResult.NotGba
-                        patchedDigest?.update(buffer, 0, count)
-                        output.write(buffer, 0, count)
-                    }
-                }
+            val limit = (if (platform == Platform.GBA || legacyRoom) 32L else 512L) * 1024 * 1024
+            stream.use { input ->
+                val sha = DigestOutputStream(tmp.outputStream(), digest)
+                val target = if (patchedDigest == null) sha else DigestOutputStream(sha, patchedDigest)
+                target.use { if (!copyGame(input, it, limit)) return@withContext ImportResult.NotGba }
             }
             if (tmp.length() < 0xB0) return@withContext ImportResult.NotGba
             val sha1 = digest.digest().joinToString("") { "%02x".format(it) }
