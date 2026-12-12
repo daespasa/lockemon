@@ -62,31 +62,23 @@ test("roadmap features are not advertised as available", async ({ page }) => {
   const claims = await page.locator("main section:not(#lo-que-viene):not(#preguntas)").allTextContents();
   expect(claims.join(" ")).not.toMatch(/\b(?:iOS|Google Play)\b/i);
   const roadmap = page.locator("#lo-que-viene");
-  await expect(roadmap).toContainText("Disponible en Lockemon 0.2.9-beta.1 para Android.");
+  await expect(roadmap).toContainText("Disponible en Lockemon 0.2.9-beta.2 para Android.");
   for (const feature of ["Nintendo DS en pruebas", "Asistente de combate y rutas", "Cinco ediciones de GBA", "Torneos con Showdown", "Avisos y reacciones", "Restauración en la nube"]) {
     await expect(roadmap.getByRole("heading", { name: feature })).toBeVisible();
   }
   await expect(roadmap.locator(".roadmap")).not.toContainText("Torneos");
   await expect(roadmap.getByText("Tienda y retos", { exact: true })).toBeVisible();
   await expect(roadmap.getByText("Reglamento avanzado", { exact: true })).toBeVisible();
-  const randomizer = roadmap.locator("li").filter({ hasText: "Randomizado de Esmeralda" });
+  const randomizer = roadmap.locator("li").filter({ hasText: "Randomizado de generaciones I a V" });
   await expect(randomizer).toContainText("Esmeralda en español");
-  await expect(roadmap.locator(".roadmap")).toContainText("Editor de consola");
-  await expect(roadmap.locator(".roadmap")).toContainText("Juego local sin cuenta");
-  await expect(roadmap.locator(".roadmap")).toContainText("ZIP con una sola ROM");
-  await expect(roadmap.locator(".beta-highlights")).not.toContainText("ZIP con una sola ROM");
-  await expect(roadmap.locator(".roadmap")).toContainText("generaciones I a V");
-  await expect(roadmap.locator(".roadmap")).toContainText("Equilibrado, Completo y Caos total");
-  await expect(roadmap.locator(".roadmap")).toContainText("generaciones I a IX");
-  await expect(roadmap.locator(".roadmap")).toContainText("no emula esos juegos");
-  await expect(roadmap.locator(".roadmap")).toContainText("3DS y Switch.");
-  await expect(roadmap.locator(".roadmap")).toContainText("elegir un emulador Android por consola");
-  await expect(roadmap.locator(".roadmap")).toContainText("Nueva vista de torneos.");
-  await expect(roadmap.locator(".beta-highlights")).not.toContainText("Nueva vista de torneos.");
-  await expect(roadmap.locator(".beta-highlights")).not.toContainText("3DS y Switch.");
-  await expect(roadmap.locator(".beta-highlights")).not.toContainText("Juego local sin cuenta");
-  await expect(roadmap.locator(".roadmap")).toContainText("aún no están en el APK");
-  await expect(roadmap.locator(".beta-highlights")).not.toContainText("Editor de consola");
+  const available = roadmap.locator(".beta-highlights");
+  for (const feature of ["Editor de consola", "Juego local sin cuenta", "ZIP con una sola ROM",
+    "favoritas", "generaciones I a V", "Equilibrado, Completo o Caos total", "generaciones I a IX",
+    "3DS y Switch", "emulador Android externo", "no emula esos juegos", "Tu próximo duelo aparece primero"]) {
+    await expect(available).toContainText(feature);
+    await expect(roadmap.locator(".roadmap")).not.toContainText(feature);
+  }
+  await expect(page.locator(".beta-source")).toHaveAttribute("href", "/fuentes/lockemon-0.2.9-beta.2-fuentes.tar.gz");
   await expect(randomizer).toContainText(".rnqs");
   await expect(randomizer).toContainText("semilla por jugador");
 });
@@ -245,7 +237,7 @@ test("header Beta and source download links meet 44px touch target height", asyn
   const betaNav = page.locator(".nav-wide").getByRole("link", { name: "Beta" });
   const betaNavBox = await betaNav.boundingBox();
   expect(betaNavBox?.height).toBeGreaterThanOrEqual(44);
-  const sourceLink = page.locator("#beta").getByRole("link", { name: "Código fuente de Lockemon 0.2.9-beta.1" });
+  const sourceLink = page.locator("#beta").getByRole("link", { name: "Código fuente de Lockemon 0.2.9-beta.2" });
   const sourceBox = await sourceLink.boundingBox();
   expect(sourceBox?.height).toBeGreaterThanOrEqual(44);
 });

@@ -6,7 +6,7 @@ Lockemon es una app Android para jugar un Nuzlocke en grupo. Cada jugador juega 
 
 [![Licencia: GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-3E7A34)](LICENSE)
 ![Android 8.0 o posterior](https://img.shields.io/badge/Android-8.0%2B-2F2A22)
-![Beta 0.2.9-beta.1](https://img.shields.io/badge/beta-0.2.9--beta.1-F6E27A)
+![Beta 0.2.9-beta.2](https://img.shields.io/badge/beta-0.2.9--beta.2-F6E27A)
 
 > [!IMPORTANT]
 > Lockemon es un proyecto de fans sin ánimo de lucro, sin anuncios ni pagos. No incluye ni descarga ROMs: cada jugador usa su propia copia del juego. Pokémon y todos sus nombres y gráficos pertenecen a Nintendo, Game Freak y The Pokémon Company. Este proyecto no tiene relación con ellos.
@@ -23,13 +23,13 @@ La primera versión cubre la sala en directo con **Pokémon Esmeralda en españo
 - **Partida a salvo.** La SRAM se escribe de forma atómica. Si una partida ilegible fuese a sustituir a una legible, se conserva una copia `.sav.prev`.
 - **Rendimiento medido.** Arranque en frío de 254 ms y desplazamiento del Diario sin fotogramas tardíos (P90 de `frameOverrunMs` de −6,1 ms) en un móvil de gama media. Ver [rendimiento](docs/perf/fase-1.md).
 
-## En desarrollo en esta rama
+## Beta 0.2.9-beta.2
 
-La [beta publicada](https://lockemon.es) y esta rama tienen funciones distintas. Estas novedades se prueban en compilaciones locales.
+Funciones en pruebas de la [beta para Android](https://lockemon.es/#beta).
 
 | Entrada | Funciones y límites |
 | --- | --- |
-| Juego local → Elegir ROM | GB, GBC, GBA y DS del catálogo, como archivo suelto o ZIP con una sola ROM. Modo original o random por semilla con tres perfiles. Los doce accesos recientes conservan la variante. Se guarda en el móvil. |
+| Juego local → Elegir ROM | GB, GBC, GBA y DS del catálogo, como archivo suelto o ZIP con una sola ROM. Modo original o random por semilla con tres perfiles. La biblioteca conserva los doce accesos recientes y tus favoritos con su variante. Se guarda en el móvil. |
 | Juego local → Diseño o Pausa → Personalizar | Mueve controles y pantalla, ajusta escala y transparencia, elige cruceta o palanca y guarda perfiles por consola y orientación. DS añade seis disposiciones. |
 | Salas | Random de GBA y DS con ROM de origen verificada, semilla común o individual. Requiere servidor compatible. Las generaciones I y II siguen fuera de las salas. |
 | Juego local → Diario externo | Registro manual para generaciones I a IX. Introduce nombres separados por comas para sortear un encuentro. El sorteo no cambia la ROM. |

@@ -2,6 +2,13 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.2.9-beta.2] - 2026-12-12
+
+- Juego local sin cuenta, ZIP de una ROM y biblioteca con doce recientes y favoritos.
+- Editor de consola por orientación y randomizado en copias compatibles de las generaciones I a V.
+- Diario manual de I a IX y vinculación de 3DS y Switch con emuladores externos de Android.
+- Torneos por rondas con acceso prioritario al duelo propio.
+
 ## [0.2.4] - 2026-12-04
 
 - Tienda por sala con ofertas que rotan cada 24 horas, misiones por medallas, reto diario de captura, rasca y gana y gachapón.
