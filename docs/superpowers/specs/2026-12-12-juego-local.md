@@ -20,3 +20,9 @@ mGBA anuncia gba, gb, gbc y sgb. Los lectores de servidor actuales asumen offset
 Verificar el checksum principal y la estructura del equipo antes de rotar una copia. Admitir una partida anterior al inicial con equipo vacío terminado en FF. Un cambio exclusivo del reloj no debe desplazar la copia ni disparar el aviso. Si la principal está dañada, abrir la copia válida sin destruir la principal. Conservar ambas si ninguna valida y comunicar el fallo.
 
 Los rangos se contrastaron con [SAV1](https://github.com/kwsch/PKHeX/blob/86d58edd5280da16f0bd7d2b9db105b36eadccb4/PKHeX.Core/Saves/SAV1.cs) y [SAV2](https://github.com/kwsch/PKHeX/blob/86d58edd5280da16f0bd7d2b9db105b36eadccb4/PKHeX.Core/Saves/SAV2.cs). Probar por separado las variantes japonesas e internacionales con datos sintéticos.
+
+## Biblioteca y variantes de random
+
+Poder alternar entre los últimos doce juegos locales sin volver al selector de archivos. Conservar código de edición, identificador corto, perfil y semilla cuando se conozcan. Un mismo archivo solo aparece una vez. No borrar partidas al retirar un elemento de la lista de recientes. Recuperar la última partida anterior a esta entrega. Ignorar registros inválidos y archivos ausentes.
+
+Ofrecer Equilibrado, Completo y Caos total para GBA y DS. Para GB y GBC mantener iniciales y encuentros en Equilibrado, sumar entrenadores en Completo y liberar fuerza de encuentros y tipos en Caos total. Cada opción debe producir una configuración ZX diferente. No aplicar opciones exclusivas de generaciones posteriores. Probar selector, persistencia, duplicados y opciones serializadas.

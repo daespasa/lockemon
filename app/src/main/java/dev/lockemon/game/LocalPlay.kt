@@ -1,6 +1,7 @@
 package dev.lockemon.game
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -49,29 +50,58 @@ internal data class LocalGame(val file: File, val code: String) {
     }
 }
 
-private suspend fun openLocal(context: Context, uri: Uri, random: Boolean, seed: Int): LocalGame {
+internal val localPresets = listOf(RandomPreset.ROUTES, RandomPreset.LEAGUE, RandomPreset.CHAOS)
+
+internal fun classicSettings(preset: RandomPreset) = ZxSettings.blank().apply {
+    require(preset in localPresets)
+    setStartersMod(false, false, true, false)
+    setWildPokemonMod(false, false, true, false)
+    setBlockWildLegendaries(true)
+    setChangeImpossibleEvolutions(true)
+    if (preset == RandomPreset.CHAOS) setTypesMod(false, true, false)
+    else setWildPokemonRestrictionMod(false, true, false, false)
+    if (preset != RandomPreset.ROUTES) {
+        setTrainersMod(false, true, false, false, false, false)
+        setTrainersBlockLegendaries(true)
+        setTrainersUsePokemonOfSimilarStrength(preset != RandomPreset.CHAOS)
+    }
+}
+
+internal data class RecentGame(val game: LocalGame, val variant: String) {
+    val label get() = "${game.code.uppercase()} · ${game.file.name.take(6)}" +
+        if (variant.isEmpty()) "" else " · $variant"
+}
+
+internal fun recentGames(root: File, prefs: SharedPreferences): List<RecentGame> =
+    (listOfNotNull(prefs.getString("last", null)) + prefs.getString("recent", "").orEmpty().split('|'))
+        .distinct().take(12).mapNotNull { record ->
+            LocalGame.restore(root, record)?.let { RecentGame(it, prefs.getString("variant:$record", "").orEmpty()) }
+        }
+
+internal fun rememberGame(prefs: SharedPreferences, items: List<RecentGame>, new: RecentGame): List<RecentGame> {
+    val next = (listOf(new) + items).distinctBy { it.game.record }.take(12)
+    prefs.edit().putString("last", new.game.record).putString("recent", next.joinToString("|") { it.game.record })
+        .putString("variant:${new.game.record}", new.variant).apply()
+    return next
+}
+
+private suspend fun openLocal(context: Context, uri: Uri, preset: RandomPreset, seed: Int): LocalGame {
     val importer = RomImporter(context)
     val source = when (val result = importer.import(uri, null, local = true)) {
         is ImportResult.Ok -> LocalGame(result.file, result.gameCode)
         ImportResult.NdsBiosRequired -> throw IllegalArgumentException("Configura tus BIOS de DS o usa un volcado sin cifrar.")
         else -> throw IllegalArgumentException("Elige un volcado original compatible de GB, GBC, GBA o DS.")
     }
-    if (!random) return source
+    if (preset == RandomPreset.OFF) return source
     require(source.code != "boundless-b2") { "Para Boundless Black 2 elige Original." }
     val output = if (source.classic) {
-        val settings = ZxSettings.blank().apply {
-            setStartersMod(false, false, true, false)
-            setWildPokemonMod(false, false, true, false)
-            setWildPokemonRestrictionMod(false, true, false, false)
-            setBlockWildLegendaries(true)
-            setChangeImpossibleEvolutions(true)
-        }
+        val settings = classicSettings(preset)
         importer.randomizeClassic(source.file, seed, settings.toString())
     } else {
         val hash = source.file.nameWithoutExtension
         val version = if (hash == EmeraldRandomizer.BASE_SHA1) 2 else 3
         importer.randomize(source.file, RoomRandomizer(seed, version = version, sourceSha1 = hash,
-            settings = RandomPreset.ROUTES.settings().toString()))
+            settings = preset.settings().toString()))
     }
     return source.copy(file = output)
 }
@@ -82,7 +112,12 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
     val prefs = remember { context.getSharedPreferences("local_play", Context.MODE_PRIVATE) }
     val options = LocalGameOptions.current
     val scope = rememberCoroutineScope()
-    var last by remember { mutableStateOf(LocalGame.restore(context.filesDir, prefs.getString("last", null))) }
+    var recent by remember { mutableStateOf<List<RecentGame>?>(null) }
+    LaunchedEffect(prefs) {
+        recent = withContext(Dispatchers.IO) { recentGames(context.filesDir, prefs) }
+    }
+    var library by rememberSaveable { mutableStateOf(false) }
+    var preset by rememberSaveable { mutableStateOf(RandomPreset.ROUTES) }
     var playing by rememberSaveable { mutableStateOf(false) }
     var controls by remember { mutableStateOf<String?>(null) }
     var settings by remember { mutableStateOf(false) }
@@ -97,9 +132,11 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
             busy = true
             error = ""
             try {
-                val game = openLocal(context, uri, random, seed.toIntOrNull() ?: 1)
-                prefs.edit().putString("last", game.record).apply()
-                last = game
+                val selected = if (random) preset else RandomPreset.OFF
+                val number = if (random) requireNotNull(seed.toIntOrNull()) else 1
+                val game = openLocal(context, uri, selected, number)
+                val variant = if (random) "${selected.title} $number" else "Original"
+                recent = rememberGame(prefs, recent.orEmpty(), RecentGame(game, variant))
                 playing = true
             } catch (e: CancellationException) {
                 throw e
@@ -114,9 +151,27 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
             }
         }
     }
-    val game = last
+    val game = recent?.firstOrNull()?.game
     val editor = controls
     when {
+        recent == null -> Box(Modifier.fillMaxSize().background(GbaMenuSky), contentAlignment = Alignment.Center) {
+            GbaWindow { Text("Leyendo partidas…", style = gbaText()) }
+        }
+        library -> {
+            BackHandler { library = false }
+            Column(Modifier.fillMaxSize().background(GbaMenuSky).safeDrawingPadding()
+                .verticalScroll(rememberScrollState()).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val entries = recent.orEmpty()
+                GbaWindow { Text("PARTIDAS RECIENTES", style = gbaText()) }
+                ChoiceMenu(entries.map { it.label } + "VOLVER", onChoose = { i ->
+                    entries.getOrNull(i)?.let {
+                        recent = rememberGame(prefs, entries, it)
+                        playing = true
+                    }
+                    library = false
+                }, onB = { library = false }, followCursor = true)
+            }
+        }
         diary -> ExternalDiary { diary = false }
         editor != null -> {
             BackHandler { controls = null }
@@ -150,7 +205,12 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                         Text("JUEGO LOCAL", style = gbaText())
                         Text("GB, GBC, GBA y DS en pruebas. La partida se guarda en este móvil, sin sala ni nube.", style = gbaText())
                         if (random) {
-                            Text("Semilla para iniciales y encuentros", style = gbaText())
+                            Text(when (preset) {
+                                RandomPreset.LEAGUE -> "Iniciales, encuentros y entrenadores."
+                                RandomPreset.CHAOS -> "Tipos, encuentros y entrenadores al azar."
+                                else -> "Iniciales y encuentros de fuerza similar."
+                            }, style = gbaText())
+                            Text("Semilla", style = gbaText())
                             GbaTextField(seed, { next ->
                                 if (next.isEmpty() || next.length <= 10 && next.toIntOrNull()?.let { it > 0 } == true) seed = next
                             }, contentDescription = "Semilla", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
@@ -162,6 +222,10 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                 }
                 if (!busy) MenuWindow(buildList {
                     if (game != null) add(MenuOption("CONTINUAR · ${game.code.uppercase()}", "resume") { playing = true })
+                    if (!recent.isNullOrEmpty()) add(MenuOption("RECIENTES", "recent") { library = true })
+                    if (random) add(MenuOption("PERFIL · ${preset.title.uppercase()}", "preset") {
+                        preset = localPresets[(localPresets.indexOf(preset) + 1) % localPresets.size]
+                    })
                     add(MenuOption(if (random) "MODO · RANDOM" else "MODO · ORIGINAL", "mode") { random = !random })
                     add(MenuOption("ELEGIR ROM", "rom") {
                         if (random && seed.isBlank()) error = "Escribe una semilla positiva."

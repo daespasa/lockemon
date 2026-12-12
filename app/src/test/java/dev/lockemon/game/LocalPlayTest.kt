@@ -25,6 +25,30 @@ class LocalPlayTest {
     @get:Rule val folder = TemporaryFolder()
     @get:Rule val compose = createComposeRule()
 
+    @Test fun recentGamesMigrateAndKeepTheLastTwelveDistinctFiles() {
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("history", 0)
+        val roms = folder.newFolder("roms")
+        val games = (1..13).map {
+            val name = it.toString().padStart(40, '0') + ".gb"
+            RecentGame(LocalGame(File(roms, name).apply { createNewFile() }, "gb"), "Caos $it")
+        }
+        prefs.edit().putString("last", games.first().game.record).apply()
+        assertEquals(games.first().game, recentGames(folder.root, prefs).single().game)
+        var recent = emptyList<RecentGame>()
+        for (game in games + games.last()) recent = rememberGame(prefs, recent, game)
+        assertEquals(games.reversed().take(12), recentGames(folder.root, prefs))
+        assertTrue(games.first().game.file.isFile)
+        games.last().game.file.delete()
+        assertEquals(games[11], recentGames(folder.root, prefs).first())
+    }
+
+    @Test fun classicProfilesAreDistinctAfterSerialization() {
+        val settings = localPresets.map { ZxSettings.decode(classicSettings(it).toString()) }
+        assertEquals(listOf("UNCHANGED", "RANDOM", "RANDOM"), settings.map { it.trainersMod.name })
+        assertEquals("RANDOM_FOLLOW_EVOLUTIONS", settings.last().typesMod.name)
+        assertEquals("NONE", settings.last().wildPokemonRestrictionMod.name)
+    }
+
     @Test fun classicGamesCannotResolveAnExternalPathOrShareSaves() {
         val root = folder.root
         val roms = folder.newFolder("roms")
@@ -125,6 +149,8 @@ class LocalPlayTest {
         compose.setContent { LocalPlay({}, { exited = true }) }
         compose.onNodeWithTag("menu-mode").performClick()
         compose.onNodeWithContentDescription("Semilla").assertExists()
+        compose.onNodeWithTag("menu-preset").performScrollTo().performClick()
+        compose.onNodeWithText("PERFIL · COMPLETO").assertExists()
         for (id in listOf("gb", "nds")) {
             compose.onNodeWithTag("menu-$id").performScrollTo().performClick()
             compose.onNodeWithText("Guardar").assertExists()
