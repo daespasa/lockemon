@@ -1,0 +1,94 @@
+package dev.lockemon.game
+
+import android.view.KeyEvent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import dev.lockemon.data.*
+
+internal val Part.label get() = when (this) {
+    Part.SCREEN -> "Pantalla"
+    Part.PAD -> "Cruceta"
+    Part.SPEED -> "Velocidad"
+    Part.PAUSE -> "Pausa"
+    else -> name
+}
+
+internal val Part.button get() = when (this) {
+    Part.A -> KeyEvent.KEYCODE_BUTTON_A
+    Part.B -> KeyEvent.KEYCODE_BUTTON_B
+    Part.X -> KeyEvent.KEYCODE_BUTTON_X
+    Part.Y -> KeyEvent.KEYCODE_BUTTON_Y
+    Part.L -> KeyEvent.KEYCODE_BUTTON_L1
+    Part.R -> KeyEvent.KEYCODE_BUTTON_R1
+    Part.START -> KeyEvent.KEYCODE_BUTTON_START
+    Part.SELECT -> KeyEvent.KEYCODE_BUTTON_SELECT
+    else -> null
+}
+
+internal fun classicParts(ds: Boolean, w: Float, h: Float, density: Float, buttons: ButtonSize): Map<Part, Rect> {
+    if (!ds) {
+        val s = shellLayout(w, h, density, buttons)
+        return mapOf(Part.SCREEN to s.screen, Part.PAD to s.dpad, Part.A to s.a, Part.B to s.b,
+            Part.L to s.l, Part.R to s.r, Part.START to s.start, Part.SELECT to s.select,
+            Part.SPEED to s.speed, Part.PAUSE to s.menu)
+    }
+    val layout = ndsLayout(w / density, h / density)
+    fun Rect.pixels() = Rect(topLeft * density, size * density)
+    val pad = layout.controls.filterKeys { it.key in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT }.values
+    return buildMap {
+        put(Part.SCREEN, layout.screen.pixels())
+        put(Part.PAD, Rect(pad.minOf { it.left }, pad.minOf { it.top }, pad.maxOf { it.right }, pad.maxOf { it.bottom }).pixels())
+        for ((key, rect) in layout.controls) {
+            val part = when (key.key) {
+                -1 -> Part.SPEED
+                -2 -> Part.PAUSE
+                else -> Part.entries.firstOrNull { it.button == key.key } ?: continue
+            }
+            put(part, rect.pixels())
+        }
+    }
+}
+
+internal fun ConsoleDesign.arrange(
+    base: Map<Part, Rect>, space: Size, density: Float, ds: Boolean,
+): Map<Part, Rect> = base.mapValues { (id, rect) ->
+    val p = get(id)
+    val ratio = if (id == Part.SCREEN) {
+        if (ds) display.ratio else 1.5f
+    } else rect.width / rect.height.coerceAtLeast(1f)
+    val maxW = minOf(space.width, space.height * ratio)
+    val minW = density * when (id) {
+        Part.PAD -> 132f
+        Part.SCREEN -> 80f
+        else -> 44f * maxOf(1f, ratio)
+    }
+    val initial = if (ds && id == Part.SCREEN && display != Display.STACK) maxW else rect.width
+    val width = (initial * p.scale).coerceIn(minOf(minW, maxW), maxW)
+    val size = Size(width, width / ratio.coerceAtLeast(.001f))
+    val x = p.x?.times(space.width) ?: rect.center.x
+    val y = p.y?.times(space.height) ?: rect.center.y
+    Rect(Offset(
+        (x - size.width / 2).coerceIn(0f, (space.width - size.width).coerceAtLeast(0f)),
+        (y - size.height / 2).coerceIn(0f, (space.height - size.height).coerceAtLeast(0f)),
+    ), size)
+}
+
+internal fun Map<Part, Rect>.hit(point: Offset, design: ConsoleDesign, hide: Boolean): Part? =
+    keys.lastOrNull { it != Part.SCREEN && (!hide || it == Part.PAUSE) &&
+        !design[it].hidden && getValue(it).contains(point) }
+
+internal fun Display.stylus(point: Offset, screen: Rect): Offset? {
+    if (!screen.contains(point)) return null
+    val p = Offset((point.x - screen.left) / screen.width, (point.y - screen.top) / screen.height)
+    return p.takeIf {
+        when (this) {
+            Display.STACK -> p.y >= .5f
+            Display.REVERSE -> p.y < .5f
+            Display.SIDE -> p.x >= .5f
+            Display.SWAP -> p.x < .5f
+            Display.TOP -> false
+            Display.BOTTOM -> true
+        }
+    }
+}

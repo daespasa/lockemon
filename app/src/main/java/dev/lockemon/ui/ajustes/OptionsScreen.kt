@@ -81,6 +81,15 @@ fun OptionsScreen(
 ) {
     var mode by rememberSaveable { mutableIntStateOf(LIST) }
     var bios by rememberSaveable { mutableStateOf(false) }
+    var editor by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    editor?.let { ds ->
+        BackHandler { editor = null }
+        ProvideGameOptions(options) {
+            dev.lockemon.game.PlayerConsole(ds, true, { editor = null }, onChange,
+                { _, _ -> }, {}, {}, {}, {}) {}
+        }
+        return
+    }
     if (bios) NdsBiosDialog { bios = false }
     var cursor by rememberSaveable { mutableIntStateOf(0) }
     if (mode == EMULATOR && onEmulatorChange != null) {
@@ -96,6 +105,8 @@ fun OptionsScreen(
         OptionRow("gamespeed", "VELOCIDAD JUEGO", "${options.speed}×",
             step = { onChange { o -> o.copy(speed = nextSpeed(o.speed)) } }, act = {}),
         OptionRow("sound", "SONIDO", yesNo(options.sound), toggle = options.sound, step = { onChange { o -> o.copy(sound = !o.sound) } }, act = {}),
+        OptionRow("doubleaudio", "SONIDO A 2×", yesNo(options.doubleAudio), toggle = options.doubleAudio,
+            step = { onChange { o -> o.copy(doubleAudio = !o.doubleAudio) } }, act = {}),
         OptionRow("buttons", "BOTONES", when (options.buttons) {
             ButtonSize.S -> "PEQUEÑOS"
             ButtonSize.M -> "MEDIANOS"
@@ -109,6 +120,8 @@ fun OptionsScreen(
                 onChange { o -> o.copy(notifications = enabled) }
                 if (enabled) onEnableNotifications()
             }, act = {}),
+        OptionRow("design-gba", "PERSONALIZAR GBA") { editor = false },
+        OptionRow("design-nds", "PERSONALIZAR DS") { editor = true },
         OptionRow("server", "SERVIDOR") { mode = SERVER },
         OptionRow("bios-nds", "BIOS NDS") { bios = true },
         OptionRow("credits", "CRÉDITOS", act = onCredits),

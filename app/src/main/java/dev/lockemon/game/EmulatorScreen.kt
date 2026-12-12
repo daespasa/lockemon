@@ -240,6 +240,7 @@ internal fun EmulatorScreen(
     var session by remember(romFile, sramFile) { mutableStateOf<GameSession?>(null) }
     var error by remember(romFile, sramFile) { mutableStateOf<String?>(null) }
     var exiting by remember(romFile, sramFile) { mutableStateOf(false) }
+    var editing by remember(romFile, sramFile) { mutableStateOf(false) }
     var paused by rememberSaveable(romFile, sramFile) { mutableStateOf(false) }
     var dismissedRewards by rememberSaveable(romFile, sramFile) { mutableStateOf(false) }
     var savedSeq by remember(romFile, sramFile) { mutableIntStateOf(0) }
@@ -364,7 +365,7 @@ internal fun EmulatorScreen(
     // Atrás y el botón MODE del mando abren y cierran la pausa; se sale desde el menú.
     val togglePause by rememberUpdatedState {
         if (!exiting && !covered) {
-            if (assistPage != null) assistPage = null else paused = !paused
+            if (editing) editing = false else if (assistPage != null) assistPage = null else paused = !paused
         }
     }
     BackHandler { togglePause() }
@@ -383,8 +384,13 @@ internal fun EmulatorScreen(
     LaunchedEffect(leaveNow) { if (leaveNow) leave("OPCIONES en partida") }
     val sound = LocalGameOptions.current.sound
     val speed = LocalGameOptions.current.speed
-    // Por encima de 1× el sonido se silencia (se oiría acelerado y a saltos).
-    LaunchedEffect(game, sound, speed) { game?.view?.apply { frameSpeed = speed; audioEnabled = sound && speed == 1 } }
+    LaunchedEffect(game, sound, speed, options.doubleAudio) {
+        game?.view?.apply {
+            frameSpeed = speed
+            audioEnabled = sound && (speed == 1 || speed == 2 && options.doubleAudio)
+        }
+    }
+    var display by remember(game) { mutableStateOf(dev.lockemon.data.Display.STACK) }
     LaunchedEffect(game, paused) {
         val g = game ?: return@LaunchedEffect
         // En pausa la vista no puede quedarse el foco: la cruceta del mando debe llegar al menú.
@@ -415,8 +421,17 @@ internal fun EmulatorScreen(
                 GameAssistantStrip(assistant, liveInfo, route, options)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (edition == null) ConsoleShell(button, openPause, onSpeed, screen)
-                else NdsConsoleShell(button, openPause, onSpeed, screen)
+                PlayerConsole(edition != null, editing && !exiting, { editing = false }, onAssistOptions,
+                    button, openPause, onSpeed, onDisplay = { next ->
+                        if (game != null && display != next) {
+                            display = next
+                            game.view.queueEvent {
+                                game.view.updateVariables(com.swordfish.libretrodroid.Variable("melonds_screen_layout1", next.core))
+                            }
+                        }
+                    }, onPen = { point ->
+                        game?.view?.sendMotionEvent(GLRetroView.MOTION_SOURCE_POINTER, point?.x ?: -1f, point?.y ?: -1f)
+                    }, screen = screen)
             }
         }
         EmulatorNotices(
@@ -426,8 +441,9 @@ internal fun EmulatorScreen(
             onDismissRewards = { dismissedRewards = true },
             showSaved = showSaved,
         )
-        if (paused || exiting) PauseMenu(exiting, covered || assistPage != null, { paused = false }, onSettings,
-            { leave("menú Salir del juego") }, if (assistant == null) null else ({ assistPage = AssistPage.MENU }))
+        if (paused || exiting) PauseMenu(exiting, covered || (editing && !exiting) || assistPage != null, { paused = false }, onSettings,
+            { leave("menú Salir del juego") }, if (assistant == null) null else ({ assistPage = AssistPage.MENU }),
+            onEdit = { editing = true })
         val page = assistPage
         if (paused && page != null && assistant != null && !covered && !exiting) {
             GameAssistantDialog(page, assistant, options, liveSupported, route, routeSnapshot,

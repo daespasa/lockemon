@@ -26,6 +26,8 @@ data class GameOptions(
     val battleValues: Boolean = false,
     val routeAssist: Boolean = false,
     val encounterSpoilers: Boolean = false,
+    val consoles: Consoles = Consoles(),
+    val doubleAudio: Boolean = false,
 )
 
 /** 1× → 2× → 4× → 1×. */
@@ -44,6 +46,8 @@ class OptionsStore(private val store: DataStore<Preferences>) {
     private val battleValues = booleanPreferencesKey("battle_values")
     private val routeAssist = booleanPreferencesKey("route_assist")
     private val encounterSpoilers = booleanPreferencesKey("encounter_spoilers")
+    private val consoles = stringPreferencesKey("console_designs_v1")
+    private val doubleAudio = booleanPreferencesKey("audio_2x")
     private val gameSpeed = intPreferencesKey("game_speed")
 
     val options: Flow<GameOptions> = store.data.map(::read)
@@ -65,9 +69,12 @@ class OptionsStore(private val store: DataStore<Preferences>) {
     /** Lee, transforma y guarda de forma atómica: `update { it.copy(sound = false) }`. */
     suspend fun update(change: (GameOptions) -> GameOptions) {
         store.edit { p ->
-            val o = change(read(p))
+            val previous = read(p)
+            val o = change(previous)
             p[speed] = o.textSpeed.name; p[frame] = o.frame.name; p[sound] = o.sound
             p[buttons] = o.buttons.name; p[vibration] = o.vibration; p[gameSpeed] = o.speed
+            if (previous.consoles != o.consoles) p[consoles] = o.consoles.encode()
+            p[doubleAudio] = o.doubleAudio
             p[notifications] = o.notifications
             p[battleAssist] = o.battleAssist
             p[battleValues] = o.battleValues
@@ -90,6 +97,7 @@ class OptionsStore(private val store: DataStore<Preferences>) {
             p[battleValues] ?: d.battleValues,
             p[routeAssist] ?: d.routeAssist,
             p[encounterSpoilers] ?: d.encounterSpoilers,
+            Consoles.read(p[consoles]), p[doubleAudio] ?: false,
         )
     }
 }
