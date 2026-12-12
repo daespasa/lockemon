@@ -31,6 +31,7 @@ class ExternalRunTest {
         val choice = run.draw("Zona 1", "Uno, Dos, Tres")
         assertTrue(choice in listOf("Uno", "Dos", "Tres"))
         assertEquals(choice, run.draw(" zona 1 ", "Uno,Dos,Tres,uno"))
+        assertEquals(choice, run.draw("zona 1", "Tres, Uno, Dos"))
         assertTrue(run.encounters.isEmpty())
         assertFailsWith<IllegalArgumentException> { run.draw("Ruta", "Uno, uno") }
     }
@@ -50,6 +51,8 @@ class ExternalRunTest {
         tap("capture")
         tap("dead-0")
         compose.onNodeWithText("Costa · Cementerio").assertExists()
+        tap("close-run")
+        tap("open-0")
         tap("undo")
         tap("close-run")
         tap("open-0")

@@ -12,6 +12,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -21,6 +24,11 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 private val generations = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX")
+
+@Composable
+private fun Announcement(message: String) {
+    Text(message, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = gbaText())
+}
 
 @Composable
 internal fun ExternalDiary(exit: () -> Unit) {
@@ -46,7 +54,7 @@ internal fun ExternalDiary(exit: () -> Unit) {
                         Text("Semilla del sorteo", style = gbaText())
                         GbaTextField(seed, { if (it.length <= 10 && it.all(Char::isDigit)) seed = it },
                             contentDescription = "Semilla del sorteo", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                        if (error.isNotBlank()) Text(error, style = gbaText())
+                        if (error.isNotBlank()) Announcement(error)
                     }
                 }
             }
@@ -76,25 +84,39 @@ internal fun ExternalDiary(exit: () -> Unit) {
         return
     }
     BackHandler { active = null }
-    var run by remember(id) {
-        mutableStateOf(try {
-            prefs.getString(id, null)?.let { Json.decodeFromString<ExternalRun>(it) }
-        } catch (_: SerializationException) { null })
-    }
+    fun load(key: String) = try {
+        prefs.getString(key, null)?.let { Json.decodeFromString<ExternalRun>(it) }
+    } catch (_: SerializationException) { null }
+    var run by remember(id) { mutableStateOf(load(id)) }
+    var previous by remember(id) { mutableStateOf(load("undo/$id")) }
     val current = run
     if (current == null) {
         Box(modifier, contentAlignment = Alignment.Center) {
-            MenuWindow(listOf(MenuOption("DIARIO ILEGIBLE · VOLVER", "close-run") { active = null }))
+            MenuWindow(buildList {
+                previous?.let { backup ->
+                    add(MenuOption("RECUPERAR COPIA", "restore-run") {
+                        prefs.edit().putString(id, Json.encodeToString(backup)).remove("undo/$id").apply()
+                        run = backup
+                        previous = null
+                    })
+                }
+                add(MenuOption("ARCHIVAR DIARIO ILEGIBLE", "archive") {
+                    prefs.edit().putString("archive/${System.currentTimeMillis()}/$id", prefs.getString(id, null))
+                        .remove(id).remove("undo/$id").apply()
+                    active = null
+                })
+                add(MenuOption("VOLVER", "close-run") { active = null })
+            })
         }
         return
     }
-    var previous by remember(id) { mutableStateOf<ExternalRun?>(null) }
     var area by rememberSaveable(id) { mutableStateOf("") }
     var names by rememberSaveable(id) { mutableStateOf("") }
     var result by rememberSaveable(id) { mutableStateOf("") }
     var notice by rememberSaveable(id) { mutableStateOf("") }
     fun update(next: ExternalRun, undo: Boolean = false) {
-        prefs.edit().putString(id, Json.encodeToString(next)).apply()
+        prefs.edit().putString(id, Json.encodeToString(next))
+            .putString("undo/$id", if (undo) null else Json.encodeToString(current)).apply()
         previous = if (undo) null else current
         run = next
         notice = ""
@@ -119,8 +141,8 @@ internal fun ExternalDiary(exit: () -> Unit) {
                     GbaTextField(area, { if (it.length <= 36) { area = it; result = "" } }, placeholder = "Zona", contentDescription = "Zona")
                     GbaTextField(names, { if (it.length <= 512) { names = it; result = "" } },
                         placeholder = "Nombre o lista con comas", contentDescription = "Captura o candidatos")
-                    if (result.isNotEmpty()) Text("Sorteo · $result", style = gbaText())
-                    if (notice.isNotEmpty()) Text(notice, style = gbaText())
+                    if (result.isNotEmpty()) Announcement("Sorteo · $result")
+                    if (notice.isNotEmpty()) Announcement(notice)
                 }
             }
         }

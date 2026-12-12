@@ -41,6 +41,7 @@ internal data class ExternalRun(
     fun draw(area: String, input: String): String {
         require(area.isNotBlank()) { "Escribe primero la zona del sorteo." }
         val names = input.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+            .sortedBy { it.lowercase() }
         require(names.size >= 2 && names.all { it.length <= 36 }) { "Escribe dos o más nombres distintos separados por comas." }
         val bytes = MessageDigest.getInstance("SHA-256").digest("$seed|${area.trim().lowercase()}".toByteArray())
         val index = java.nio.ByteBuffer.wrap(bytes).int.toUInt() % names.size.toUInt()
