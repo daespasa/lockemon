@@ -1,0 +1,2 @@
+# A literal trailing space is the mapping for the space character.
+*.tbl whitespace=-blank-at-eol
