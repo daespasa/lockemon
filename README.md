@@ -6,7 +6,7 @@ Lockemon es una app Android para jugar un Nuzlocke en grupo. Cada jugador juega 
 
 [![Licencia: GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-3E7A34)](LICENSE)
 ![Android 8.0 o posterior](https://img.shields.io/badge/Android-8.0%2B-2F2A22)
-![Versión 0.1.0](https://img.shields.io/badge/versi%C3%B3n-0.1.0-F6E27A)
+![Beta 0.2.9-beta.1](https://img.shields.io/badge/beta-0.2.9--beta.1-F6E27A)
 
 > [!IMPORTANT]
 > Lockemon es un proyecto de fans sin ánimo de lucro, sin anuncios ni pagos. No incluye ni descarga ROMs: cada jugador usa su propia copia del juego. Pokémon y todos sus nombres y gráficos pertenecen a Nintendo, Game Freak y The Pokémon Company. Este proyecto no tiene relación con ellos.
@@ -23,17 +23,18 @@ La primera versión cubre la sala en directo con **Pokémon Esmeralda en españo
 - **Partida a salvo.** La SRAM se escribe de forma atómica. Si una partida ilegible fuese a sustituir a una legible, se conserva una copia `.sav.prev`.
 - **Rendimiento medido.** Arranque en frío de 254 ms y desplazamiento del Diario sin fotogramas tardíos (P90 de `frameOverrunMs` de −6,1 ms) en un móvil de gama media. Ver [rendimiento](docs/perf/fase-1.md).
 
-## Hoja de ruta
+## En desarrollo en esta rama
 
-| Fase | Contenido | Estado |
-| --- | --- | --- |
-| 1 | Base y sala en directo | **v0.1.0** |
-| 2 | Recompensas y edición: logros, ruleta, huevos, monedas, editor de partida y panel de admin | Pendiente |
-| 3 | Emulador externo con sincronización | Pendiente |
-| 4 | Randomizer con semilla común y comprobación del hash de la ROM | Pendiente |
-| 5 | Combates y torneos en un servidor de Showdown propio | Pendiente |
+La [beta publicada](https://lockemon.es) y esta rama tienen funciones distintas. Estas novedades se prueban en compilaciones locales.
 
-Las reglas configurables (Nuzlocke clásico, huevolocke, shinylocke, monotype y vidas) y otros juegos de GBA, DS y 3DS llegarán después. El detalle está en la [especificación del producto](docs/superpowers/specs/2026-12-01-lockemon-design.md).
+| Entrada | Funciones y límites |
+| --- | --- |
+| Juego local → Elegir ROM | GB, GBC, GBA y DS del catálogo. Modo original o random por semilla con tres perfiles. Los doce accesos recientes conservan la variante. Se guarda en el móvil. |
+| Juego local → Diseño o Pausa → Personalizar | Mueve controles y pantalla, ajusta escala y transparencia, elige cruceta o palanca y guarda perfiles por consola y orientación. DS añade seis disposiciones. |
+| Salas | Random de GBA y DS con ROM de origen verificada, semilla común o individual. Requiere servidor compatible. Las generaciones I y II siguen fuera de las salas. |
+| Juego local → Diario externo | Registro manual para generaciones I a IX. Introduce nombres separados por comas para sortear un encuentro. 3DS y Switch carecen de emulación y random de ROM en esta rama. |
+
+El [relevo](docs/RELEVO.md) detalla las pruebas y qué ediciones siguen pendientes de validación con copias reales.
 
 ## Arquitectura
 
