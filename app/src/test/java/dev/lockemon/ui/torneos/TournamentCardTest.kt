@@ -31,6 +31,12 @@ class TournamentCardTest {
         }
     }
 
+    @Test fun serverRejectionsAreNotReportedAsNetworkFailures() {
+        val denial = dev.lockemon.data.PocketBaseException(403, "Sin acceso a la sala")
+        assertEquals("Sin acceso a la sala", tournamentLoadError(denial))
+        assertEquals("Sin conexión al torneo. Reintentando…", tournamentLoadError(java.io.IOException()))
+    }
+
     @Test fun onlyPlayableMatchesHaveActionsAndTheNextRoundIsReachable() {
         show(listOf(pending.copy(id = "bye", status = "confirmed", first = "Leo", second = "", winner = "Leo"),
             pending, pending.copy(id = "final", round = 2, first = "Leo", second = "")))

@@ -25,6 +25,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+internal fun tournamentLoadError(error: Exception): String = when (error) {
+    is PocketBaseException -> error.serverMessage ?: "El servidor rechazó la consulta (HTTP ${error.status})."
+    is java.io.IOException -> "Sin conexión al torneo. Reintentando…"
+    else -> "No se pudo leer el cuadro del torneo."
+}
+
 @Composable
 internal fun TournamentsScreen(
     state: RoomState,
@@ -46,7 +52,7 @@ internal fun TournamentsScreen(
     val color = Section.TORNEOS.color
     var creating by remember(room) { mutableStateOf(false) }
     var revision by remember(room) { mutableIntStateOf(0) }
-    var offline by remember(room) { mutableStateOf(false) }
+    var loadError by remember(room) { mutableStateOf<String?>(null) }
     fun act(operation: suspend () -> Unit) {
         if (busy) return
         revision++
@@ -55,7 +61,7 @@ internal fun TournamentsScreen(
             try {
                 operation()
                 board = repository.board(room)
-                offline = false
+                loadError = null
                 error = null
             } catch (e: CancellationException) {
                 throw e
@@ -69,17 +75,17 @@ internal fun TournamentsScreen(
     LaunchedEffect(room, repository) {
         while (true) {
             if (!busy) {
+                val before = revision
                 try {
-                    val before = revision
                     val updated = repository.board(room)
                     if (!busy && before == revision) {
                         board = updated
-                        offline = false
+                        loadError = null
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    offline = true
+                    if (!busy && before == revision) loadError = tournamentLoadError(e)
                 }
             }
             delay(3_000)
@@ -109,9 +115,9 @@ internal fun TournamentsScreen(
     Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         error?.let { Text(it, style = gbaText()) }
-        if (offline) Text("Sin conexión al torneo. Reintentando…", style = gbaText())
+        loadError?.let { Text(it, style = gbaText()) }
         val current = board
-        if (current == null && !offline) Text("Cargando torneos…", style = gbaText())
+        if (current == null && loadError == null) Text("Cargando torneos…", style = gbaText())
         if (current?.tournaments?.isEmpty() == true) {
             TabCard("PISTA LIBRE", color, Modifier.fillMaxWidth()) {
                 Text(if (admin) "Crea un torneo e invita a tu sala." else "Cuando se abra la inscripción podrás apuntarte aquí.", style = gbaText())
