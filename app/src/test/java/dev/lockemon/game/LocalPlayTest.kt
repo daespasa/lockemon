@@ -38,8 +38,38 @@ class LocalPlayTest {
         for (game in games + games.last()) recent = rememberGame(prefs, recent, game)
         assertEquals(games.reversed().take(12), recentGames(folder.root, prefs))
         assertTrue(games.first().game.file.isFile)
+        assertFalse(prefs.contains("variant:${games.first().game.record}"))
         games.last().game.file.delete()
         assertEquals(games[11], recentGames(folder.root, prefs).first())
+    }
+
+    @Test fun selectingARecentGameChangesContinueAndLoadsTheRequestedFile() {
+        val app = RuntimeEnvironment.getApplication()
+        val dir = File(app.filesDir, "roms").apply { mkdirs() }
+        val prefs = app.getSharedPreferences("local_play", 0)
+        val games = listOf("a", "b").map {
+            val file = File(dir, it.repeat(40) + ".gb").apply { createNewFile() }
+            RecentGame(LocalGame(file, "gb"), "Original")
+        }
+        val firstEntry = rememberGame(prefs, emptyList(), games.last())
+        rememberGame(prefs, firstEntry, games.first())
+        var opened: String? = null
+        compose.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(LocalGameView provides { _, config ->
+                opened = config.gameFilePath
+                throw UnsatisfiedLinkError("Sin núcleo en pruebas")
+            }) {
+                LocalPlay({}, {})
+            }
+        }
+        compose.onNodeWithTag("menu-recent").performScrollTo().performClick()
+        compose.onNodeWithText("VOLVER").performClick()
+        assertEquals(games.first().game.record, prefs.getString("last", null))
+        compose.onNodeWithTag("menu-recent").performScrollTo().performClick()
+        compose.onNodeWithText(games.last().label).performScrollTo().performClick()
+        compose.waitUntil(5000) { opened != null }
+        assertEquals(games.last().game.file.absolutePath, opened)
+        assertEquals(games.last(), recentGames(app.filesDir, prefs).first())
     }
 
     @Test fun classicProfilesAreDistinctAfterSerialization() {

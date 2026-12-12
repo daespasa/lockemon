@@ -81,7 +81,10 @@ internal fun recentGames(root: File, prefs: SharedPreferences): List<RecentGame>
 internal fun rememberGame(prefs: SharedPreferences, items: List<RecentGame>, new: RecentGame): List<RecentGame> {
     val next = (listOf(new) + items).distinctBy { it.game.record }.take(12)
     prefs.edit().putString("last", new.game.record).putString("recent", next.joinToString("|") { it.game.record })
-        .putString("variant:${new.game.record}", new.variant).apply()
+        .putString("variant:${new.game.record}", new.variant).also { editor ->
+            items.filterNot { old -> next.any { it.game.record == old.game.record } }
+                .forEach { editor.remove("variant:${it.game.record}") }
+        }.apply()
     return next
 }
 
@@ -206,9 +209,9 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                         Text("GB, GBC, GBA y DS en pruebas. La partida se guarda en este móvil, sin sala ni nube.", style = gbaText())
                         if (random) {
                             Text(when (preset) {
-                                RandomPreset.LEAGUE -> "Iniciales, encuentros y entrenadores."
-                                RandomPreset.CHAOS -> "Tipos, encuentros y entrenadores al azar."
-                                else -> "Iniciales y encuentros de fuerza similar."
+                                RandomPreset.LEAGUE -> "Iniciales, encuentros y entrenadores. En GBA y DS también líderes temáticos, habilidades, movimientos, MT y objetos."
+                                RandomPreset.CHAOS -> "Iniciales, tipos, encuentros y entrenadores al azar. En GBA y DS también habilidades, evoluciones y tiendas compatibles."
+                                else -> "Iniciales y encuentros de fuerza similar. En GBA y DS cambian también los entrenadores, con evoluciones finales desde el nivel 40."
                             }, style = gbaText())
                             Text("Semilla", style = gbaText())
                             GbaTextField(seed, { next ->
