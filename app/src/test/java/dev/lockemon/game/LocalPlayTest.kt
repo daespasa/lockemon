@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import dev.lockemon.data.ButtonSize
 import dev.lockemon.data.Part
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 import org.junit.Rule
@@ -38,16 +39,42 @@ class LocalPlayTest {
 
     @Test fun classicBackupSurvivesEmptyAndRepeatedReads() {
         val save = AtomicFile(File(folder.root, "classic.sav"))
-        val old = ByteArray(32768) { 31 }
-        val fresh = ByteArray(32768 + 48) { 46 }
+        val old = ByteArray(32768).apply { this[0x2F2D] = -1 }
+        val fresh = old.copyOf(32768 + 48).apply { this[0x2598] = 1; this[0x3523] = -1 }
         writeClassicSave(save, old)
-        writeClassicSave(save, fresh)
-        writeClassicSave(save, fresh)
+        assertTrue(writeClassicSave(save, fresh))
+        assertFalse(writeClassicSave(save, fresh))
+        assertFalse(writeClassicSave(save, fresh.copyOf().apply { this[lastIndex] = 1 }))
+        for (i in 1..2) assertFalse(writeClassicSave(save, fresh.copyOf().apply { this[0x2600] = i.toByte() }))
         writeClassicSave(save, ByteArray(32768))
         writeClassicSave(save, ByteArray(32768) { -1 })
         writeClassicSave(save, ByteArray(4) { 123 })
         assertContentEquals(fresh, save.readFully())
         assertContentEquals(old, File(folder.root, "classic.sav.prev").readBytes())
+    }
+
+    @Test fun validatesRegionalChecksumsAndRecoversFromCorruption() {
+        val jp = ByteArray(32768).apply { this[0x2ED6] = -1 }
+        assertTrue(jp.validClassicSave(false))
+        assertFalse(jp.validClassicSave(true))
+        for ((team, sum) in listOf(0x288A to 0x2D69, 0x2865 to 0x2D0D, 0x283E to 0x2D0D, 0x281A to 0x2D0D)) {
+            val file = AtomicFile(File(folder.root, "$team.gbc.sav"))
+            val bytes = ByteArray(32768).apply {
+                this[team] = 1
+                this[team + 1] = 25
+                this[team + 2] = -1
+                this[sum] = 25
+                this[sum + 1] = 1
+            }
+            assertTrue(writeClassicSave(file, bytes))
+            val broken = bytes.copyOf().apply { this[0x2009] = 1 }
+            assertFalse(writeClassicSave(file, broken))
+            file.baseFile.writeBytes(broken)
+            assertFailsWith<IOException> { readClassicSave(file) }
+            File(file.baseFile.path + ".prev").writeBytes(bytes)
+            assertContentEquals(bytes, readClassicSave(file))
+            assertContentEquals(broken, file.readFully())
+        }
     }
 
     @Test fun classicGeometryKeepsTenByNineAndDropsShoulderButtons() {

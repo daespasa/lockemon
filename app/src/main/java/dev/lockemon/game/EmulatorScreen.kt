@@ -91,11 +91,12 @@ private class GameSession(
             captured = withTimeoutOrNull(2_000) { request.bytes.await() }
             if (request.periodic) pollInFlight.set(false)
             if (!sizeLogged) captured?.let { Log.i("SaveWatcher", "SRAM de ${it.size} bytes"); sizeLogged = true }
-            watcher.sample(trustSingle = edition != null && !request.periodic)?.let { pending = it }
+            watcher.sample(trustSingle = classic || (edition != null && !request.periodic))?.let { pending = it }
             val stable = pending ?: continue
             try {
-                if (classic) writeClassicSave(save, stable)
-                else persistSram(stable, { writeSave(save, it, edition = edition) }, onSave, edition)
+                if (classic) {
+                    if (writeClassicSave(save, stable)) onSave(stable)
+                } else persistSram(stable, { writeSave(save, it, edition = edition) }, onSave, edition)
                 pending = null
                 Log.i("SaveWatcher", "emitida")
             } catch (e: CancellationException) {
@@ -196,18 +197,6 @@ internal fun restoreCloudSave(file: AtomicFile, backup: CloudSave, edition: NdsE
 
 internal fun hasLocalSave(file: File): Boolean = file.exists() || File(file.path + ".bak").exists()
 
-internal fun writeClassicSave(file: AtomicFile, bytes: ByteArray) {
-    // MBC3 can append RTC data. Never overwrite the previous save with a blank chip.
-    if (bytes.size !in 32768..(32768 + 512) || (0 until 32768).all { bytes[it].toInt() in -1..0 }) return
-    if (hasLocalSave(file.baseFile)) {
-        val previous = file.readFully()
-        if (!previous.contentEquals(bytes)) {
-            writeAtomic(AtomicFile(File(file.baseFile.path + ".prev")), previous)
-        }
-    }
-    writeAtomic(file, bytes)
-}
-
 internal fun writeSave(file: AtomicFile, bytes: ByteArray, replacing: Boolean = false, edition: NdsEdition? = null) {
     val current = try {
         if (hasLocalSave(file.baseFile)) file.readFully() else null
@@ -219,7 +208,7 @@ internal fun writeSave(file: AtomicFile, bytes: ByteArray, replacing: Boolean = 
     writeAtomic(file, bytes)
 }
 
-private fun writeAtomic(file: AtomicFile, bytes: ByteArray) {
+internal fun writeAtomic(file: AtomicFile, bytes: ByteArray) {
     val stream = file.startWrite()
     try {
         stream.write(bytes)
@@ -282,7 +271,7 @@ internal fun EmulatorScreen(
             if (exiting) return@LaunchedEffect
             preparingSave { prepareSave(file) }
             val initial = withContext(Dispatchers.IO) {
-                if (hasLocalSave(sramFile)) file.readFully() else null
+                if (classic) readClassicSave(file) else if (hasLocalSave(sramFile)) file.readFully() else null
             }
             val nds = withContext(Dispatchers.IO) {
                 if (edition == null) null else NdsSystem(context).let { system ->
@@ -299,6 +288,7 @@ internal fun EmulatorScreen(
                     enableMicrophone = false
                     variables = ndsVariables(nds.second)
                 }
+                if (classic) variables = arrayOf(com.swordfish.libretrodroid.Variable("mgba_sgb_borders", "OFF"))
                 gameFilePath = romFile.absolutePath
                 saveRAMState = initial
                 shader = ShaderConfig.Sharp

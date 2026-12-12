@@ -14,3 +14,9 @@ Desde el título se puede iniciar una partida local sin credenciales ni sala. El
 ## Revisión
 
 mGBA anuncia gba, gb, gbc y sgb. Los lectores de servidor actuales asumen offsets de GBA o DS. El flujo local debe pasar por fuera de esos lectores. Las reglas de sala, el Diario y Showdown para I y II requerirán una entrega separada con lectores verificados y pruebas del servidor.
+
+## Integridad de los guardados clásicos
+
+Verificar el checksum principal y la estructura del equipo antes de rotar una copia. Admitir una partida anterior al inicial con equipo vacío terminado en FF. Un cambio exclusivo del reloj no debe desplazar la copia ni disparar el aviso. Si la principal está dañada, abrir la copia válida sin destruir la principal. Conservar ambas si ninguna valida y comunicar el fallo.
+
+Los rangos se contrastaron con [SAV1](https://github.com/kwsch/PKHeX/blob/86d58edd5280da16f0bd7d2b9db105b36eadccb4/PKHeX.Core/Saves/SAV1.cs) y [SAV2](https://github.com/kwsch/PKHeX/blob/86d58edd5280da16f0bd7d2b9db105b36eadccb4/PKHeX.Core/Saves/SAV2.cs). Probar por separado las variantes japonesas e internacionales con datos sintéticos.

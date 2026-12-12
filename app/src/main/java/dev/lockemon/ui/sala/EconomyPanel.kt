@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -178,7 +179,7 @@ private fun ShopOffers(
     var selected by rememberSaveable { mutableStateOf("") }
     var nonce by rememberSaveable { mutableStateOf("") }
     val deadline = remember(rotation) { SystemClock.elapsedRealtime() + rotation.endsInMs }
-    var remaining by remember(deadline) { mutableStateOf(rotation.endsInMs) }
+    var remaining by remember(deadline) { mutableLongStateOf(rotation.endsInMs) }
     LaunchedEffect(deadline) {
         while (true) {
             remaining = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0)
