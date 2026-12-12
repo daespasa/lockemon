@@ -71,7 +71,7 @@ internal fun ConsoleEditor(
     val density = LocalDensity.current.density
     val design = draft.current
     val rects = design.arrange(base, space, density, ds)
-    val current = design[selected]
+    val current = design.placement(selected, ds)
     fun record(before: ConsoleProfiles) {
         if (history.size >= 50) history.removeAt(0)
         history.add(before)

@@ -55,10 +55,16 @@ internal fun classicParts(ds: Boolean, w: Float, h: Float, density: Float, butto
     }
 }
 
+// The first editor saved the center of the whole window when cycling DS modes.
+internal fun ConsoleDesign.placement(part: Part, ds: Boolean): Placement {
+    val p = get(part)
+    return if (ds && part == Part.SCREEN && p == Placement(.5f, .5f)) Placement() else p
+}
+
 internal fun ConsoleDesign.arrange(
     base: Map<Part, Rect>, space: Size, density: Float, ds: Boolean,
 ): Map<Part, Rect> = base.mapValues { (id, rect) ->
-    val p = get(id)
+    val p = placement(id, ds)
     if (p.scale == 1f && p.x == null && p.y == null && (id != Part.SCREEN || display == Display.STACK) &&
         rect.left >= 0f && rect.top >= 0f && rect.right <= space.width && rect.bottom <= space.height) return@mapValues rect
     val ratio = if (id == Part.SCREEN) {
@@ -72,9 +78,7 @@ internal fun ConsoleDesign.arrange(
     }
     val dsScreen = ds && id == Part.SCREEN
     val initial = if (dsScreen) minOf(rect.width, rect.height * ratio) else rect.width
-    // Older layouts stored a centered placement automatically on every mode change.
-    val legacyCenter = dsScreen && display != Display.STACK && p == Placement(.5f, .5f)
-    if (dsScreen && (p == Placement() || legacyCenter)) {
+    if (dsScreen && p == Placement()) {
         val size = Size(initial, initial / ratio)
         return@mapValues Rect(rect.center - Offset(size.width / 2, size.height / 2), size)
     }

@@ -66,10 +66,10 @@ class ConsoleEditorTest {
                 assertEquals(reserved.center.x, screen.center.x, .01f)
                 assertEquals(reserved.center.y, screen.center.y, .01f)
                 assertTrue(screen.width <= reserved.width + .01f && screen.height <= reserved.height + .01f)
-                if (mode == Display.REVERSE) {
-                    val legacy = design.change(Part.SCREEN, Placement(.5f, .5f))
-                    assertEquals(screen, legacy.arrange(base, size, 1f, true).getValue(Part.SCREEN))
-                }
+                val legacy = design.change(Part.SCREEN, Placement(.5f, .5f))
+                assertEquals(screen, legacy.arrange(base, size, 1f, true).getValue(Part.SCREEN))
+                val smaller = legacy.change(Part.SCREEN, legacy.placement(Part.SCREEN, true).copy(scale = .9f))
+                assertEquals(screen.center.y, smaller.arrange(base, size, 1f, true).getValue(Part.SCREEN).center.y, .01f)
                 val zoom = design.change(Part.SCREEN, Placement(.5f, .5f, 10f))
                 assertTrue(zoom.arrange(base, size, 1f, true).getValue(Part.SCREEN).width > screen.width)
             }
