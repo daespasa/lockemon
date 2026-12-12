@@ -23,12 +23,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun EmulatorPicker(selected: String?, onSelect: (String?) -> Unit, onBack: () -> Unit) {
+internal fun EmulatorPicker(selected: String?, onSelect: (String?) -> Unit, document: android.net.Uri? = null, onBack: () -> Unit) {
     var otherApps by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-    var emulators by remember(context) { mutableStateOf<List<EmulatorApp>?>(null) }
-    LaunchedEffect(context) {
-        emulators = withContext(Dispatchers.IO) { ExternalEmulators(context).installed() }
+    var emulators by remember(context, document) { mutableStateOf<List<EmulatorApp>?>(null) }
+    LaunchedEffect(context, document) {
+        emulators = withContext(Dispatchers.IO) { ExternalEmulators(context).installed(document) }
     }
     fun back() {
         if (otherApps) otherApps = false else onBack()
@@ -38,7 +38,7 @@ internal fun EmulatorPicker(selected: String?, onSelect: (String?) -> Unit, onBa
     val apps = emulators.orEmpty()
     val choices = buildList {
         if (!otherApps) {
-            add(MenuOption(activeLabel("INTERNO DE LOCKEMON", selected == null), "internal") { onSelect(null) })
+            add(MenuOption(activeLabel(if (document == null) "INTERNO DE LOCKEMON" else "SIN ASIGNAR", selected == null), "internal") { onSelect(null) })
         }
         apps.filter { it.opensRom == !otherApps }.forEach { app ->
             add(MenuOption(activeLabel(app.label, app.packageName == selected), app.packageName) {
@@ -59,6 +59,7 @@ internal fun EmulatorPicker(selected: String?, onSelect: (String?) -> Unit, onBa
                 Text(if (otherApps) "APPS INSTALADAS" else "EMULADOR", style = gbaText())
                 Text(
                     if (otherApps) "Elige tu emulador y abre la ROM desde esa app."
+                    else if (document != null) "Elige solo una app de confianza. Comprueba el paquete antes de abrir el archivo."
                     else "Con un emulador externo, los guardados y premios de Lockemon quedan aparte.",
                     style = MaterialTheme.typography.bodyMedium,
                 )

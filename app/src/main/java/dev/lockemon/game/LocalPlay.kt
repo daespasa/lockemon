@@ -124,6 +124,7 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
     var playing by rememberSaveable { mutableStateOf(false) }
     var controls by remember { mutableStateOf<String?>(null) }
     var settings by remember { mutableStateOf(false) }
+    var consoles by rememberSaveable { mutableStateOf(false) }
     var diary by rememberSaveable { mutableStateOf(false) }
     var bios by remember { mutableStateOf(false) }
     var random by rememberSaveable { mutableStateOf(false) }
@@ -175,6 +176,7 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                 }, onB = { library = false }, followCursor = true)
             }
         }
+        consoles -> ConsoleLibrary { consoles = false }
         diary -> ExternalDiary { diary = false }
         editor != null -> {
             BackHandler { controls = null }
@@ -234,6 +236,7 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                         if (random && seed.isBlank()) error = "Escribe una semilla positiva."
                         else picker.launch(arrayOf("*/*"))
                     })
+                    add(MenuOption("3DS Y SWITCH", "consoles") { consoles = true })
                     for (platform in listOf("gb", "gba", "nds")) {
                         add(MenuOption("DISEÑO · ${platform.uppercase()}", platform) { controls = platform })
                     }

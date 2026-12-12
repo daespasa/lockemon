@@ -2,12 +2,14 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="lockemon_sessions.xml" />
+        <exclude domain="sharedpref" path="console_documents.xml" />
         <exclude domain="database" path="." />
         <exclude domain="file" path="roms/" />
         <exclude domain="file" path="saves/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="lockemon_sessions.xml" />
+        <exclude domain="sharedpref" path="console_documents.xml" />
         <exclude domain="database" path="." />
         <exclude domain="file" path="roms/" />
         <exclude domain="file" path="saves/" />

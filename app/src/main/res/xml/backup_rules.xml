@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="sharedpref" path="lockemon_sessions.xml" />
+    <exclude domain="sharedpref" path="console_documents.xml" />
     <exclude domain="database" path="." />
     <exclude domain="file" path="roms/" />
     <exclude domain="file" path="saves/" />

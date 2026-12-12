@@ -58,6 +58,22 @@ class ExternalEmulatorsTest {
         assertNull(emulators.target("dev.example.removed"))
     }
 
+    @Test fun grantsOnlyTheSelectedDocumentToItsExplicitHandler() {
+        val uri = Uri.parse("content://test.documents/42")
+        register(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/octet-stream").setPackage(packageName))
+        val target = assertNotNull(emulators.target(packageName, uri))
+        val intent = emulators.documentIntent(target, uri)
+        assertEquals(component, intent.component)
+        assertEquals(uri, intent.data)
+        assertEquals(1, intent.clipData?.itemCount)
+        assertEquals(uri, intent.clipData?.getItemAt(0)?.uri)
+        assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK.inv())
+        val fallback = emulators.documentIntent(ExternalEmulators.Target(component), uri)
+        assertNull(fallback.clipData)
+        assertNull(fallback.data)
+        assertEquals(0, fallback.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+
     private fun register(intent: Intent) {
         val app = ApplicationInfo().apply { packageName = this@ExternalEmulatorsTest.packageName }
         val activity = ActivityInfo().apply {

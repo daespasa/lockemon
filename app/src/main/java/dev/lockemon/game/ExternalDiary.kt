@@ -31,11 +31,11 @@ private fun Announcement(message: String) {
 }
 
 @Composable
-internal fun ExternalDiary(exit: () -> Unit) {
+internal fun ExternalDiary(document: ConsoleDocument? = null, exit: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val prefs = remember { context.getSharedPreferences("external_diaries", Context.MODE_PRIVATE) }
-    var gen by rememberSaveable { mutableIntStateOf(8) }
-    var title by rememberSaveable { mutableStateOf("") }
+    var gen by rememberSaveable { mutableIntStateOf(document?.generation?.minus(1) ?: 8) }
+    var title by rememberSaveable { mutableStateOf(document?.title.orEmpty()) }
     var seed by rememberSaveable { mutableStateOf(kotlin.random.Random.nextInt(1, Int.MAX_VALUE).toString()) }
     var active by rememberSaveable { mutableStateOf<String?>(null) }
     var error by rememberSaveable { mutableStateOf("") }

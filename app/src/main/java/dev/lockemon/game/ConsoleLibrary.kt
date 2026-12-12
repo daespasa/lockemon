@@ -1,0 +1,169 @@
+package dev.lockemon.game
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+import dev.lockemon.ui.ajustes.EmulatorPicker
+import dev.lockemon.ui.gba.*
+import kotlinx.coroutines.*
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+private const val READ = Intent.FLAG_GRANT_READ_URI_PERMISSION
+
+private fun Context.inspect(uri: Uri): ConsoleDocument {
+    require(uri.scheme == "content" && !uri.authority.isNullOrBlank() && uri.authority != "$packageName.roms")
+    val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+    val (name, size) = requireNotNull(contentResolver.query(uri, columns, null, null, null)).use {
+        require(it.moveToFirst())
+        val name = requireNotNull(it.getString(0))
+        require(name.length in 1..255 && name.none { c -> c.isISOControl() || c in '\u202a'..'\u202e' })
+        name to if (it.isNull(1)) null else it.getLong(1).takeIf { n -> n >= 0 }
+    }
+    return requireNotNull(contentResolver.openInputStream(uri)).use { inspectConsole(uri.toString(), name, size, it) }
+}
+
+@Composable
+internal fun ConsoleLibrary(exit: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val prefs = remember { context.getSharedPreferences("console_documents", Context.MODE_PRIVATE) }
+    val bridge = remember { ExternalEmulators(context) }
+    val scope = rememberCoroutineScope()
+    var documents by remember {
+        mutableStateOf(Json.decodeFromString<List<ConsoleDocument>>(prefs.getString("library", null) ?: "[]"))
+    }
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var diary by rememberSaveable { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val current = documents.find { it.uri == selected }
+    val uri = current?.let { Uri.parse(it.uri) }
+    var destination by remember(current) { mutableStateOf(current?.let { prefs.getString(it.platform, null) }) }
+    fun save(items: List<ConsoleDocument>) {
+        prefs.edit().putString("library", Json.encodeToString(items)).apply()
+        documents = items
+    }
+    fun perform(message: String, operation: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        error = ""
+        scope.launch {
+            try {
+                operation()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                error = message
+            } finally {
+                busy = false
+            }
+        }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { result ->
+        if (result != null) perform("Comprueba el formato y elige un archivo local que permita conservar el acceso.") {
+            val item = withContext(Dispatchers.IO) { context.inspect(result) }
+            context.contentResolver.takePersistableUriPermission(result, READ)
+            save(listOf(item) + documents.filterNot { it.uri == item.uri })
+            selected = item.uri
+        }
+    }
+    if (current != null && uri != null && choosing) {
+        EmulatorPicker(destination, {
+            prefs.edit().putString(current.platform, it).apply()
+            destination = it
+            choosing = false
+            error = ""
+        }, uri) { choosing = false }
+        return
+    }
+    if (current != null && diary) {
+        ExternalDiary(current) { diary = false }
+        return
+    }
+    fun back() {
+        if (busy) return
+        error = ""
+        if (current == null) exit() else selected = null
+    }
+    BackHandler { back() }
+    key(current) {
+        Column(Modifier.fillMaxSize().background(GbaMenuSky).safeDrawingPadding()
+            .verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (current == null || uri == null) {
+                TabCard("3DS Y SWITCH", Section.TORNEOS.color, Modifier.fillMaxWidth()) {
+                    Text("Vincula sin copiar. Juega y guarda en tu emulador Android. El diario y sus sorteos se quedan aquí.", style = gbaText())
+                    Text("3DS · CIA, 3DS, CCI, CXI\nSwitch · NSP, NSZ, XCI", style = gbaText())
+                }
+                RoomAction("VINCULAR ARCHIVO", "link", { picker.launch(arrayOf("*/*")) },
+                    Modifier.fillMaxWidth(), enabled = !busy && documents.size < 32)
+                if (documents.size >= 32) Text("Desvincula un archivo para añadir otro.", style = gbaText())
+                documents.forEach { item ->
+                    RoomAction(item.name, item.uri, { selected = item.uri; error = "" }, Modifier.fillMaxWidth(),
+                        detail = "${item.platform} · ${item.kind}", enabled = !busy)
+                }
+            } else {
+                val pkg = destination
+                val target by produceState<ExternalEmulators.Target?>(null, pkg, choosing) {
+                    value = pkg?.let { withContext(Dispatchers.IO) { bridge.target(it, uri) } }
+                }
+                TabCard("${current.platform} · ${current.kind}", Section.TORNEOS.color, Modifier.fillMaxWidth()) {
+                    Text(current.name, style = gbaText())
+                    if (current.extension == "cia") Text("Puede requerir instalación en el emulador.", style = gbaText())
+                    if (current.extension == "nsz") Text("Paquete comprimido. Comprueba si tu emulador admite NSZ.", style = gbaText())
+                    if (pkg != null) Text(pkg, style = gbaText())
+                    Text(when {
+                        pkg == null -> "Elige un emulador instalado para ${current.platform}."
+                        target == null -> "Destino no disponible. Elige otra app."
+                        target?.opensRom == true -> "Al abrir, esta app recibirá acceso de lectura al archivo."
+                        else -> "Se abrirá la app sin el archivo. Selecciónalo allí."
+                    }, style = gbaText())
+                }
+                val handler = target
+                if (handler != null && handler.component.packageName == pkg) {
+                    RoomAction(if (handler.opensRom) "ABRIR ARCHIVO" else "ABRIR EMULADOR", "launch", {
+                        perform("No se pudo abrir. Vuelve a vincular el archivo o cambia de emulador.") {
+                            if (handler.opensRom) require(withContext(Dispatchers.IO) { context.inspect(uri) } == current)
+                            context.startActivity(bridge.documentIntent(handler, uri))
+                        }
+                    }, Modifier.fillMaxWidth(), tone = Section.TORNEOS.color, enabled = !busy)
+                }
+                RoomAction(if (pkg == null) "ELEGIR EMULADOR" else "CAMBIAR EMULADOR", "pick", { choosing = true },
+                    Modifier.fillMaxWidth(), enabled = !busy)
+                if (current.kind !in listOf("Actualización", "DLC")) {
+                    RoomAction("DIARIO Y SORTEO", "diary", { diary = true }, Modifier.fillMaxWidth(), enabled = !busy)
+                }
+                RoomAction("DESVINCULAR", "forget", {
+                    perform("No se pudo retirar el permiso de lectura.") {
+                        val resolver = context.contentResolver
+                        if (resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }) {
+                            resolver.releasePersistableUriPermission(uri, READ)
+                        }
+                        save(documents - current)
+                        selected = null
+                    }
+                }, Modifier.fillMaxWidth(), detail = "Conserva el archivo y el diario", enabled = !busy)
+            }
+            if (busy || error.isNotBlank()) GbaWindow {
+                Text(if (busy) "Comprobando…" else error,
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = gbaText())
+            }
+            RoomAction("VOLVER", "back", ::back, Modifier.fillMaxWidth(), enabled = !busy)
+        }
+    }
+}
