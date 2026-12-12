@@ -81,7 +81,9 @@ test("roadmap features are not advertised as available", async ({ page }) => {
   await expect(roadmap.locator(".roadmap")).toContainText("no emula esos juegos");
   await expect(roadmap.locator(".roadmap")).toContainText("3DS y Switch.");
   await expect(roadmap.locator(".roadmap")).toContainText("elegir un emulador Android por consola");
-  await expect(roadmap.locator(".roadmap")).toContainText("Torneos por rondas.");
+  await expect(roadmap.locator(".roadmap")).toContainText("Nueva vista de torneos.");
+  await expect(roadmap.locator(".beta-highlights")).not.toContainText("Nueva vista de torneos.");
+  await expect(roadmap.locator(".beta-highlights")).not.toContainText("3DS y Switch.");
   await expect(roadmap.locator(".beta-highlights")).not.toContainText("Juego local sin cuenta");
   await expect(roadmap.locator(".roadmap")).toContainText("aún no están en el APK");
   await expect(roadmap.locator(".beta-highlights")).not.toContainText("Editor de consola");
