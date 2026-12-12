@@ -1,5 +1,7 @@
 package dev.lockemon.game
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
@@ -125,6 +127,30 @@ class ConsoleEditorTest {
         compose.runOnIdle {
             assertEquals(setOf(right to false, Part.A.button!! to false), events.takeLast(2).toSet())
         }
+    }
+
+    @Test fun editorBlocksEmptySpaceWithoutSendingKeysOrPen() {
+        var touches = 0
+        var editing by mutableStateOf(true)
+        compose.setContent {
+            Box(Modifier.size(360.dp, 640.dp)) {
+                Box(Modifier.fillMaxSize().clickable { touches++ })
+                if (editing) PlayerConsole(true, true, {}, {}, { _, _ -> touches++ },
+                    { touches++ }, { touches++ }, {}, { touches++ }) {
+                    Box(Modifier.fillMaxSize().clickable { touches++ })
+                }
+            }
+        }
+        fun tapMargin() = compose.onRoot().performTouchInput { click(Offset(3f, 3f)) }
+        tapMargin()
+        compose.onNodeWithText("Rejilla no").performScrollTo().performClick()
+        tapMargin()
+        compose.runOnIdle {
+            assertEquals(0, touches)
+            editing = false
+        }
+        tapMargin()
+        compose.runOnIdle { assertEquals(1, touches) }
     }
 
     @Test fun draggingAButtonIsASingleUndoableChange() {
