@@ -28,3 +28,7 @@ Distinguir disponibilidad en la beta publicada de las novedades en pruebas local
 ## Revisión previa
 
 El editor comparte cálculo entre dibujo y toque. El diseño de fábrica no depende de migraciones. Se descarta almacenar píxeles absolutos o introducir una segunda sesión de emulación. La selección de perfiles debe ser reversible y no cambiar datos de sala. Para G se valida el original antes de ejecutar el motor y se conserva la identidad de la receta al reabrir. Una entrada en el catálogo por sí sola no acredita compatibilidad.
+
+## G3–5 · Reapertura y recuperación de espacio
+
+La segunda apertura de una receta individual con copia íntegra debe ejecutar ZX cero veces. Una copia dañada o perdida obliga a regenerar. El índice local vincula jugador, sala, semilla derivada y receta. Validar formato, tamaño y digest antes de confiar en una entrada. Mantener el rechazo de origen igual a destino en v3 y permitir reabrir v2 cuando ZX no generaba diferencias. Se cuentan ejecuciones con una salida sintética, sin estimar el tiempo de una ROM comercial. La limpieza se limita a temporales propios del proceso anterior.

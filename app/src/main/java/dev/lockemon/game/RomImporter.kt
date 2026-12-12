@@ -14,6 +14,26 @@ import java.security.DigestInputStream
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+private val personalGeneration = Mutex()
+
+internal fun cleanOldImports(dir: File, before: Long) {
+    val temp = Regex("""(import--?[0-9]+[.]tmp|(random|zx-check|classic)--?[0-9]+[.](gb|gbc|gba|nds))""")
+    val folder = Regex("zx--?[0-9]+")
+    val shard = Regex("arm9[.]bin|NDS(File|Y9Entry)-[0-9]+")
+    for (entry in dir.listFiles().orEmpty()) {
+        if (entry.lastModified() >= before || Files.isSymbolicLink(entry.toPath())) continue
+        if (entry.isFile && temp.matches(entry.name)) entry.delete()
+        if (entry.isDirectory && folder.matches(entry.name)) {
+            for (file in entry.listFiles().orEmpty()) {
+                if (shard.matches(file.name) && file.isFile && file.lastModified() < before) file.delete()
+            }
+            entry.delete()
+        }
+    }
+}
 
 sealed interface ImportResult {
     data class Ok(val file: File, val gameCode: String) : ImportResult
@@ -56,6 +76,8 @@ class RomImporter internal constructor(
 
     suspend fun import(uri: Uri, expectedSha1: String?, legacyRoom: Boolean = false, platform: Platform? = null, local: Boolean = false): ImportResult = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, "roms").also { it.mkdirs() }
+        val processAge = android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
+        cleanOldImports(dir, System.currentTimeMillis() - maxOf(processAge, 86_400_000L))
         val tmp = File.createTempFile("import-", ".tmp", dir)
         try {
             val digest = MessageDigest.getInstance("SHA-1")
@@ -143,6 +165,31 @@ class RomImporter internal constructor(
         base: File, options: RoomRandomizer, expected: String? = null, playerKey: String? = null,
     ): File = withContext(Dispatchers.IO) {
         val code = verifySource(base, options)
+        val file = cachedPersonal(base, options, playerKey) {
+            generate(base, options, playerKey, code, expected)
+        }
+        require(expected == null || expected == file.nameWithoutExtension) { "La ROM generada difiere de la ROM de la sala." }
+        file
+    }
+
+    internal suspend fun cachedPersonal(
+        base: File, options: RoomRandomizer, playerKey: String?, generate: () -> File,
+    ): File {
+        if (!options.personal || options.version != 3) return generate()
+        return personalGeneration.withLock {
+            val prefs = context.getSharedPreferences("personal_zx_461", Context.MODE_PRIVATE)
+            val key = "${options.recipeHash()}:${options.seedFor(playerKey)}:${base.extension}"
+            val hash = prefs.getString(key, null)
+            if (hash != null && hash != options.originalHash() && hash.matches(Regex("[a-f0-9]{40}"))) {
+                val cached = File(base.parentFile, "$hash.${base.extension}")
+                val max = (if (base.extension == "nds") 512L else 32L) * 1024 * 1024
+                if (cached.isFile && cached.length() in 512L..max && sha1(cached) == hash) return@withLock cached
+            }
+            generate().also { prefs.edit().putString(key, it.nameWithoutExtension).apply() }
+        }
+    }
+
+    private fun generate(base: File, options: RoomRandomizer, playerKey: String?, code: String, expected: String?): File {
         val tmp = File.createTempFile("random-", ".${base.extension}", base.parentFile)
         try {
             when (options.version) {
@@ -158,11 +205,12 @@ class RomImporter internal constructor(
                 else -> throw IllegalArgumentException("Actualiza Lockemon para jugar esta sala randomizada.")
             }
             val hash = sha1(tmp)
+            if (hash == options.originalHash() && options.version == 2 && options.personal) return base
             require(hash != options.originalHash()) { "Elige al menos un cambio compatible con esta edición." }
             require(expected == null || expected == hash) { "La ROM generada difiere de la ROM de la sala." }
             val file = File(base.parentFile, "$hash.${base.extension}")
             Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            file
+            return file
         } finally {
             tmp.delete()
         }
