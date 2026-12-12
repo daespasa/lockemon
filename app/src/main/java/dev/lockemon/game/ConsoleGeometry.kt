@@ -70,7 +70,14 @@ internal fun ConsoleDesign.arrange(
         Part.SCREEN -> 80f
         else -> 44f * maxOf(1f, ratio)
     }
-    val initial = if (ds && id == Part.SCREEN && display != Display.STACK) maxW else rect.width
+    val dsScreen = ds && id == Part.SCREEN
+    val initial = if (dsScreen) minOf(rect.width, rect.height * ratio) else rect.width
+    // Older layouts stored a centered placement automatically on every mode change.
+    val legacyCenter = dsScreen && display != Display.STACK && p == Placement(.5f, .5f)
+    if (dsScreen && (p == Placement() || legacyCenter)) {
+        val size = Size(initial, initial / ratio)
+        return@mapValues Rect(rect.center - Offset(size.width / 2, size.height / 2), size)
+    }
     val width = (initial * p.scale).coerceIn(minOf(minW, maxW), maxW)
     val size = Size(width, width / ratio.coerceAtLeast(.001f))
     val x = p.x?.times(space.width) ?: rect.center.x

@@ -55,6 +55,27 @@ class ConsoleEditorTest {
         }
     }
 
+    @Test fun changingDsDisplayKeepsTheGameAboveTheControlsUntilExplicitZoom() {
+        for (size in listOf(Size(320f, 616f), Size(640f, 320f))) {
+            val base = classicParts(true, size.width, size.height, 1f, ButtonSize.M)
+            val reserved = base.getValue(Part.SCREEN)
+            for (mode in Display.entries) {
+                val design = ConsoleDesign(display = mode)
+                val screen = design.arrange(base, size, 1f, true).getValue(Part.SCREEN)
+                assertEquals(mode.ratio, screen.width / screen.height, .001f)
+                assertEquals(reserved.center.x, screen.center.x, .01f)
+                assertEquals(reserved.center.y, screen.center.y, .01f)
+                assertTrue(screen.width <= reserved.width + .01f && screen.height <= reserved.height + .01f)
+                if (mode == Display.REVERSE) {
+                    val legacy = design.change(Part.SCREEN, Placement(.5f, .5f))
+                    assertEquals(screen, legacy.arrange(base, size, 1f, true).getValue(Part.SCREEN))
+                }
+                val zoom = design.change(Part.SCREEN, Placement(.5f, .5f, 10f))
+                assertTrue(zoom.arrange(base, size, 1f, true).getValue(Part.SCREEN).width > screen.width)
+            }
+        }
+    }
+
     @Test fun styleAlonePreservesSmallPad() {
         val base = classicParts(false, 360f, 640f, 1f, ButtonSize.S)
         assertEquals(base, ConsoleDesign(theme = 1).arrange(base, Size(360f, 640f), 1f, false))

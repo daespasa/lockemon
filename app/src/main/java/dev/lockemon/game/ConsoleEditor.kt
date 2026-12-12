@@ -201,7 +201,7 @@ internal fun ConsoleEditor(
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 if (ds) item(design.display.title) {
                     edit(design.copy(display = Display.entries[(design.display.ordinal + 1) % Display.entries.size])
-                        .change(Part.SCREEN, Placement(.5f, .5f)))
+                        .change(Part.SCREEN, Placement()))
                 }
                 item("Deshacer") { if (history.isNotEmpty()) { redo.add(draft); draft = history.removeAt(history.lastIndex) } }
                 item("Rehacer") { if (redo.isNotEmpty()) { history.add(draft); draft = redo.removeAt(redo.lastIndex) } }

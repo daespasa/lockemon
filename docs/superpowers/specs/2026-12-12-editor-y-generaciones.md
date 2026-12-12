@@ -36,3 +36,7 @@ La segunda apertura de una receta individual con copia íntegra debe ejecutar ZX
 ## E3 · Joystick táctil
 
 Al pulsar la palanca, reservar ese dedo hasta soltarlo. Seguir su dirección fuera del círculo, limitar el desplazamiento del pomo y permitir A/B o lápiz con otro dedo. Centrar y liberar al cancelar. Mantener zona muerta y diagonales de la cruceta, etiquetas direccionales en español y velocidad actual accesible. Verificar con eventos táctiles, incluida la salida del control.
+
+## E4 · Distribución de DS tras cambiar de modo
+
+En la prueba de Negra 2 con las pantallas invertidas a 320 × 640, la opción centraba la superficie sobre los controles. Usar el espacio de pantalla de fábrica para las seis disposiciones, mantener la proporción y respetar los desplazamientos y el zoom posteriores del jugador. Reconocer el centrado automático de la primera versión en perfiles invertidos. Verificar límites en vertical y horizontal, inversión sin solapamiento y maximización explícita.
