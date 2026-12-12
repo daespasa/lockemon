@@ -28,3 +28,7 @@ Poder alternar entre los últimos doce juegos locales sin volver al selector de 
 Ofrecer Equilibrado, Completo y Caos total para GBA y DS. Para GB y GBC mantener iniciales y encuentros en Equilibrado, sumar entrenadores en Completo y liberar fuerza de encuentros y tipos en Caos total. Cada opción debe producir una configuración ZX diferente. No aplicar opciones exclusivas de generaciones posteriores. Probar selector, persistencia, duplicados y opciones serializadas.
 
 Al retirar una variante de recientes, retirar su etiqueta de preferencias. Las copias por huella se comparten con salas y pueden ser originales de otra receta. El historial no tiene autoridad para borrarlas automáticamente. La gestión del espacio pendiente debe identificar referencias de sala, conservar guardados y ofrecer una selección explícita por tamaño.
+
+## Comprobación opcional con una ROM propia
+
+Usar la misma entrada de importación que la app, fuera de las salas y sin enviar ficheros. Para cada perfil local y una edición del catálogo, comparar dos generaciones con la misma semilla y otra distinta. Verificar de nuevo el original y las salidas por huella con lectura en bloques. Marcar la prueba como omitida si no se proporciona un fichero. No inferir arranque ni jugabilidad del éxito de esta prueba.

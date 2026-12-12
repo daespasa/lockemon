@@ -93,9 +93,11 @@ Crea una cuenta y una sala con tu ROM de Esmeralda y comparte el código con el 
 ## Pruebas
 
 ```bash
-./gradlew :core-gen3:test :app:testDebugUnitTest
+./gradlew :core-gen3:test :core-nds:test :app:testDebugUnitTest
 LOCKEMON_API=http://127.0.0.1:8090 python3 -m unittest discover -s server/tests
 ```
+
+Para comprobar los tres perfiles de ZX con un volcado original propio de GB, GBC, GBA o DS sin cifrar, usa `LOCKEMON_TEST_LOCAL_ROM=/ruta/al/juego ./gradlew :app:testDebugUnitTest --tests "*LocalRomTest" --rerun-tasks`. Cada perfil se genera tres veces y se comparan las huellas. Es una prueba local de reproducción de semillas. El arranque y el guardado requieren una prueba aparte en Android.
 
 Las pruebas del servidor crean y borran registros: ejecútalas contra una instancia local. La prueba de `core-gen3` con una partida real se activa con `LOCKEMON_TEST_SAVE=/ruta/a/partida.sav`. El [procedimiento de rendimiento](docs/perf/fase-1.md) explica cómo medir en un móvil físico.
 
