@@ -53,4 +53,51 @@ class PaldeaModTest {
         reject(source.copyOf().also { data -> slots.forEach { data[it] = 5 } })
         reject(source.copyOf(4 * 1024 * 1024 + 1))
     }
+
+    @Test fun exportNamesDifferAndFingerprintIdentifiesInputNotSeed() {
+        val first = PaldeaMod.create(source.inputStream(), 47)
+        assertEquals("Paldea-Lockemon-47.bin", first.filename)
+        assertEquals("4c69dfd38c8f25ee", first.fingerprint)
+        assertEquals(first.fingerprint, PaldeaMod.create(source.inputStream(), 48).fingerprint)
+        assertNotEquals(first.fingerprint, PaldeaMod.create(patch(47).inputStream(), 47).fingerprint)
+    }
+
+    @Test fun keepsSpecialRowsAndSeparatesScarletAndViolet() {
+        // Independent FlatBuffers fixture with water, gender, form, story, band and level exclusions.
+        val input = Base64.getDecoder().decode(
+            "DAAAAAAABgAIAAQABgAAAAQAAAARAAAAwAQAAFgEAAAsBAAAAAQAANQDAACoAwAAeAMAABADAACoAgAAfAIAABQC" +
+            "AACsAQAARAEAABQBAACkAAAANAAAAAQAAAA6////AAAAAQAAAAC4BAAAxAQAAMAEAAC8BAAAsAQAAAAAGACIBAAA" +
+            "BgAVANL///8AAAABAAAAAIwEAACYBAAAlAQAAJAEAACEBAAAAAAXAFwEAAAAAAYAFAA+AC4ALAAAAAAAKgAiAAAA" +
+            "AAAAAAAAAAAAAAAAAAAAABwAGAAAAAAABwAMABQAAAAAAAAAAAAAAAAAEAAkAD4AAAAAAAABAAAAACAEAAAsBAAA" +
+            "KAQAACQEAAAYBAAAAAAWAPwDAAAAAAYAEwA+ACwAKgAAAAAAKAAiAAAAAAAAAAAAAAAAAAAAAAAAABwAGAAAAAAA" +
+            "BwAMABQAAAAAAAAAAAAAAAAAEAAkAD4AAAAAAAABAAAAALQDAADAAwAAvAMAALgDAACsAwAAAAAVAJADAAAGABIA" +
+            "8Pz//wAAAAEAAAAAiAMAAJQDAACQAwAAjAMAAIADAAAAABQAWgARADwAKAAmAAAAAAAkACAAAAAAAAAAAAAAAAAA" +
+            "AAAAAAAAHAAYAAAAAAAHAAwAFAAAAAAAIgAAAAAAAAAQADwAAAAAAAABAAAAACQDAAAwAwAALAMAACgDAAAcAwAA" +
+            "EwABAAYAEAA8ACgAJgAAAAAAJAAgAAAAAAAAAAAAAAAAAAAAAAAAABwAGAAAAAAABwAMABQAAAAiAAAAAAAAAAAA" +
+            "EAA8AAAAAAAAAQAAAADAAgAAzAIAAMgCAADEAgAAuAIAABIAAQAGAA8APAAoACYAAAAAACQAIAAAAAAAAAAAAAAA" +
+            "AAAAAAAAAAAcABgAAAAAAAcADAAUACIAAAAAAAAAAAAAABAAPAAAAAAAAAEAAAAAXAIAAGgCAABkAgAAYAIAAFQC" +
+            "AAARAAEABgAOAET+//8AAAABAAAAADQCAABAAgAANAIAADgCAAAsAgAAAAAQAAYADQA8ACgAJgAAACMAJAAgAAAA" +
+            "AAAAAAAAAAAAAAAAAAAAABwAGAAAAAAABwAMABQAAAAAAAAAAAAAAAAAEAA8AAAAAAAAAQAAAADQAQAA3AEAANgB" +
+            "AADUAQAAyAEAAA8AAAEGAAwAPAAsACoADAAAACgAJgAAAAAAAAAAAAAAAAAAAAAAAAAgABwAAAAAAAcAEAAYAAAA" +
+            "AAAAAAAAAAAAABQAPAAAAAAAAAEAAAAAAgAAAGgBAAB0AQAAcAEAAGwBAABgAQAAAAAOAAYACwA4////AAAAAAEA" +
+            "AABAAQAATAEAAEgBAABEAQAAOAEAAAAADQAGAAoAYP///wAAAAEAAAAAGAEAACQBAAAgAQAAHAEAABABAAAAAAwA" +
+            "BgAJAIj///8AAAABAAAAAPAAAAD8AAAA+AAAAPQAAADoAAAAAAALAAYACACw////AAAAAQAAAADIAAAA1AAAANAA" +
+            "AADMAAAAwAAAAAAACgAGAAcA2P///wAAAAEAAAAAoAAAAKwAAACoAAAApAAAAJgAAAAAAAkABgAGADwAKAAmAAAA" +
+            "AAAkACIAAAAAAAAAAAAAAAAAAAAAAAAAHAAYAAAAAAAHAAwAFAAAAAAAAAAAAAAAAAAQADwAAAAAAAABAAAAADwA" +
+            "AABIAAAARAAAAEAAAAA0AAAAAAAIAAYABQAIAAYAAAAFAAgAAAAAAQYABgAFAAYAAAAAAQYACAAHAAYAAAAAAAAB" +
+            "AQAAADEAAAAAAAAAAAAAAA=="
+        )
+        val offsets = listOf(1278, 1178, 1138, 1098, 1058, 1018, 978, 874, 774, 734, 634, 534, 434, 394, 288, 180, 134)
+        repeat(10) { index ->
+            val output = ByteArrayOutputStream()
+            PaldeaMod.create(input.inputStream(), index + 1).export(output)
+            val bytes = output.toByteArray()
+            val species = offsets.map { bytes[it].toInt() }
+            assertEquals((5..9).toList(), species.take(5).sorted())
+            assertEquals((10..17).toList(), species.subList(5, 13))
+            assertEquals(listOf(19, 18, 21, 20), species.takeLast(4))
+            offsets.forEach { bytes[it] = input[it] }
+            assertContentEquals(input, bytes)
+        }
+    }
 }
