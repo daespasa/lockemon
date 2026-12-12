@@ -74,6 +74,8 @@ test("roadmap features are not advertised as available", async ({ page }) => {
   await expect(roadmap.locator(".roadmap")).toContainText("Editor de consola");
   await expect(roadmap.locator(".roadmap")).toContainText("Juego local sin cuenta");
   await expect(roadmap.locator(".roadmap")).toContainText("generaciones I a V");
+  await expect(roadmap.locator(".roadmap")).toContainText("generaciones I a IX");
+  await expect(roadmap.locator(".roadmap")).toContainText("no emula esos juegos");
   await expect(roadmap.locator(".beta-highlights")).not.toContainText("Juego local sin cuenta");
   await expect(roadmap.locator(".roadmap")).toContainText("aún no están en el APK");
   await expect(roadmap.locator(".beta-highlights")).not.toContainText("Editor de consola");
