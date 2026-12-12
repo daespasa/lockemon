@@ -44,14 +44,18 @@ internal fun TournamentsScreen(
     var playing by remember(room) { mutableStateOf<TournamentMatch?>(null) }
     val scope = rememberCoroutineScope()
     val color = Section.TORNEOS.color
-    val formats = mapOf("libre" to "LIBRE", "level_cap" to "LÍMITE DE NIVEL", "no_legendaries" to "SIN LEGENDARIOS")
+    var creating by remember(room) { mutableStateOf(false) }
+    var revision by remember(room) { mutableIntStateOf(0) }
+    var offline by remember(room) { mutableStateOf(false) }
     fun act(operation: suspend () -> Unit) {
         if (busy) return
+        revision++
         busy = true
         scope.launch {
             try {
                 operation()
                 board = repository.board(room)
+                offline = false
                 error = null
             } catch (e: CancellationException) {
                 throw e
@@ -66,12 +70,16 @@ internal fun TournamentsScreen(
         while (true) {
             if (!busy) {
                 try {
+                    val before = revision
                     val updated = repository.board(room)
-                    if (!busy) board = updated
+                    if (!busy && before == revision) {
+                        board = updated
+                        offline = false
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    if (board == null) error = (e as? PocketBaseException)?.serverMessage ?: e.localizedMessage ?: "No se pudieron cargar los torneos"
+                    offline = true
                 }
             }
             delay(3_000)
@@ -101,72 +109,55 @@ internal fun TournamentsScreen(
     Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         error?.let { Text(it, style = gbaText()) }
-        if (admin) TabCard("NUEVO TORNEO", color, Modifier.fillMaxWidth()) {
-            GbaTextField(value = name, onValueChange = { name = it.take(80) }, placeholder = "Nombre", contentDescription = "Nombre del torneo")
-            TournamentAction(formats.getValue(format), color, {
-                val choices = formats.keys.toList()
-                format = choices[(choices.indexOf(format) + 1) % choices.size]
-            })
-            if (name.isNotBlank() && !busy) TournamentAction("CREAR TORNEO", color, {
-                act { repository.create(room, name, format); name = "" }
-            })
-        }
-        if (onCopyTeam != null) TournamentAction("COPIAR EQUIPO SHOWDOWN", color, onCopyTeam)
+        if (offline) Text("Sin conexión al torneo. Reintentando…", style = gbaText())
         val current = board
-        if (current == null && error == null) Text("Cargando torneos…", style = gbaText())
-        if (current?.tournaments?.isEmpty() == true) Text("Todavía no hay torneos.", style = gbaText())
-        current?.tournaments?.forEach { tournament ->
-            val entries = current.entries.filter { it.tournament == tournament.id }
-            val joined = entries.any { it.user == user }
-            TabCard(tournament.name, color, Modifier.fillMaxWidth()) {
-                Text(formats[tournament.format].orEmpty(), style = gbaText())
-                if (tournament.winner.isNotEmpty()) Text("Ganador: ${display(tournament.winner)}", style = gbaText())
-                if (tournament.status == "open") {
-                    Text("Inscritos: ${entries.size}", style = gbaText())
-                    if (!busy) TournamentAction(if (joined) "SALIR DEL TORNEO" else "INSCRIBIRME", color, {
-                        act { repository.entry(tournament.id, !joined) }
-                    })
-                    if (admin && entries.size >= 2 && !busy) TournamentAction("SORTEAR CUADRO", color, {
-                        act { repository.draw(tournament.id) }
-                    })
+        if (current == null && !offline) Text("Cargando torneos…", style = gbaText())
+        if (current?.tournaments?.isEmpty() == true) {
+            TabCard("PISTA LIBRE", color, Modifier.fillMaxWidth()) {
+                Text(if (admin) "Crea un torneo e invita a tu sala." else "Cuando se abra la inscripción podrás apuntarte aquí.", style = gbaText())
+            }
+        }
+        if (current != null) {
+            val matches = current.matches.groupBy { it.tournament }
+            val entrants = current.entries.groupBy({ it.tournament }, { it.user })
+            current.tournaments.sortedBy { cup ->
+                when {
+                    matches[cup.id].orEmpty().any { it.upNext(user) } -> 0
+                    cup.status == "finished" -> 2
+                    else -> 1
                 }
-                current.matches.filter { it.tournament == tournament.id }.forEach { match ->
-                    Text("Ronda ${match.round} · ${display(match.first)} / ${display(match.second)}", style = gbaText())
-                    if (match.winner.isNotEmpty()) {
-                        val label = if (match.status == "confirmed") "Ganador" else "Resultado propuesto"
-                        Text("$label: ${display(match.winner)}", style = gbaText())
-                    }
-                    val participants = listOf(match.first, match.second)
-                    if (participants.none { it.isEmpty() }) {
-                        TournamentAction(
-                            if (match.status == "pending" && user in participants) "COMBATIR" else "VER COMBATE",
-                            color, { playing = match },
-                        )
-                    }
-                    if (!busy && match.status != "confirmed" && participants.none { it.isEmpty() } &&
-                        (admin || (!match.native && user in participants))) {
-                        if (match.status == "pending" || admin) participants.forEach { winner ->
-                            TournamentAction(
-                                if (match.native) "RESOLVER: ${display(winner)}" else "VICTORIA: ${display(winner)}", color, {
-                                    if (match.native) arbitration = match to winner
-                                    else act { repository.result(match.id, winner) }
-                                },
-                            )
-                        }
-                        if (match.status == "reported" && !admin && match.reportedBy != user) {
-                            TournamentAction("CONFIRMAR RESULTADO", color, {
-                                act { repository.result(match.id, match.winner) }
-                            })
-                        }
-                    }
+            }.forEach { cup ->
+                key(cup.id) {
+                    TournamentCard(cup, entrants[cup.id].orEmpty(), matches[cup.id].orEmpty(), user, admin, busy,
+                        ::display, { join -> act { repository.entry(cup.id, join) } }, { act { repository.draw(cup.id) } },
+                        { playing = it }, { match, winner ->
+                            if (match.native) arbitration = match to winner
+                            else act { repository.result(match.id, winner) }
+                        })
                 }
             }
+        }
+        if (onCopyTeam != null) TournamentAction("COPIAR EQUIPO SHOWDOWN", color, onCopyTeam)
+        if (admin && !creating) TournamentAction("NUEVO TORNEO", color) { creating = true }
+        if (admin && creating) TabCard("NUEVO TORNEO", color, Modifier.fillMaxWidth()) {
+            GbaTextField(value = name, onValueChange = { name = it.take(80) }, placeholder = "Nombre", contentDescription = "Nombre del torneo")
+            RoomAction(formats.getValue(format), "format", {
+                val choices = formats.keys.toList()
+                format = choices[(choices.indexOf(format) + 1) % choices.size]
+            }, Modifier.fillMaxWidth(), detail = "Pulsa para cambiar las reglas")
+            RoomAction("CREAR TORNEO", "create", {
+                act {
+                    repository.create(room, name.trim(), format)
+                    name = ""
+                    creating = false
+                }
+            }, Modifier.fillMaxWidth(), tone = color, enabled = !busy && name.isNotBlank())
+            RoomAction("CANCELAR", "cancel", { creating = false }, Modifier.fillMaxWidth(), enabled = !busy)
         }
     }
 }
 
-
 @Composable
 private fun TournamentAction(label: String, color: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
-    RoomAction(label, "tournament-$label", onClick, tone = color)
+    RoomAction(label, "tournament-$label", onClick, Modifier.fillMaxWidth(), tone = color)
 }
