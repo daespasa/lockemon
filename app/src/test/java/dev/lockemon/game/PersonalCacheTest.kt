@@ -30,6 +30,32 @@ class PersonalCacheTest {
         assertEquals(listOf(game, active, unknown), listOf(temp, piece, game, active, unknown).filter { it.exists() })
     }
 
+    @Test fun legacyPersonalNoOpReturnsVerifiedSourceOnReopen() = runBlocking {
+        val importer = RomImporter(RuntimeEnvironment.getApplication())
+        val options = RoomRandomizer(42, version = 2, seedMode = "personal", settings = "test")
+        val base = folder.newFile(options.originalHash() + ".gba")
+        var runs = 0
+        repeat(2) {
+            assertEquals(base, importer.cachedPersonal(base, options, "legacy:alice") { runs++; base })
+        }
+        assertEquals(1, runs)
+    }
+
+    @Test fun randomizeValidatesSourceBeforeUsingTheCache() = runBlocking {
+        val source = folder.newFile("original.gba").apply { writeBytes(ByteArray(1024)) }
+        val target = folder.newFile("target").apply { writeBytes(ByteArray(1024) { 1 }) }
+        fun hash(file: File) = MessageDigest.getInstance("SHA-1").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+        val cached = File(folder.root, hash(target) + ".gba")
+        target.copyTo(cached)
+        val options = RoomRandomizer(42, version = 3, seedMode = "personal", settings = "test", sourceSha1 = hash(source))
+        val importer = RomImporter(RuntimeEnvironment.getApplication(), mapOf(hash(source) to "BPRE"))
+        importer.cachedPersonal(source, options, "room:member") { cached }
+        assertEquals(cached, importer.randomize(source, options, playerKey = "room:member"))
+        source.writeBytes(ByteArray(1024) { 2 })
+        kotlin.test.assertFailsWith<IllegalArgumentException> { importer.randomize(source, options, playerKey = "room:member") }
+        Unit
+    }
+
     @Test fun reopenOnlyRegeneratesForDamagedOrDifferentInputs() = runBlocking {
         val importer = RomImporter(RuntimeEnvironment.getApplication())
         val base = folder.newFile("base.nds")

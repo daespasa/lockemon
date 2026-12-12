@@ -175,11 +175,13 @@ class RomImporter internal constructor(
     internal suspend fun cachedPersonal(
         base: File, options: RoomRandomizer, playerKey: String?, generate: () -> File,
     ): File {
-        if (!options.personal || options.version != 3) return generate()
+        if (!options.personal || options.version !in 2..3) return generate()
         return personalGeneration.withLock {
             val prefs = context.getSharedPreferences("personal_zx_461", Context.MODE_PRIVATE)
             val key = "${options.recipeHash()}:${options.seedFor(playerKey)}:${base.extension}"
             val hash = prefs.getString(key, null)
+            // verifySource has already checked the full base digest and length.
+            if (options.version == 2 && hash == options.originalHash()) return@withLock base
             if (hash != null && hash != options.originalHash() && hash.matches(Regex("[a-f0-9]{40}"))) {
                 val cached = File(base.parentFile, "$hash.${base.extension}")
                 val max = (if (base.extension == "nds") 512L else 32L) * 1024 * 1024

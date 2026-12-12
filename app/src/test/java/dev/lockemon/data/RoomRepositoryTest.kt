@@ -164,17 +164,19 @@ class RoomRepositoryTest {
     }
 
     @Test
-    fun joinsAdvertiseBothPlatformCapabilities() = runBlocking {
+    fun joinsAdvertisePlatformsAndZxSources() = runBlocking {
         assertEquals(roomId, repository.join("ABC123"))
         assertEquals(buildJsonObject {
             put("invite_code", "ABC123")
             put("gen3", true)
             put("nds", true)
+            put("zxSources", true)
         }, Json.parseToJsonElement(checkNotNull(joinBody)))
         assertEquals(roomId, repository.joinPublic(roomId))
         assertEquals(buildJsonObject {
             put("gen3", true)
             put("nds", true)
+            put("zxSources", true)
         }, Json.parseToJsonElement(checkNotNull(joinBody)))
     }
 
