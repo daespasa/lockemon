@@ -1,0 +1,55 @@
+package dev.lockemon.game
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import kotlin.test.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
+class ExternalRunTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun respectsAreasPartyLimitAndDeaths() {
+        var run = ExternalRun(123).record(" Lago ", "")
+        assertFailsWith<IllegalArgumentException> { run.record("lago", "Otro") }
+        repeat(7) { run = run.record("Ruta $it", "Miembro $it") }
+        assertEquals(Position.MISSED, run.encounters.first().place)
+        assertEquals(Position.BOX, run.encounters.last().place)
+        assertFailsWith<IllegalArgumentException> { run.move(7, Position.TEAM) }
+        run = run.move(1, Position.DEAD).move(7, Position.TEAM)
+        assertEquals(6, run.encounters.count { it.place == Position.TEAM })
+        assertFailsWith<IllegalArgumentException> { run.move(1, Position.BOX) }
+    }
+
+    @Test fun drawDoesNotConsumeAnEncounter() {
+        val run = ExternalRun(12)
+        val choice = run.draw("Zona 1", "Uno, Dos, Tres")
+        assertTrue(choice in listOf("Uno", "Dos", "Tres"))
+        assertEquals(choice, run.draw(" zona 1 ", "Uno,Dos,Tres,uno"))
+        assertTrue(run.encounters.isEmpty())
+        assertFailsWith<IllegalArgumentException> { run.draw("Ruta", "Uno, uno") }
+    }
+
+    @Test fun recordsAndReopensAGenerationNineRun() {
+        compose.setContent { LocalPlay({}, {}) }
+        fun tap(tag: String) = compose.onNodeWithTag("menu-$tag").performScrollTo().performClick()
+        tap("diary")
+        compose.onNodeWithContentDescription("Nombre de partida").performTextInput("Paldea")
+        tap("create-run")
+        compose.onNodeWithContentDescription("Zona").performTextInput("Costa")
+        compose.onNodeWithContentDescription("Captura o candidatos").performTextInput("Uno,Dos")
+        tap("draw")
+        tap("capture")
+        tap("dead-0")
+        compose.onNodeWithText("Costa · Cementerio").assertExists()
+        tap("undo")
+        tap("close-run")
+        tap("open-0")
+        compose.onNodeWithText("Costa · Equipo").performScrollTo().assertIsDisplayed()
+    }
+}

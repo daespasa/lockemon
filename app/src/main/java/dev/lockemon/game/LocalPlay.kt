@@ -86,6 +86,7 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
     var playing by rememberSaveable { mutableStateOf(false) }
     var controls by remember { mutableStateOf<String?>(null) }
     var settings by remember { mutableStateOf(false) }
+    var diary by rememberSaveable { mutableStateOf(false) }
     var bios by remember { mutableStateOf(false) }
     var random by rememberSaveable { mutableStateOf(false) }
     var seed by rememberSaveable { mutableStateOf((SecureRandom().nextInt(Int.MAX_VALUE - 1) + 1).toString()) }
@@ -116,6 +117,7 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
     val game = last
     val editor = controls
     when {
+        diary -> ExternalDiary { diary = false }
         editor != null -> {
             BackHandler { controls = null }
             PlayerConsole(editor == "nds", true, { controls = null }, change,
@@ -168,6 +170,7 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                     for (platform in listOf("gb", "gba", "nds")) {
                         add(MenuOption("DISEÑO · ${platform.uppercase()}", platform) { controls = platform })
                     }
+                    add(MenuOption("DIARIO EXTERNO", "diary") { diary = true })
                     add(MenuOption("BIOS DS", "bios") { bios = true })
                     add(MenuOption("VOLVER", "back", exit))
                 }, requestFocusOnStart = true)
