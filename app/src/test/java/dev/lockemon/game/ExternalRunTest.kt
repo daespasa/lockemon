@@ -37,7 +37,10 @@ class ExternalRunTest {
 
     @Test fun recordsAndReopensAGenerationNineRun() {
         compose.setContent { LocalPlay({}, {}) }
-        fun tap(tag: String) = compose.onNodeWithTag("menu-$tag").performScrollTo().performClick()
+        fun tap(tag: String) {
+            if (tag != "diary") compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("menu-$tag"))
+            compose.onNodeWithTag("menu-$tag").performScrollTo().performClick()
+        }
         tap("diary")
         compose.onNodeWithContentDescription("Nombre de partida").performTextInput("Paldea")
         tap("create-run")
@@ -50,6 +53,7 @@ class ExternalRunTest {
         tap("undo")
         tap("close-run")
         tap("open-0")
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Costa · Equipo"))
         compose.onNodeWithText("Costa · Equipo").performScrollTo().assertIsDisplayed()
     }
 }
