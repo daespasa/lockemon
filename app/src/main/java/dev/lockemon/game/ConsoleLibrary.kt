@@ -119,8 +119,18 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                 }
             } else {
                 val pkg = destination
-                val target by produceState<ExternalEmulators.Target?>(null, pkg, choosing) {
-                    value = pkg?.let { withContext(Dispatchers.IO) { bridge.target(it, uri) } }
+                var target by remember(pkg, uri) { mutableStateOf<ExternalEmulators.Target?>(null) }
+                var resolving by remember(pkg, uri) { mutableStateOf(pkg != null) }
+                LaunchedEffect(pkg, uri) {
+                    try {
+                        target = pkg?.let { withContext(Dispatchers.IO) { bridge.target(it, uri) } }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: RuntimeException) {
+                        error = "No se pudo consultar la app. Vuelve a elegir el emulador."
+                    } finally {
+                        resolving = false
+                    }
                 }
                 TabCard("${current.platform} · ${current.kind}", Section.TORNEOS.color, Modifier.fillMaxWidth()) {
                     Text(current.name, style = gbaText())
@@ -129,6 +139,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                     if (pkg != null) Text(pkg, style = gbaText())
                     Text(when {
                         pkg == null -> "Elige un emulador instalado para ${current.platform}."
+                        resolving -> "Buscando emulador…"
                         target == null -> "Destino no disponible. Elige otra app."
                         target?.opensRom == true -> "Al abrir, esta app recibirá acceso de lectura al archivo."
                         else -> "Se abrirá la app sin el archivo. Selecciónalo allí."
