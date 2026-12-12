@@ -127,6 +127,26 @@ class ConsoleEditorTest {
         }
     }
 
+    @Test fun draggingAButtonIsASingleUndoableChange() {
+        var options = GameOptions()
+        compose.setContent {
+            Box(Modifier.size(360.dp, 640.dp)) {
+                PlayerConsole(false, true, {}, { options = it(options) }, { _, _ -> }, {}, {}, {}, {}) {}
+            }
+        }
+        compose.onNodeWithText("Barra ↑").performClick()
+        val a = compose.onNodeWithText("A")
+        val start = a.fetchSemanticsNode().boundsInRoot.center
+        a.performTouchInput { swipe(center, center - Offset(60f, 60f)) }
+        val end = a.fetchSemanticsNode().boundsInRoot.center
+        assertTrue(end.x < start.x && end.y < start.y, "Inicio $start, final $end, barra " + compose.onNodeWithText("Guardar").fetchSemanticsNode().boundsInRoot)
+        compose.onNodeWithText("Deshacer").performClick()
+        assertEquals(start, a.fetchSemanticsNode().boundsInRoot.center)
+        compose.onNodeWithText("Rehacer").performClick()
+        compose.onNodeWithText("Guardar").performClick()
+        assertNotNull(options.consoles.profiles.values.single().current[Part.A].x)
+    }
+
     @Test fun draftCanBeReversedAndSavedWithoutReplacingTheSurface() {
         var options by mutableStateOf(GameOptions())
         var editing by mutableStateOf(true)

@@ -128,8 +128,11 @@ internal fun ConsoleEditor(
             "Importado"
         }
     }
-    Box(Modifier.fillMaxSize().background(bodies[design.theme].copy(alpha = .8f))
-        .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }) {
+    Box(Modifier.fillMaxSize().background(bodies[design.theme].copy(alpha = .8f))) {
+        // Block taps on the emulator behind empty space without intercepting drag gestures on the pieces.
+        Box(Modifier.matchParentSize().pointerInput(Unit) {
+            awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+        })
         if (grid) Canvas(Modifier.fillMaxSize()) {
             val step = 8.dp.toPx()
             for (x in 0..(size.width / step).toInt()) for (y in 0..(size.height / step).toInt())
