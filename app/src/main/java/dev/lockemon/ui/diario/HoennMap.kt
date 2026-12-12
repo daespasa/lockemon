@@ -61,8 +61,9 @@ private val GYMS = listOf("RUSTBORO_CITY", "DEWFORD_TOWN", "MAUVILLE_CITY", "LAV
 fun HoennMap(members: List<MemberView>, data: GameData, onPlayer: (MemberView) -> Unit, modifier: Modifier = Modifier,
              lastPositions: MutableMap<String, Pair<Float, Float>>? = null) {
     val assets = LocalContext.current.assets
-    val image by produceState<ImageBitmap?>(null, assets) {
-        value = withContext(Dispatchers.IO) {
+    var image by remember(assets) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(assets) {
+        image = withContext(Dispatchers.IO) {
             runCatching { assets.open("gamedata/sprites/hoenn.webp").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
         }
     }

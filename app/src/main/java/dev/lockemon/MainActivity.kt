@@ -35,6 +35,8 @@ class MainActivity : ComponentActivity() {
         codeFromLink(intent?.dataString)?.let { PendingInvite.code.value = it }
     }
 
+    // AndroidX restricts its override, but unhandled keys must follow Activity's normal dispatch.
+    @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent) = GamepadInput.onKey(event) || super.dispatchKeyEvent(event)
 
     override fun dispatchGenericMotionEvent(event: MotionEvent) =

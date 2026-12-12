@@ -104,7 +104,7 @@ fun ReglamentoScreen(
     val savedSlots = remember(initial, initialPreset) {
         initial?.roulette?.takeIf { it.isNotEmpty() } ?: initialPreset.defaultRoulette()
     }
-    var slotIds by rememberSaveable { mutableStateOf(ArrayList(savedSlots.map { it.prize })) }
+    var slotIds by rememberSaveable { mutableStateOf(savedSlots.map { it.prize }) }
     var weights by rememberSaveable { mutableStateOf(savedSlots.map { it.weight }.toIntArray()) }
 
     val initCaptures = initial?.captureRules ?: initialPreset.defaultCaptureRules()
@@ -210,7 +210,7 @@ fun ReglamentoScreen(
         ending = "hall_of_fame"
         afterBadge = "roulette"
         val defSlots = preset.defaultRoulette()
-        slotIds = ArrayList(defSlots.map { it.prize })
+        slotIds = defSlots.map { it.prize }
         weights = defSlots.map { it.weight }.toIntArray()
         setCaptures(preset.defaultCaptureRules())
         val defCoins = preset.defaultCoins()

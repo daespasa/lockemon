@@ -26,8 +26,9 @@ import kotlinx.coroutines.withContext
 internal fun EmulatorPicker(selected: String?, onSelect: (String?) -> Unit, onBack: () -> Unit) {
     var otherApps by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-    val emulators by produceState<List<EmulatorApp>?>(null, context) {
-        value = withContext(Dispatchers.IO) { ExternalEmulators(context).installed() }
+    var emulators by remember(context) { mutableStateOf<List<EmulatorApp>?>(null) }
+    LaunchedEffect(context) {
+        emulators = withContext(Dispatchers.IO) { ExternalEmulators(context).installed() }
     }
     fun back() {
         if (otherApps) otherApps = false else onBack()

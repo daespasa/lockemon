@@ -68,8 +68,9 @@ fun TrainerSprite(name: String, sizeDp: Int) {
 @Composable
 private fun spriteBitmap(path: String): State<ImageBitmap?> {
     val assets = LocalContext.current.assets
-    return produceState(spriteCache.get(path), path, assets) {
-        value = spriteCache.get(path) ?: withContext(Dispatchers.IO) {
+    val image = remember(path, assets) { mutableStateOf(spriteCache.get(path)) }
+    LaunchedEffect(path, assets) {
+        image.value = spriteCache.get(path) ?: withContext(Dispatchers.IO) {
             try {
                 assets.open("gamedata/sprites/$path").use { input ->
                     BitmapFactory.decodeStream(input)?.asImageBitmap()?.also { spriteCache.put(path, it) }
@@ -79,6 +80,7 @@ private fun spriteBitmap(path: String): State<ImageBitmap?> {
             }
         }
     }
+    return image
 }
 
 @Composable

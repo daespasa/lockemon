@@ -34,7 +34,7 @@ private const val SWIRL_MS = 600
 
 /** Fundido a negro (o blanco) entre páginas: sale la anterior y entra la nueva, 250 ms en total. Sin animaciones, corte directo. */
 @Composable
-fun <T> FadeTransition(page: T, white: Boolean = false, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
+fun <T> FadeTransition(page: T, modifier: Modifier = Modifier, white: Boolean = false, content: @Composable (T) -> Unit) {
     val reduced = rememberReducedMotion()
     val transition = updateTransition(page, label = "fade")
     // El fondo de color solo se pinta mientras dura el fundido; fuera de él cada página pone el suyo.

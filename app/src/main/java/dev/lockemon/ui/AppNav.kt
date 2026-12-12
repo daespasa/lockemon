@@ -173,11 +173,10 @@ private fun AppBody(
     var state by remember(roomId, pb, session) { mutableStateOf<RoomState?>(null) }
     val needData = roomId != null || profileId != null
     val ndsDataGame = (playingNds ?: state?.room?.game?.let(::ndsEdition))?.game
-    val data by key(ndsDataGame) {
-        produceState<AssetGameData?>(null, needData || playing != null) {
-            if ((needData || playing != null) && value == null) {
-                value = withContext(Dispatchers.IO) { AssetGameData(context, ndsGame = ndsDataGame) }
-            }
+    var data by remember(ndsDataGame) { mutableStateOf<AssetGameData?>(null) }
+    LaunchedEffect(ndsDataGame, needData || playing != null) {
+        if ((needData || playing != null) && data == null) {
+            data = withContext(Dispatchers.IO) { AssetGameData(context, ndsGame = ndsDataGame) }
         }
     }
     val pilot = remember(pb) { PilotRepository(pb) }
@@ -559,10 +558,11 @@ private fun AppBody(
             if (game != null && gameData != null) {
                 val (romSha1, memberId) = game
                 val romFile = File(context.filesDir, "roms/$romSha1.${if (playingNds == null) "gba" else "nds"}")
-                val randomData by produceState<GameData?>(null, game, gameData, playingZx) {
+                var randomData by remember(game, gameData, playingZx) { mutableStateOf<GameData?>(null) }
+                LaunchedEffect(game, gameData, playingZx) {
                     if (playingZx) {
                         try {
-                            value = withContext(Dispatchers.IO) { ZxGameData.read(romFile, gameData) }
+                            randomData = withContext(Dispatchers.IO) { ZxGameData.read(romFile, gameData) }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {

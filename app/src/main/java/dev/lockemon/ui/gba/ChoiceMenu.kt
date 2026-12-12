@@ -29,9 +29,9 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ChoiceMenu(
-    options: List<String>, onChoose: (Int) -> Unit, initial: Int = 0,
+    options: List<String>, onChoose: (Int) -> Unit, modifier: Modifier = Modifier, initial: Int = 0,
     requestFocusOnStart: Boolean = true, onB: () -> Unit = {},
-    modifier: Modifier = Modifier, tags: List<String>? = null, followCursor: Boolean = false,
+    tags: List<String>? = null, followCursor: Boolean = false,
 ) {
     var cursor by remember { mutableIntStateOf(initial.coerceIn(0, (options.size - 1).coerceAtLeast(0))) }
     val focus = remember { FocusRequester() }

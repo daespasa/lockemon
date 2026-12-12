@@ -41,8 +41,8 @@ private fun DrawScope.notched(color: Color, l: Float, t: Float, r: Float, b: Flo
 /** Marco dibujado en píxeles enteros: cada píxel GBA mide 3 dp redondeados a px. */
 @Composable
 fun GbaWindow(
-    frame: FrameStyle = LocalFrameStyle.current,
     modifier: Modifier = Modifier,
+    frame: FrameStyle = LocalFrameStyle.current,
     content: @Composable () -> Unit,
 ) = FramedBox(frameOf(frame), modifier, content)
 
