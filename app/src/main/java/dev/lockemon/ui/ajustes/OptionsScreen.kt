@@ -81,6 +81,7 @@ fun OptionsScreen(
 ) {
     var mode by rememberSaveable { mutableIntStateOf(LIST) }
     var bios by rememberSaveable { mutableStateOf(false) }
+    var cursor by rememberSaveable { mutableIntStateOf(0) }
     var editor by rememberSaveable { mutableStateOf<Boolean?>(null) }
     editor?.let { ds ->
         BackHandler { editor = null }
@@ -91,7 +92,6 @@ fun OptionsScreen(
         return
     }
     if (bios) NdsBiosDialog { bios = false }
-    var cursor by rememberSaveable { mutableIntStateOf(0) }
     if (mode == EMULATOR && onEmulatorChange != null) {
         EmulatorPicker(emulatorPackage, onSelect = { onEmulatorChange(it) { mode = LIST } }, onBack = { mode = LIST })
         return

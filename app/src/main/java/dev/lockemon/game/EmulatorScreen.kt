@@ -314,9 +314,7 @@ internal fun EmulatorScreen(
     }
     LaunchedEffect(game, liveSupported, options.battleAssist, options.routeAssist, paused, covered, romId) {
         // The game stops changing maps while paused. Keep that map for the route dialog.
-        liveInfo = if (paused && liveSupported && options.routeAssist) {
-            liveInfo?.copy(opponents = emptyList())
-        } else null
+        if (!paused || !liveSupported || (!options.routeAssist && !options.battleAssist)) liveInfo = null
         if (game == null || !liveSupported || paused || covered || (!options.battleAssist && !options.routeAssist)) return@LaunchedEffect
         host.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var missed = 0
@@ -417,7 +415,7 @@ internal fun EmulatorScreen(
             }, modifier = Modifier.fillMaxSize())
         }
         Column(Modifier.fillMaxSize()) {
-            if (assistant != null && !paused && !covered) {
+            if (assistant != null && (!paused || editing) && !covered) {
                 GameAssistantStrip(assistant, liveInfo, route, options)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {

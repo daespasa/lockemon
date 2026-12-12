@@ -2,6 +2,7 @@ package dev.lockemon.game
 
 import android.view.HapticFeedbackConstants
 import android.view.InputDevice
+import android.hardware.input.InputManager
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -49,14 +50,16 @@ internal fun PlayerConsole(
         if (space.isEmpty()) return@BoxWithConstraints
         val id = Consoles.key(ds, space.width >= space.height)
         val profiles = options.consoles.profiles[id] ?: ConsoleProfiles()
-        val design = profiles.current
+        val drafts = remember(editing) { mutableMapOf<String, EditorDraft>() }
+        val state = if (editing) drafts.getOrPut(id) { EditorDraft(profiles) } else null
+        val design = state?.profiles?.current ?: profiles.current
         val classic = design == ConsoleDesign()
         val base = remember(ds, space, density, options.buttons) {
             classicParts(ds, space.width, space.height, density, options.buttons)
         }
         val rects = remember(base, design) { if (classic) base else design.arrange(base, space, density, ds) }
-        if (ds) SideEffect { onDisplay(design.display) }
-        if (classic) {
+        if (ds && !editing) SideEffect { onDisplay(design.display) }
+        if (classic && !editing) {
             if (ds) NdsConsoleShell(onKey, onMenu, onSpeed) {}
             else ConsoleShell(onKey, onMenu, onSpeed) {}
         } else Box(Modifier.fillMaxSize().background(bodies[design.theme]))
@@ -65,10 +68,11 @@ internal fun PlayerConsole(
         if (!classic && !editing) {
             CustomKeys(rects, design, ds, onKey, onMenu, onSpeed, onPen)
         }
-        if (editing) key(id) {
-            ConsoleEditor(id, profiles, base, space, close) { updated ->
+        if (state != null) key(id) {
+            ConsoleEditor(id, state, base, space, close) {
+                val updated = drafts.mapValues { it.value.profiles }
                 save { latest ->
-                    latest.copy(consoles = Consoles(latest.consoles.profiles + (id to updated)))
+                    latest.copy(consoles = Consoles(latest.consoles.profiles + updated))
                 }
                 close()
             }
@@ -88,8 +92,20 @@ private fun CustomKeys(
     val pause by rememberUpdatedState(onMenu)
     val speed by rememberUpdatedState(onSpeed)
     val pen by rememberUpdatedState(onPen)
-    val hide = design.autoHide && InputDevice.getDeviceIds().any { id ->
-        InputDevice.getDevice(id)?.supportsSource(InputDevice.SOURCE_GAMEPAD) == true
+    var hide by remember(design.autoHide) { mutableStateOf(false) }
+    if (design.autoHide) DisposableEffect(view) {
+        val manager = view.context.getSystemService(InputManager::class.java)
+        fun refresh() {
+            hide = manager.inputDeviceIds.any { manager.getInputDevice(it)?.supportsSource(InputDevice.SOURCE_GAMEPAD) == true }
+        }
+        val listener = object : InputManager.InputDeviceListener {
+            override fun onInputDeviceAdded(deviceId: Int) = refresh()
+            override fun onInputDeviceRemoved(deviceId: Int) = refresh()
+            override fun onInputDeviceChanged(deviceId: Int) = refresh()
+        }
+        manager.registerInputDeviceListener(listener, null)
+        refresh()
+        onDispose { manager.unregisterInputDeviceListener(listener) }
     }
     var pressed by remember { mutableStateOf(emptySet<Int>()) }
     Box(Modifier.fillMaxSize().pointerInput(rects, design, hide) {

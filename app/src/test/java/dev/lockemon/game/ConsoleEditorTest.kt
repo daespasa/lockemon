@@ -53,6 +53,32 @@ class ConsoleEditorTest {
         }
     }
 
+    @Test fun styleAlonePreservesSmallPad() {
+        val base = classicParts(false, 360f, 640f, 1f, ButtonSize.S)
+        assertEquals(base, ConsoleDesign(theme = 1).arrange(base, Size(360f, 640f), 1f, false))
+    }
+
+    @Test fun editingBothOrientationsPreservesEachHistory() {
+        var wide by mutableStateOf(false)
+        var options = GameOptions()
+        compose.setContent {
+            Box(if (wide) Modifier.size(270.dp, 210.dp) else Modifier.size(210.dp, 270.dp)) {
+                PlayerConsole(false, true, {}, { options = it(options) }, { _, _ -> }, {}, {}, {}, {}) {}
+            }
+        }
+        compose.onNodeWithText("100%").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.runOnIdle { wide = true }
+        compose.onNodeWithText("100%").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.runOnIdle { wide = false }
+        compose.onNodeWithText("90%").assertExists()
+        compose.onNodeWithText("Deshacer").performClick()
+        compose.onNodeWithText("Guardar").performClick()
+        compose.runOnIdle {
+            assertEquals(100, options.consoles.profiles.getValue("gba-v").current[Part.PAD].opacity)
+            assertEquals(90, options.consoles.profiles.getValue("gba-h").current[Part.PAD].opacity)
+        }
+    }
+
     @Test fun stylusUsesNativeCoordinatesAndOnlyTheLowerDisplay() {
         val screen = Rect(10f, 30f, 210f, 130f)
         val upperLeft = Offset(60f, 55f)

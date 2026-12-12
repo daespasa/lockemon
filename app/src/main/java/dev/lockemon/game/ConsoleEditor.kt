@@ -47,16 +47,23 @@ internal fun readDesign(input: InputStream, id: String): ConsoleDesign {
     return data.design
 }
 
+internal class EditorDraft(initial: ConsoleProfiles) {
+    var profiles by mutableStateOf(initial)
+    val history = mutableStateListOf<ConsoleProfiles>()
+    val redo = mutableStateListOf<ConsoleProfiles>()
+    var selected by mutableStateOf(Part.PAD)
+}
+
 @Composable
 internal fun ConsoleEditor(
-    id: String, initial: ConsoleProfiles, base: Map<Part, Rect>, space: Size,
-    close: () -> Unit, save: (ConsoleProfiles) -> Unit,
+    id: String, state: EditorDraft, base: Map<Part, Rect>, space: Size,
+    close: () -> Unit, save: () -> Unit,
 ) {
     val ds = id.startsWith("nds")
-    var draft by remember { mutableStateOf(initial) }
-    val history = remember { mutableStateListOf<ConsoleProfiles>() }
-    val redo = remember { mutableStateListOf<ConsoleProfiles>() }
-    var selected by remember { mutableStateOf(Part.PAD) }
+    var draft by state::profiles
+    val history = state.history
+    val redo = state.redo
+    var selected by state::selected
     var grid by remember { mutableStateOf(false) }
     var group by remember { mutableStateOf(false) }
     var top by remember { mutableStateOf(false) }
@@ -134,7 +141,9 @@ internal fun ConsoleEditor(
             val stroke = if (active) Color(0xFFFFDB55) else Color.White
             val fill = if (part == Part.SCREEN) Color.Black.copy(alpha = .32f)
                 else Color(keys[design.theme]).copy(alpha = if (p.hidden) .15f else p.opacity / 100f)
-            Box(Modifier.positioned(rect).background(fill).border(if (active) 3.dp else 1.dp, stroke)
+            val shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                if (part == Part.PAD && design.stick || part != Part.SCREEN && part != Part.PAD && design.rounded) 50 else 0)
+            Box(Modifier.positioned(rect).background(fill, shape).border(if (active) 3.dp else 1.dp, stroke, shape)
                 .clickable(role = Role.Button) { selected = part }
                 .pointerInput(part, space, grid, group) {
                     var before = draft
@@ -164,7 +173,7 @@ internal fun ConsoleEditor(
                 }
             }
             Row(Modifier.horizontalScroll(rememberScrollState())) {
-                item("Guardar") { save(draft) }
+                item("Guardar", save)
                 item("Cancelar", close)
                 item(if (top) "Barra ↓" else "Barra ↑") { top = !top }
                 item("Perfil ${draft.active + 1} · ${id.uppercase()}") { change(draft.copy(active = (draft.active + 1) % 4)) }

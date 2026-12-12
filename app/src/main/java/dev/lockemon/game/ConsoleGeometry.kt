@@ -54,6 +54,8 @@ internal fun ConsoleDesign.arrange(
     base: Map<Part, Rect>, space: Size, density: Float, ds: Boolean,
 ): Map<Part, Rect> = base.mapValues { (id, rect) ->
     val p = get(id)
+    if (p.scale == 1f && p.x == null && p.y == null && (id != Part.SCREEN || display == Display.STACK) &&
+        rect.left >= 0f && rect.top >= 0f && rect.right <= space.width && rect.bottom <= space.height) return@mapValues rect
     val ratio = if (id == Part.SCREEN) {
         if (ds) display.ratio else 1.5f
     } else rect.width / rect.height.coerceAtLeast(1f)
