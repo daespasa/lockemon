@@ -14,8 +14,19 @@ internal class NdsMemoryLimit : IOException("Memoria insuficiente para el cartuc
 internal class NdsLaunchImage(private val source: File) : Closeable {
     private var temporary: File? = null
 
+    private companion object {
+        val active = mutableSetOf<File>()
+        val pattern = Regex("nds-boot--?[0-9]+[.]nds")
+    }
+
     suspend fun prepare(cache: File, available: Long): File {
         check(temporary == null)
+        // A killed process cannot execute close(). Never remove a concurrent session's copy.
+        synchronized(active) {
+            for (file in cache.listFiles().orEmpty()) {
+                if (file !in active && pattern.matches(file.name) && file.isFile) Files.deleteIfExists(file.toPath())
+            }
+        }
         val length = source.length()
         val maximum = 512L * 1024 * 1024
         if (length !in 0x4000L..maximum) throw IOException("Tamaño de cartucho NDS inválido")
@@ -24,8 +35,9 @@ internal class NdsLaunchImage(private val source: File) : Closeable {
         if (size == maximum && available < size * 3) throw NdsMemoryLimit()
         if (size == length) return source
 
-        val image = File.createTempFile("nds-boot-", ".nds", cache)
-        temporary = image
+        val image = synchronized(active) {
+            File.createTempFile("nds-boot-", ".nds", cache).also { active.add(it); temporary = it }
+        }
         val context = currentCoroutineContext()
         RandomAccessFile(image, "rw").use { output ->
             source.inputStream().use { input ->
@@ -47,7 +59,11 @@ internal class NdsLaunchImage(private val source: File) : Closeable {
     }
 
     override fun close() {
-        temporary?.let { Files.deleteIfExists(it.toPath()) }
-        temporary = null
+        synchronized(active) {
+            val file = temporary ?: return
+            active.remove(file)
+            temporary = null
+            Files.deleteIfExists(file.toPath())
+        }
     }
 }

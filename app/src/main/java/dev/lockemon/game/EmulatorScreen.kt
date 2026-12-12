@@ -284,6 +284,7 @@ internal fun EmulatorScreen(
             val boot = if (image == null) romFile else withContext(Dispatchers.IO) {
                 val memory = ActivityManager.MemoryInfo()
                 context.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
+                Log.d("NdsLaunch", "RAM disponible ${memory.availMem}, reserva ${memory.threshold}")
                 image.prepare(context.cacheDir, memory.availMem - memory.threshold)
             }
             val config = GLRetroViewData(context).apply {

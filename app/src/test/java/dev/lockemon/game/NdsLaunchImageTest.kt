@@ -43,6 +43,22 @@ class NdsLaunchImageTest {
         assertTrue(rom.exists())
     }
 
+    @Test fun removesOrphanImagesWithoutAffectingConcurrentLaunches() = runBlocking {
+        val rom = folder.newFile("compact.nds").apply { writeBytes(ByteArray(32769)) }
+        val cache = folder.newFolder()
+        NdsLaunchImage(rom).use { first ->
+            val active = first.prepare(cache, Long.MAX_VALUE)
+            val orphan = File(cache, "nds-boot-765.nds").apply { createNewFile() }
+            NdsLaunchImage(rom).use { second ->
+                val sibling = second.prepare(cache, Long.MAX_VALUE)
+                assertFalse(orphan.exists())
+                assertTrue(sibling.isFile && active.isFile)
+            }
+            assertTrue(active.isFile)
+        }
+        assertTrue(cache.listFiles()!!.isEmpty())
+    }
+
     @Test fun cancellationRemovesOnlyTheTemporaryCopy() = runBlocking {
         val rom = folder.newFile("compact.nds").apply { writeBytes(ByteArray(32769)) }
         val cache = folder.newFolder()
