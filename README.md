@@ -29,7 +29,7 @@ La [beta publicada](https://lockemon.es) y esta rama tienen funciones distintas.
 
 | Entrada | Funciones y límites |
 | --- | --- |
-| Juego local → Elegir ROM | GB, GBC, GBA y DS del catálogo. Modo original o random por semilla con tres perfiles. Los doce accesos recientes conservan la variante. Se guarda en el móvil. |
+| Juego local → Elegir ROM | GB, GBC, GBA y DS del catálogo, como archivo suelto o ZIP con una sola ROM. Modo original o random por semilla con tres perfiles. Los doce accesos recientes conservan la variante. Se guarda en el móvil. |
 | Juego local → Diseño o Pausa → Personalizar | Mueve controles y pantalla, ajusta escala y transparencia, elige cruceta o palanca y guarda perfiles por consola y orientación. DS añade seis disposiciones. |
 | Salas | Random de GBA y DS con ROM de origen verificada, semilla común o individual. Requiere servidor compatible. Las generaciones I y II siguen fuera de las salas. |
 | Juego local → Diario externo | Registro manual para generaciones I a IX. Introduce nombres separados por comas para sortear un encuentro. 3DS y Switch carecen de emulación y random de ROM en esta rama. |
@@ -96,6 +96,8 @@ Crea una cuenta y una sala con tu ROM de Esmeralda y comparte el código con el 
 ./gradlew :core-gen3:test :core-nds:test :app:testDebugUnitTest
 LOCKEMON_API=http://127.0.0.1:8090 python3 -m unittest discover -s server/tests
 ```
+
+Al abrir un juego de DS de 512 MiB, Lockemon comprueba la memoria disponible antes de iniciar el núcleo. Si aparece el aviso de RAM, cierra otras aplicaciones y vuelve a intentarlo. Las salidas compactas del randomizador usan una copia temporal privada durante la sesión. La partida sigue asociada a la huella de la ROM original o randomizada que elegiste.
 
 Para comprobar los tres perfiles de ZX con un volcado original propio de GB, GBC, GBA o DS sin cifrar, usa `LOCKEMON_TEST_LOCAL_ROM=/ruta/al/juego ./gradlew :app:testDebugUnitTest --tests "*LocalRomTest" --rerun-tasks`. Cada perfil se genera tres veces y se comparan las huellas. Es una prueba local de reproducción de semillas. El arranque y el guardado requieren una prueba aparte en Android.
 
