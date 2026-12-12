@@ -194,6 +194,8 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                                 library = false
                                 playing = true
                             }, Modifier.fillMaxWidth())
+                            val elapsed = prefs.getLong("duration:$record", 0) / 60000
+                            if (elapsed > 0) Text("Sesiones · ${elapsed / 60} h ${elapsed % 60} min", style = gbaText())
                             if (entry.variant.isNotBlank()) Text(entry.variant, style = gbaText())
                             RoomAction(if (favorite) "QUITAR DE FAVORITOS" else "AÑADIR A FAVORITOS",
                                 "favorite-$record", {
@@ -213,6 +215,7 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                 { _, _ -> }, {}, {}, {}, {}, gb = editor == "gb") {}
         }
         playing && game != null -> Box(Modifier.fillMaxSize()) {
+            if (!settings) SessionDuration(prefs, game.record)
             EmulatorScreen(game.file, game.save(context.filesDir), { playing = false },
                 onSettings = { settings = true }, covered = settings, edition = ndsEdition(game.code),
                 onSpeed = { change { it.copy(speed = nextSpeed(it.speed)) } }, onAssistOptions = change)
@@ -248,6 +251,11 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                             GbaTextField(seed, { next ->
                                 if (next.isEmpty() || next.length <= 10 && next.toIntOrNull()?.let { it > 0 } == true) seed = next
                             }, contentDescription = "Semilla", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                            if (!busy) ChallengePanel(preset, seed) {
+                                preset = it.preset
+                                seed = it.seed.toString()
+                                error = ""
+                            }
                         }
                     }
                 }
@@ -274,6 +282,34 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                     add(MenuOption("VOLVER", "back", exit))
                 }, requestFocusOnStart = true)
             }
+        }
+    }
+}
+
+/** Foreground session duration, including the pause menu. */
+@Composable
+private fun SessionDuration(prefs: SharedPreferences, record: String) {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, record) {
+        var started: Long? = null
+        fun save() {
+            val start = started ?: return
+            started = null
+            val key = "duration:$record"
+            val duration = android.os.SystemClock.elapsedRealtime() - start
+            prefs.edit().putLong(key, prefs.getLong(key, 0) + duration).apply()
+        }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> started = android.os.SystemClock.elapsedRealtime()
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> save()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            save()
         }
     }
 }
