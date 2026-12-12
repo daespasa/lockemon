@@ -1,0 +1,45 @@
+---
+import Guide from "../layouts/Guide.astro";
+---
+<Guide path="/randomizador/" title="Randomizador de Pokémon en Android | Lockemon"
+  description="Aprende a compartir semillas y códigos de reto en Lockemon. Consulta los perfiles para GB, GBA y DS y los requisitos de los mods de 3DS y Switch."
+  heading="Cómo usar el randomizador de Pokémon"
+  intro="Una semilla permite repetir el sorteo. Para obtener el mismo resultado, usad la misma versión de Lockemon, la misma revisión del juego y los mismos ajustes. Conserva una copia de tu partida.">
+  <nav aria-label="Ir a modo">
+    <a href="#local">Juego local</a><a href="#salas">Salas</a><a href="#3ds">3DS</a>
+    <a href="#galar">Galar</a><a href="#paldea">Paldea</a>
+  </nav>
+  <section id="local">
+    <h2>GB, GBC, GBA y DS · Generaciones I a V</h2>
+    <ol>
+      <li>Abre <strong>Juego local</strong> y cambia el modo Original a Random.</li>
+      <li>Escoge <strong>Equilibrado</strong> para encuentros de fuerza similar, <strong>Completo</strong> para variar también los entrenadores o <strong>Caos total</strong> para cambiar incluso los tipos. Los cambios concretos dependen del juego.</li>
+      <li>Introduce una semilla positiva o usa la propuesta. Con <strong>Copiar reto</strong> puedes compartir el perfil y la semilla. Tu grupo puede usar <strong>Introducir reto</strong> para aplicar el código.</li>
+      <li>Elige tu ROM compatible. Lockemon prepara una copia y guarda el progreso localmente.</li>
+    </ol>
+  </section>
+  <section id="salas">
+    <h2>Una semilla para toda la sala</h2>
+    <p>Las salas con randomizador admiten GBA y DS. Con una semilla compartida, todos parten de las mismas opciones de inicial y tablas de encuentros. Con una semilla por jugador, cada uno tiene su propio sorteo.</p>
+    <p>En las salas de Esmeralda en español puedes personalizar los ajustes o importar un archivo <code>.rnqs</code> de Universal Pokémon Randomizer ZX 4.6.1.</p>
+  </section>
+  <section id="3ds">
+    <h2>3DS · Zafiro Alfa y Ultraluna</h2>
+    <p>En <strong>Juego local → 3DS y Switch</strong>, vincula tu CIA base sin cifrar. Se admite una revisión verificada por juego. Las actualizaciones y los DLC quedan fuera.</p>
+    <p>Abre <strong>Random 3DS</strong>, elige la semilla y pulsa <strong>Generar mod</strong>. Guarda el ZIP y extrae la carpeta del título en los mods del emulador compatible con LayeredFS. Reserva espacio para la copia temporal y el ZIP. Se ha comprobado la exportación en Android de ambos juegos. Falta validar los mods en partida.</p>
+  </section>
+  <section id="galar">
+    <h2>Switch · Iniciales de Espada y Escudo</h2>
+    <p>En <strong>Juego local → 3DS y Switch → Random Switch</strong>, selecciona la edición y la semilla. Elige tu tabla original de RomFS <code>bin/script_event_data/add_poke.bin</code>. Guarda el ZIP y extrae la carpeta del título en los mods del emulador.</p>
+    <p>El mod cambia los tres iniciales que recibes. La escena de selección mantiene los modelos originales.</p>
+  </section>
+  <section id="paldea">
+    <h2>Switch · Encuentros de Escarlata y Púrpura</h2>
+    <p>Abre <strong>Juego local → 3DS y Switch → Encuentros de Paldea</strong>. Selecciona tu tabla principal ya extraída, <code>world/data/encount/pokedata/pokedata/pokedata_array.bin</code>.</p>
+    <p>Compara la huella de entrada y la semilla con tu grupo. El sorteo mezcla especies entre filas compatibles y conserva los niveles y frecuencias. Guarda la copia en otra carpeta, renómbrala a <code>pokedata_array.bin</code> y conserva la ruta original al empaquetarla con tu herramienta externa.</p>
+  </section>
+  <section>
+    <h2>Antes de empezar en Switch</h2>
+    <p>Las dos funciones de Switch se han probado con tablas sintéticas. Queda pendiente su validación en partida. Necesitas los archivos ya extraídos y un emulador externo. La app no extrae tablas de paquetes NSP, NSZ o XCI. Comparte las semillas y conserva tus archivos para uso personal.</p>
+  </section>
+</Guide>

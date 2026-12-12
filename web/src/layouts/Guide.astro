@@ -1,0 +1,43 @@
+---
+import Base from "./Base.astro";
+import { version } from "../lib/release";
+
+interface Props { title: string; description: string; heading: string; intro: string; path: string }
+const { title, description, heading, intro, path } = Astro.props;
+---
+<Base {title} {description} {path}>
+  <article class="guide">
+    <div class="mast">
+      <div class="wrap">
+        <a href="/">Lockemon</a> · <span>Beta {version}</span>
+        <h1>{heading}</h1>
+        <p>{intro}</p>
+      </div>
+    </div>
+    <div class="wrap guide-body">
+      <slot />
+      <nav aria-label="Siguiente paso">
+        <a class="download" href="/#beta">Descargar el APK</a>
+        {path === "/compatibilidad/" ? <a href="/randomizador/">Cómo usar el randomizador</a>
+          : <a href="/compatibilidad/">Consultar juegos compatibles</a>}
+      </nav>
+    </div>
+  </article>
+</Base>
+<style>
+  .mast { background: var(--field); color: var(--field-ink); padding: 28px 0 42px; border-bottom: 6px solid var(--sky); }
+  .mast span { white-space: nowrap; }
+  .mast a { color: var(--gold); }
+  .mast a:focus-visible { outline-color: var(--gold); }
+  .guide { overflow-wrap: anywhere; }
+  .guide .wrap { max-width: 980px; }
+  h1 { margin-block: 18px; max-width: 25ch; font-size: clamp(42px, 5vw, 68px); text-wrap: balance; }
+  p, .guide-body :global(p), .guide-body :global(ol) { max-width: 68ch; }
+  .guide-body :global(section) { border-bottom: 2px solid #899970; padding-block: 26px; scroll-margin-top: 12px; }
+  .guide-body :global(h2) { font-size: clamp(33px, 4vw, 42px); margin-bottom: 12px; }
+  .guide-body :global(p + p), .guide-body :global(li + li) { margin-top: 8px; }
+  .guide-body :global(ol) { padding-left: 1.3em; }
+  .guide-body :global(nav) { display: flex; flex-wrap: wrap; gap: 4px 24px; padding-top: 22px; }
+  .guide :global(nav a) { display: inline-flex; align-items: center; min-height: 44px; font: 26px/1.1 var(--pixel); }
+  .guide :global(.download) { background: var(--gold); color: #23322a; padding-inline: 16px; border: 2px solid currentColor; text-decoration: none; }
+</style>

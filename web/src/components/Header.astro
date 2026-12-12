@@ -3,6 +3,9 @@ import { logoSvg, lockSvg } from "../lib/pixels";
 const links = [
   { href: "/#como-va", label: "Cómo va" },
   { href: "/#que-hace", label: "Diario" },
+  { href: "/compatibilidad/", label: "Juegos" },
+  { href: "/randomizador/", label: "Randomizador" },
+  { href: "/#lo-que-viene", label: "Novedades" },
   { href: "/#beta", label: "Beta" },
 ];
 ---
@@ -104,7 +107,8 @@ const links = [
   }
   @keyframes menu-open { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }
   :focus-visible { outline-color: var(--gold); }
-  @media (min-width: 640px) {
+  .nav-menu nav a:focus-visible { outline-color: currentColor; }
+  @media (min-width: 920px) {
     .nav-wide { display: block; }
     .nav-menu { display: none; }
     .nav-wide li:last-child a { background: var(--gold); color: #23322a; padding-inline: 18px; min-height: 44px; }

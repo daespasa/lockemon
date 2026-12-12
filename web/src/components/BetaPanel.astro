@@ -1,19 +1,23 @@
 ---
+import { version, source, release } from "../lib/release";
 import Window from "./Window.astro";
 ---
 <Window cursor class="beta-panel">
-  <p data-beta-count>La beta tiene 100 plazas.</p>
+  <p class="build">Lockemon <span>{version}</span> · APK</p>
+  <p data-beta-count>Consultando plazas…</p>
   <ul><li><button type="button" id="beta-download" disabled>Descargar el APK</button></li></ul>
   <p id="beta-status" role="status"></p>
-  <p><a class="beta-source" href="/fuentes/lockemon-0.2.9-beta.5-fuentes.tar.gz" download>Código fuente de Lockemon 0.2.9-beta.5</a></p>
+  <p><a class="beta-source" href={source} download>Código fuente de Lockemon <span>{version}</span></a></p>
+  <p><a class="beta-source" href={release}>Notas de esta versión</a></p>
   <p id="beta-fallback" hidden>Listo. Si no empieza, <a href="#beta" download="lockemon-beta.apk">toca aquí</a>.</p>
   <noscript><p>Para descargar hace falta JavaScript.</p></noscript>
 </Window>
 
 <div class="beta-download-copy">
   <ol class="install">
+    <li>Necesitas Android 8 o posterior y un dispositivo de 64 bits. Guarda una copia de tu partida antes de actualizar.</li>
     <li>Abre el APK en tu móvil. Si Android lo pide, permite instalar apps desconocidas para el navegador.</li>
-    <li>Confirma la instalación. Para jugar, ten a mano tu propia ROM compatible de Pokémon para Game Boy Advance o Nintendo DS.</li>
+    <li>Confirma la instalación. En Juego local, elige tu propia ROM de GB, GBC, GBA o DS. Para 3DS y Switch necesitas un emulador externo. <a href="/compatibilidad/">Consultar juegos compatibles</a>.</li>
   </ol>
   <p>Lockemon busca actualizaciones desde la app. Android puede pedir permiso y confirmación la primera vez. Si Play Protect muestra un aviso sobre el desarrollador, comprueba que el APK venga de <strong>lockemon.es</strong> antes de decidir si sigues.</p>
 </div>
@@ -32,7 +36,8 @@ import Window from "./Window.astro";
   @keyframes changed { 50% { color: var(--ink); background: var(--tag); } }
   #beta-status:empty { display: none; }
   #beta-download:disabled { opacity: .6; cursor: default; }
-  .beta-source { display: inline-flex; align-items: center; min-height: 44px; }
+  .beta-source span, .build span { white-space: nowrap; }
+  .beta-source { display: inline-block; padding-block: 6px; min-height: 44px; }
   .install { padding-left: 1.15em; }
   .install li + li { margin-top: 8px; }
 </style>

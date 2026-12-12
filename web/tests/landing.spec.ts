@@ -1,20 +1,21 @@
+import { version, source } from "../src/lib/release";
 import { test, expect } from "@playwright/test";
 
 test("seo head", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://lockemon.es/");
-  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/og\.png$/);
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/og\.png\?v=2$/);
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
   await expect(page.locator("h1")).toHaveCount(1);
-  await expect(page).toHaveTitle(/^Lockemon · Nuzlocke en grupo/);
+  await expect(page).toHaveTitle(/^Lockemon · Nuzlocke de Pokémon en grupo para Android$/);
   expect((await page.title()).length).toBeLessThan(60);
   const desc = await page.locator('meta[name="description"]').getAttribute("content");
   expect(desc!.length).toBeGreaterThanOrEqual(120);
   expect(desc!.length).toBeLessThanOrEqual(160);
   const ld = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() ?? "");
   expect(ld["@graph"]).toEqual(expect.arrayContaining([
-    { "@type": "WebSite", name: "Lockemon", url: "https://lockemon.es/" },
+    expect.objectContaining({ "@type": "WebSite", name: "Lockemon", url: "https://lockemon.es/" }),
     expect.objectContaining({ "@type": "SoftwareApplication", offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" } }),
   ]));
 
@@ -62,7 +63,7 @@ test("roadmap features are not advertised as available", async ({ page }) => {
   const claims = await page.locator("main section:not(#lo-que-viene):not(#preguntas)").allTextContents();
   expect(claims.join(" ")).not.toMatch(/\b(?:iOS|Google Play)\b/i);
   const roadmap = page.locator("#lo-que-viene");
-  await expect(roadmap).toContainText("Disponible en Lockemon 0.2.9-beta.5 para Android.");
+  await expect(roadmap).toContainText(`Novedades de la beta ${version}`);
   for (const feature of ["Nintendo DS en pruebas", "Asistente de combate y rutas", "Cinco ediciones de GBA", "Torneos con Showdown", "Avisos y reacciones", "Restauración en la nube"]) {
     await expect(roadmap.getByRole("heading", { name: feature })).toBeVisible();
   }
@@ -71,7 +72,7 @@ test("roadmap features are not advertised as available", async ({ page }) => {
   await expect(roadmap.getByText("Reglamento avanzado", { exact: true })).toBeVisible();
   const randomizer = roadmap.locator("li").filter({ hasText: "Randomizado de generaciones I a V" });
   await expect(randomizer).toContainText("Esmeralda en español");
-  const available = roadmap.locator(".beta-highlights");
+  const available = roadmap;
   for (const feature of ["Encuentros de Paldea", "pokedata_array.bin", "empaquetado externo", "Iniciales de Espada y Escudo", "add_poke.bin", "Editor de consola", "Juego local sin cuenta", "ZIP con una sola ROM",
     "código de reto", "clasificación de la sala", "nombres únicos", "mod LayeredFS", "Zafiro Alfa y Ultraluna",
     "favoritas", "generaciones I a V", "Equilibrado, Completo o Caos total", "generaciones I a IX",
@@ -79,7 +80,7 @@ test("roadmap features are not advertised as available", async ({ page }) => {
     await expect(available).toContainText(feature);
     await expect(roadmap.locator(".roadmap")).not.toContainText(feature);
   }
-  await expect(page.locator(".beta-source")).toHaveAttribute("href", "/fuentes/lockemon-0.2.9-beta.5-fuentes.tar.gz");
+  await expect(page.locator("a.beta-source[download]")).toHaveAttribute("href", source);
   await expect(randomizer).toContainText(".rnqs");
   await expect(randomizer).toContainText("semilla por jugador");
 });
@@ -238,7 +239,7 @@ test("header Beta and source download links meet 44px touch target height", asyn
   const betaNav = page.locator(".nav-wide").getByRole("link", { name: "Beta" });
   const betaNavBox = await betaNav.boundingBox();
   expect(betaNavBox?.height).toBeGreaterThanOrEqual(44);
-  const sourceLink = page.locator("#beta").getByRole("link", { name: "Código fuente de Lockemon 0.2.9-beta.5" });
+  const sourceLink = page.locator("#beta").getByRole("link", { name: `Código fuente de Lockemon ${version}` });
   const sourceBox = await sourceLink.boundingBox();
   expect(sourceBox?.height).toBeGreaterThanOrEqual(44);
 });

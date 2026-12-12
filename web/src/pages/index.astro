@@ -1,4 +1,5 @@
 ---
+import { version } from "../lib/release";
 import Base from "../layouts/Base.astro";
 import "../styles/home.css";
 import Phone from "../components/Phone.astro";
@@ -9,7 +10,7 @@ import { chapterIcons } from "../lib/pixels";
 
 const steps = [
   { title: "Crea la sala", text: "Poned las reglas y compartid el código." },
-  { title: "Jugad en paralelo", text: "Cada uno juega en su móvil con su propia copia de un Pokémon de Game Boy Advance." },
+  { title: "Jugad en paralelo", text: "Cada jugador usa su propia copia de una edición compatible de GBA o Nintendo DS." },
   { title: "Guarda en el juego", text: "El Diario recoge capturas, bajas y medallas del grupo." },
 ];
 const modalities = [
@@ -46,7 +47,7 @@ const chapters = [
       features[6],
       {
         title: "Randomizado de generaciones I a V (ZX 4.6.1)",
-        text: "Cuatro presets editables y archivos .rnqs de Universal Pokémon Randomizer ZX 4.6.1. Con semilla compartida todos jugáis la misma ROM; con semilla por jugador, cada uno tiene la suya.",
+        text: "En salas de GBA o DS podéis compartir semilla o usar una por jugador. En Esmeralda en español también podéis importar ajustes .rnqs de Universal Pokémon Randomizer ZX 4.6.1.",
       },
     ],
   },
@@ -81,21 +82,26 @@ const chapters = [
 ] as const;
 ---
 <Base
-  title="Lockemon · Nuzlocke en grupo para GBA y Nintendo DS"
-  description="Juega un Nuzlocke de Pokémon con tus amigos en Android. Comparte el Diario, recupera tu partida y disputa torneos. GBA y Nintendo DS en pruebas."
+  title="Lockemon · Nuzlocke de Pokémon en grupo para Android"
+  description="Descarga Lockemon para Android. Juega un Nuzlocke de Pokémon con amigos, comparte el Diario y disputa torneos. Incluye juego local y randomizador."
   path="/"
 >
   <section class="hero" id="inicio" data-band="landscape">
     <RouteScene scene="coast" priority />
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <h1>Juega tus lockes con tus amigos.</h1>
-        <p>Jugad en paralelo. El Diario apunta las capturas, los muertos y las medallas.</p>
+        <a class="release-link" href="#lo-que-viene">Beta {version} · Ver novedades</a>
+        <h1>Tu Nuzlocke de Pokémon con amigos</h1>
+        <p>Jugad gratis en Android con un Diario compartido. Seguid las capturas, las bajas y las medallas del grupo y enfrentaos en torneos.</p>
         <div class="hero-actions">
-          <a class="start-button" href="#beta">PULSA START <span class="visually-hidden">para ir a la beta</span></a>
-          <p data-beta-count data-beta-prefix="Beta Android">Beta gratuita para Android</p>
+          <a class="start-button" href="#beta">Descargar APK</a>
+          <p data-beta-count data-beta-prefix="Plazas">Beta gratuita para Android</p>
         </div>
-        <p class="compatibility">Android · GBA · Nintendo DS en pruebas</p>
+        <p class="compatibility">En la app · GB, GBC, GBA y DS<br />Con emulador externo · 3DS y Switch</p>
+        <div class="hero-links">
+          <a href="/compatibilidad/">Juegos compatibles</a>
+          <a href="/randomizador/">Randomizador</a>
+        </div>
       </div>
       <div class="hero-stage">
         <Phone poster="/media/diario.webp" mp4="/media/diario.mp4" webm="/media/diario.webm"
@@ -112,7 +118,7 @@ const chapters = [
   <section class="plain route" id="como-va" aria-labelledby="como-va-title" data-band="plain">
     <div class="wrap section">
       <div class="plain-heading">
-        <h2 id="como-va-title">Cómo va</h2>
+        <h2 id="como-va-title">Cómo jugar en grupo</h2>
         <TrailSprite activity="tracks" />
       </div>
       <ol class="steps">
@@ -134,7 +140,7 @@ const chapters = [
 
   <section class="showcase" id="que-hace" aria-labelledby="que-hace-title" data-band="landscape">
     <div class="wrap section">
-      <h2 id="que-hace-title">El locke, a la vista.</h2>
+      <h2 id="que-hace-title">El Diario de tu Nuzlocke</h2>
       <div class="explorer" data-explorer>
         <div class="chapter-menu" aria-label="Pantallas de Lockemon" hidden data-chapters>
           {chapters.map(({ id, label }) =>
@@ -176,78 +182,86 @@ const chapters = [
     <div class="wrap backstory">
     <section class="section supporting" id="lo-que-viene" aria-labelledby="lo-que-viene-title">
       <div class="plain-heading">
-        <h2 id="lo-que-viene-title">Novedades de la beta</h2>
+        <h2 id="lo-que-viene-title">Novedades de la beta {version}</h2>
         <TrailSprite activity="training" />
       </div>
-      <p class="beta-release">Disponible en Lockemon 0.2.9-beta.5 para Android.</p>
+      <p class="beta-release">La beta incorpora encuentros de Paldea, iniciales de Galar y mods de 3DS. Estas funciones siguen en pruebas.</p>
       <ul class="beta-highlights">
         <li>
-          <h3>Juego local sin cuenta</h3>
-          <p>Abre tu ROM de GB, GBC, GBA o DS, también en un ZIP con una sola ROM. Retoma las doce partidas recientes o marca tus favoritas para conservarlas en la biblioteca. Consulta el tiempo de sesión y comparte un código de reto con perfil y semilla.</p>
-        </li>
-        <li>
+          <span>Switch · Generación IX</span>
           <h3>Encuentros de Paldea</h3>
-          <p>En Escarlata y Púrpura puedes mezclar especies por semilla con tu tabla pokedata_array.bin ya extraída. Los niveles y las frecuencias se conservan. La copia necesita empaquetado externo. Se ha probado con datos sintéticos, aún falta validarla en partida.</p>
+          <p>Mezcla especies en Escarlata y Púrpura con tu tabla pokedata_array.bin. La copia necesita empaquetado externo.</p>
+          <a href="/randomizador/#paldea">Preparar la tabla de Paldea</a>
         </li>
         <li>
+          <span>Switch · Generación VIII</span>
           <h3>Iniciales de Espada y Escudo</h3>
-          <p>En Random Switch, elige una semilla y tu tabla original add_poke.bin de RomFS. Obtendrás un ZIP para tu emulador externo. La escena de selección conserva los modelos originales. Es experimental y queda pendiente la prueba en partida.</p>
+          <p>Usa tu tabla add_poke.bin y una semilla para cambiar los tres iniciales. La escena de selección conserva los modelos originales.</p>
+          <a href="/randomizador/#galar">Crear el ZIP de Galar</a>
         </li>
         <li>
+          <span>3DS · Generaciones VI y VII</span>
           <h3>Random de 3DS en pruebas</h3>
-          <p>Genera un mod LayeredFS de iniciales y encuentros con tu semilla. Solo se admiten las dos revisiones CIA sin cifrar verificadas de Zafiro Alfa y Ultraluna. El ZIP se instala por separado en un emulador compatible. Hemos verificado la generación del mod, queda pendiente probarlo en partida.</p>
+          <p>Genera un mod LayeredFS de iniciales y encuentros para las revisiones CIA admitidas de Zafiro Alfa y Ultraluna.</p>
+          <a href="/randomizador/#3ds">Consultar requisitos de 3DS</a>
+        </li>
+      </ul>
+      <h3 class="feature-title">Qué puedes hacer en Lockemon</h3>
+      <ul class="feature-list">
+        <li>
+          <h4>Juego local sin cuenta</h4>
+          <p>Abre una ROM de GB, GBC, GBA o DS o un ZIP con una sola ROM. Consulta tus minutos de juego, retoma las doce partidas recientes y guarda tus favoritas.</p>
         </li>
         <li>
-          <h3>Editor de consola</h3>
-          <p>Mueve los botones, cambia su tamaño y guarda una distribución por consola y orientación. En DS puedes intercambiar las pantallas.</p>
+          <h4>Randomizado de generaciones I a V</h4>
+          <p>Elige Equilibrado, Completo o Caos total y comparte un código de reto. En salas de GBA y DS podéis compartir semilla o usar una semilla por jugador. Esmeralda en español admite ajustes personalizados .rnqs.</p>
         </li>
         <li>
-          <h3>3DS y Switch</h3>
-          <p>Vincula archivos sin copiarlos y elige un emulador Android externo por consola. Si admite abrir el archivo, recibe acceso de lectura. El guardado se queda en esa app.</p>
-          <p>El diario manual cubre las generaciones I a IX con logros, sorteos y una regla opcional de nombres únicos. Lockemon no emula esos juegos de 3DS y Switch ni modifica sus ROM.</p>
+          <h4>Editor de consola</h4>
+          <p>Coloca los botones y ajusta su tamaño y transparencia. Guarda un diseño por consola y orientación. En DS puedes intercambiar las pantallas.</p>
         </li>
         <li>
-          <h3>Nintendo DS en pruebas</h3>
-          <p>Juega con doble pantalla y controles táctiles. En móvil hemos probado Platino y el arranque de Plata SoulSilver. Puedes probar también Diamante, Perla, HeartGold, Negro, Blanco, Negro 2, Blanco 2 y los parches admitidos de Boundless Black 2. Algunas copias de DS requieren BIOS y firmware propios.</p>
+          <h4>3DS y Switch</h4>
+          <p>Vincula archivos y elige un emulador Android externo. Lockemon no emula esos juegos. El diario manual cubre las generaciones I a IX con logros, sorteos y una regla opcional de nombres únicos.</p>
         </li>
         <li>
-          <h3>Asistente de combate y rutas</h3>
-          <p>Desde Pausa puedes consultar la tabla de tipos, buscar Pokémon y activar los encuentros de ruta para las ediciones con catálogo. La ficha de combate en vivo es experimental y está disponible para Esmeralda en inglés.</p>
+          <h4>Nintendo DS en pruebas</h4>
+          <p>Usa las dos pantallas y los controles táctiles. Algunas copias requieren tus propias BIOS y firmware.</p>
         </li>
         <li>
-          <h3>Cinco ediciones de GBA</h3>
-          <p>Admite las copias originales de Rubí, Zafiro, Esmeralda, Rojo Fuego y Verde Hoja. El mapa de Hoenn está disponible en las salas de Esmeralda.</p>
+          <h4>Cinco ediciones de GBA</h4>
+          <p>Juega a Rubí, Zafiro, Esmeralda, Rojo Fuego y Verde Hoja. En las salas de Esmeralda puedes seguir al grupo por el mapa de Hoenn.</p>
         </li>
         <li>
-          <h3>Torneos con Showdown</h3>
-          <p>Inscríbete con tu equipo, combate desde Lockemon o sigue un duelo como espectador. Tu próximo duelo aparece primero. Recorre las rondas hasta la final y consulta los resultados confirmados. La clasificación de la sala cuenta copas, victorias y derrotas. Los pases directos no cuentan como victorias.</p>
+          <h4>Torneos con Showdown</h4>
+          <p>Tu próximo duelo aparece primero. Compite o entra como espectador. La clasificación de la sala cuenta copas, victorias y derrotas. Los pases directos no suman victorias.</p>
         </li>
         <li>
-          <h3>Avisos y reacciones</h3>
-          <p>Reacciona a las novedades del Diario y activa los avisos si quieres saber cuándo avanza el grupo.</p>
+          <h4>Asistente de combate y rutas</h4>
+          <p>Desde Pausa, consulta tipos, busca Pokémon y revisa encuentros en las ediciones con catálogo. El combate en vivo es experimental para Esmeralda en inglés.</p>
         </li>
         <li>
-          <h3>Restauración en la nube</h3>
-          <p>Recupera el último guardado sincronizado de tu sala, también si juegas desde otro móvil.</p>
+          <h4>Avisos y reacciones</h4>
+          <p>Activa los avisos para seguir el progreso del grupo y reacciona a las novedades del Diario.</p>
         </li>
         <li>
-          <h3>Tienda y retos</h3>
-          <p>Cada sala tiene una tienda fija y dos artículos diarios rotativos con monedas del juego. Completa misiones por medallas, acepta el reto diario de captura o prueba el rasca y gana y el gachapón de huevos. Los objetos y huevos se aplican al volver al emulador integrado.</p>
+          <h4>Restauración en la nube</h4>
+          <p>Recupera el último guardado sincronizado de tu sala al cambiar de móvil. Las partidas de Juego local se guardan en el dispositivo.</p>
         </li>
         <li>
-          <h3>Reglamento avanzado</h3>
-          <p>El admin puede ajustar las reglas de captura y combate, añadir normas de la sala y configurar monedas, precios y premios.</p>
+          <h4>Tienda y retos</h4>
+          <p>Completa misiones por medallas, acepta el reto de captura diario y canjea tus monedas por objetos y huevos en la tienda de la sala.</p>
         </li>
         <li>
-          <h3>Randomizado de generaciones I a V</h3>
-          <p>Juega en local con ediciones compatibles de las generaciones I a V. En salas, el randomizado admite GBA y DS. Para Esmeralda en español también puedes personalizar los ajustes. Elige Equilibrado, Completo o Caos total. En salas puedes importar tu archivo .rnqs de Universal Pokémon Randomizer ZX 4.6.1.</p>
-          <p>Con semilla compartida, todos tendréis las mismas opciones de inicial y tablas de encuentros. Con una semilla por jugador, cada uno tendrá su propia ROM y podrá retomarla al volver.</p>
+          <h4>Reglamento avanzado</h4>
+          <p>El administrador puede ajustar las reglas de captura y combate, añadir normas y configurar monedas, precios y premios.</p>
         </li>
       </ul>
       <div class="coming-next">
         <h3>Lo que viene</h3>
         <ul class="roadmap">
           <li>Pruebas en grupo de Nintendo DS, incluida la restauración de guardados y los duelos de Teselia.</li>
+          <li>Validación en partida de los mods de 3DS y las tablas de Switch.</li>
           <li>Publicación en Google Play.</li>
         </ul>
       </div>
@@ -277,7 +291,7 @@ const chapters = [
   <section class="scenic beta-section" id="beta" aria-labelledby="beta-title" data-band="landscape">
     <RouteScene scene="center" />
     <div class="wrap beta-grid">
-      <h2 id="beta-title">Beta para Android</h2>
+      <h2 id="beta-title">Descargar Lockemon para Android</h2>
       <BetaPanel />
     </div>
   </section>
@@ -289,12 +303,14 @@ const chapters = [
         <TrailSprite activity="nap" />
       </div>
       <dl class="questions">
-      <div><dt>¿Incluye el juego?</dt><dd>Necesitas tu propia ROM compatible de Pokémon para Game Boy Advance o Nintendo DS.</dd></div>
+      <div><dt>¿Lockemon incluye los juegos?</dt><dd>No. Usa tu propia copia de un <a href="/compatibilidad/">juego compatible</a>. La app integra GB, GBC, GBA y DS.</dd></div>
+      <div><dt>¿Necesito una cuenta?</dt><dd>En Juego local puedes jugar sin cuenta. Para compartir el Diario y sincronizar las partidas de una sala, inicia sesión.</dd></div>
+      <div><dt>¿Puedo jugar a 3DS y Switch en Lockemon?</dt><dd>Necesitas un emulador externo. Lockemon permite vincular tus archivos, llevar el diario manual y preparar <a href="/randomizador/">mods y tablas experimentales</a>.</dd></div>
       <div><dt>¿Hay versión para iOS?</dt><dd>Lockemon está disponible para Android.</dd></div>
       <div><dt>¿Es oficial?</dt><dd>Es un proyecto de fans independiente de Nintendo, Game Freak, Creatures y The Pokémon Company.</dd></div>
-      <div><dt>¿Qué pasa con mi partida?</dt><dd>Lockemon lee tu guardado para actualizar el Diario. Si aceptas una recompensa, la aplica al guardado desde el emulador integrado.</dd></div>
-      <div><dt>¿El randomizado modifica mi ROM original?</dt><dd>No. Lockemon crea una copia local randomizada y deja tu archivo original intacto.</dd></div>
-      <div><dt>¿Se sincroniza el Diario si uso mi propio emulador?</dt><dd>Puedes elegir otro emulador instalado en Opciones, pero sus guardados y premios van aparte. La sincronización automática funciona en el emulador integrado.</dd></div>
+      <div><dt>¿Qué pasa con mi partida?</dt><dd>En una sala, Lockemon lee el guardado para actualizar el Diario. Si aceptas una recompensa, la aplica al guardado desde el emulador integrado.</dd></div>
+      <div><dt>¿El randomizado modifica mi ROM original?</dt><dd>No. Lockemon genera una copia local, un mod o una tabla según la consola. Conserva siempre los originales y una copia de tu partida.</dd></div>
+      <div><dt>¿Se sincroniza el Diario si uso mi propio emulador?</dt><dd>Puedes elegir otro emulador instalado en Opciones, pero sus guardados y premios van aparte. La sincronización automática funciona en el emulador integrado al jugar en una sala.</dd></div>
       <div><dt>¿Por qué un APK?</dt><dd>La beta se instala desde aquí. La publicación en la tienda queda para más adelante.</dd></div>
       </dl>
     </div>

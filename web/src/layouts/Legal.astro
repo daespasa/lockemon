@@ -7,7 +7,9 @@ const { title, description, path } = Astro.props;
 <Base title={`${title} | Lockemon`} description={description} path={path}>
   <article class="wrap legal">
     <Sign><h1>{title}</h1></Sign>
-    <p>Última actualización: <time datetime="2026-12-03">3 de diciembre de 2026</time></p>
+    <p>Última actualización: {["/condiciones/", "/privacidad/"].includes(path)
+      ? <time datetime="2026-12-13">13 de diciembre de 2026</time>
+      : <time datetime="2026-12-03">3 de diciembre de 2026</time>}</p>
     <slot />
   </article>
 </Base>

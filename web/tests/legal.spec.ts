@@ -12,7 +12,8 @@ test("legal pages exist and link from footer", async ({ page }) => {
     await expect(page).toHaveURL((url) => url.pathname === path);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://lockemon.es" + path);
     await expect(page.locator("h1")).toHaveCount(1);
-    await expect(page.getByText("Última actualización: 3 de diciembre de 2026")).toBeVisible();
+    const day = path === "/privacidad/" || path === "/condiciones/" ? "13" : "03";
+    await expect(page.locator("main time")).toHaveAttribute("datetime", `2026-12-${day}`);
   }
 });
 
@@ -36,7 +37,7 @@ test("robots and sitemap", async ({ request }) => {
   expect(sitemap.ok()).toBeTruthy();
   const xml = await sitemap.text();
   expect([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]))
-    .toEqual(["/", ...pages.map(([, path]) => path)].map((path) => "https://lockemon.es" + path));
+    .toEqual(["/", "/compatibilidad/", "/randomizador/", ...pages.map(([, path]) => path)].map((path) => "https://lockemon.es" + path));
 });
 
 test("og image is 1200x630", async ({ request }) => {
