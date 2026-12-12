@@ -58,7 +58,9 @@ class ConsoleDocumentTest {
             b.put("PFS0".toByteArray()).putInt(3).putInt(names.size)
             for (i in 0..2) b.putLong(16 + i * 24, i.toLong()).putLong(24 + i * 24, 1).putInt(32 + i * 24, i * 37)
             names.copyInto(b.array(), 88)
-            assertEquals("Paquete", inspectConsole("test", "Game.nsp", 512, b.array().inputStream()).kind)
+            val item = inspectConsole("test", "Game.nsp", 512, b.array().inputStream())
+            assertEquals("Paquete", item.kind)
+            assertEquals(8, item.generation)
         }
     }
 

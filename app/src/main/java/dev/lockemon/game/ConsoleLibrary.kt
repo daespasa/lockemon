@@ -49,6 +49,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
     }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var choosing by rememberSaveable { mutableStateOf(false) }
+    var galar by rememberSaveable { mutableStateOf(false) }
     var mod by rememberSaveable { mutableStateOf(false) }
     var diary by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -93,6 +94,10 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
         }, uri) { choosing = false }
         return
     }
+    if (galar) {
+        GalarScreen { galar = false }
+        return
+    }
     if (current != null && mod) {
         ThreeDsScreen(current) { mod = false }
         return
@@ -118,6 +123,8 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                 RoomAction("VINCULAR ARCHIVO", "link", { picker.launch(arrayOf("*/*")) },
                     Modifier.fillMaxWidth(), enabled = !busy && documents.size < 32)
                 if (documents.size >= 32) Text("Desvincula un archivo para añadir otro.", style = gbaText())
+                RoomAction("RANDOM SWITCH", "galar", { galar = true }, Modifier.fillMaxWidth(),
+                    detail = "Espada y Escudo · iniciales", enabled = !busy)
                 documents.forEach { item ->
                     RoomAction(item.name, item.uri, { selected = item.uri; error = "" }, Modifier.fillMaxWidth(),
                         detail = "${item.platform} · ${item.kind}", enabled = !busy)
@@ -154,7 +161,12 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                 if (handler != null && handler.component.packageName == pkg) {
                     RoomAction(if (handler.opensRom) "ABRIR ARCHIVO" else "ABRIR EMULADOR", "launch", {
                         perform("No se pudo abrir. Vuelve a vincular el archivo o cambia de emulador.") {
-                            if (handler.opensRom) require(withContext(Dispatchers.IO) { context.inspect(uri) } == current)
+                            if (handler.opensRom) {
+                                val checked = withContext(Dispatchers.IO) { context.inspect(uri) }
+                                // Beta 3 did not infer generation VIII. Keep old links usable.
+                                require(checked == current || (current.generation == null && checked.generation == 8 &&
+                                    checked.copy(generation = null) == current))
+                            }
                             context.startActivity(bridge.documentIntent(handler, uri))
                         }
                     }, Modifier.fillMaxWidth(), tone = Section.TORNEOS.color, enabled = !busy)
@@ -163,6 +175,10 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                     Modifier.fillMaxWidth(), enabled = !busy)
                 if (current.extension == "cia" && current.kind == "Juego" && current.generation in listOf(6, 7)) {
                     RoomAction("RANDOM 3DS", "random-3ds", { mod = true }, Modifier.fillMaxWidth(), enabled = !busy)
+                }
+                if (current.platform == "Switch" && current.generation != 9 && current.kind !in listOf("Actualización", "DLC")) {
+                    RoomAction("RANDOM SWITCH", "galar", { galar = true }, Modifier.fillMaxWidth(),
+                        detail = "Solo Espada y Escudo", enabled = !busy)
                 }
                 if (current.kind !in listOf("Actualización", "DLC")) {
                     RoomAction("DIARIO Y SORTEO", "diary", { diary = true }, Modifier.fillMaxWidth(), enabled = !busy)

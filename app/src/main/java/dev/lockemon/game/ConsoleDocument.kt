@@ -81,6 +81,7 @@ internal fun inspectConsole(uri: String, name: String, size: Long?, source: Inpu
             require(h.magic(0, "PFS0") && count in 1..2048 && names in 1..131072)
             val table = read(count * 24 + names)
             val kinds = mutableSetOf<String>()
+            val generations = mutableSetOf<Int>()
             var content = false
             for (i in 0 until count) {
                 val offset = table.getLong(i * 24)
@@ -101,10 +102,14 @@ internal fun inspectConsole(uri: String, name: String, size: Long?, source: Inpu
                         "000" -> "Juego"
                         else -> "DLC"
                     }
-                    if (id.startsWith("0100a3d008c5c") || id.startsWith("01008f6008c5e")) generation = 9
+                    when {
+                        GalarEdition.fromId(id) != null -> generations += 8
+                        id.startsWith("0100a3d008c5c") || id.startsWith("01008f6008c5e") -> generations += 9
+                    }
                 }
             }
             require(content)
+            generation = generations.singleOrNull()
             kind = kinds.singleOrNull() ?: "Paquete"
         }
         else -> throw IllegalArgumentException("Extensión incompatible")
