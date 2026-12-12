@@ -1,0 +1,5 @@
+# Encuentros de Paldea
+
+La tabla principal sigue [EncountPokeDataArray](https://github.com/kwsch/pkNX/blob/3bc649eea311ab1f249af43a562f8d70fe90ed9b/FlatBuffers/SV/World/Schemas/EncountPokeDataArray.fbs). La [ruta en el archivo de datos](https://github.com/kwsch/pkNX/blob/3bc649eea311ab1f249af43a562f8d70fe90ed9b/pkNX.WinForms/Dumping/Gen9/Models/PaldeaSpawnModel.cs#L21) exige un paso externo de empaquetado. Se exporta solo la tabla modificada. El lector comprueba estructura y límites, sin autenticar una revisión concreta. No se accede a claves ni a paquetes del juego.
+
+Las filas se agrupan por la máscara de terreno, agua y aire y la restricción de edición. Se omiten formas alternativas, sexo fijado, encuentros con condición de historia, grupos y niveles atípicos. El sorteo permuta los identificadores internos de especie presentes en cada grupo y conserva todo lo demás. No garantiza que los objetos, comportamientos o animaciones resulten apropiados para cada especie. Se ha usado una tabla sintética generada con FlatBuffers 25.2.10. Faltan pruebas con la tabla real y en partida.

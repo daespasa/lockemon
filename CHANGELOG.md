@@ -2,6 +2,11 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.2.9-beta.5] - 2026-12-12
+
+- Mezcla experimental por semilla de la tabla de encuentros principal de Paldea, con exportación para empaquetado externo.
+- Validación compartida de referencias y campos de las tablas de Switch.
+
 ## [0.2.9-beta.4] - 2026-12-12
 
 - Mod experimental de iniciales de Espada y Escudo por semilla desde la tabla original add_poke.bin.
