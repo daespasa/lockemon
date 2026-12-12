@@ -13,9 +13,8 @@ routerAdd("POST", "/api/lockemon/rooms/{id}/rules", (e) => {
     const stored = JSON.parse(String(room.get("rules") || "null"));
     const previous = stored || resolveRules({});
     rules = resolveRules(body, previous);
-    if (rules.randomizer && !["emerald-es", "BPES"].includes(room.getString("game"))) {
-      throw new BadRequestError("El randomizador admite Esmeralda en español");
-    }
+    const { checkSource } = require(`${__hooks}/lib/zx_sources.js`);
+    checkSource(room.getString("game"), rules.randomizer, room.getString("rom_sha1"));
     const resetLives = !isFinished(room) &&
       (previous.lives.mode !== rules.lives.mode || previous.lives.count !== rules.lives.count);
     room.set("rules", rules);

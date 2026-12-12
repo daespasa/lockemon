@@ -4,7 +4,7 @@ import com.dabomstew.pkrandom.FileFunctions
 import com.dabomstew.pkrandom.Randomizer
 import com.dabomstew.pkrandom.Settings
 import com.dabomstew.pkrandom.Version
-import com.dabomstew.pkrandom.romhandlers.Gen3RomHandler
+import com.dabomstew.pkrandom.romhandlers.*
 import com.dabomstew.pkrandom.pokemon.ExpCurve
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -65,19 +65,42 @@ internal object ZxSettings {
     }
 
     @Synchronized
-    fun patch(original: File, output: File, encoded: String, seed: Long) {
+    fun <T> withRom(file: File, seed: Long, log: PrintStream?, use: (RomHandler) -> T): T {
+        val path = file.absolutePath
+        val factory = when (file.extension) {
+            "nds" -> listOf(Gen4RomHandler.Factory(), Gen5RomHandler.Factory()).firstOrNull { it.isLoadable(path) }
+            "gba" -> Gen3RomHandler.Factory()
+            else -> null
+        }
+        val rom = requireNotNull(factory) { "ZX no reconoce la revisión del juego." }.create(Random(seed), log)
+        try {
+            require(rom.loadRom(path)) { "ZX no reconoce la revisión del juego." }
+            return use(rom)
+        } finally {
+            if (rom is AbstractDSRomHandler) rom.dispose()
+        }
+    }
+
+    fun patch(original: File, output: File, encoded: String, seed: Long, code: String = "BPES") {
         val settings = decode(encoded)
-        val sink = object : OutputStream() { override fun write(b: Int) = Unit }
+        val sink = object : OutputStream() {
+            override fun write(b: Int) = Unit
+            override fun write(b: ByteArray, off: Int, len: Int) = Unit
+        }
         PrintStream(sink).use { log ->
-            val rom = Gen3RomHandler.Factory().create(Random(seed), log)
-            require(rom.loadRom(original.absolutePath) && rom.getROMCode() == "BPES" && rom.isRomValid()) {
-                "El randomizador necesita una ROM original de Esmeralda en español."
+            withRom(original, seed, log) { rom ->
+                require(rom.getROMCode() == code && rom.isRomValid()) {
+                    "El randomizador necesita una ROM original compatible con ZX ($code)."
+                }
+                if (code != "BPES") settings.setRomName(rom.getROMName())
+                settings.tweakForRom(rom)
+                settings.setCustomNames(FileFunctions.getCustomNames())
+                val messages = ResourceBundle.getBundle("com.dabomstew.pkrandom.newgui.Bundle", Locale.ROOT)
+                Randomizer(settings, rom, messages, false).randomize(output.absolutePath, log, seed)
+                val size = output.length()
+                check(if (rom is AbstractDSRomHandler) size in 0x4000L..(512L * 1024 * 1024)
+                    else size >= original.length()) { "No se pudo generar la ROM randomizada." }
             }
-            settings.tweakForRom(rom)
-            settings.setCustomNames(FileFunctions.getCustomNames())
-            val messages = ResourceBundle.getBundle("com.dabomstew.pkrandom.newgui.Bundle", Locale.ROOT)
-            Randomizer(settings, rom, messages, false).randomize(output.absolutePath, log, seed)
-            check(output.isFile && output.length() >= original.length()) { "No se pudo generar la ROM randomizada." }
         }
     }
 }

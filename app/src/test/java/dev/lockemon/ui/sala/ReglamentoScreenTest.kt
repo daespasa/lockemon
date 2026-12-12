@@ -105,6 +105,19 @@ class ReglamentoScreenTest {
     }
 
     @Test
+    fun dsRoomKeepsPersonalSeedAndChosenPreset() {
+        var chosen: RulesChoice? = null
+        compose.setContent { ReglamentoScreen({ chosen = it }, {}, nds = true) }
+        compose.onNodeWithTag("rules-tab-1").performClick()
+        tapTag("option-random-preset-routes")
+        tapTag("seed-mode-true")
+        compose.onNodeWithTag("option-create").performClick()
+        val options = assertNotNull(chosen?.randomizer)
+        assertTrue(options.personal)
+        assertEquals(RandomPreset.ROUTES.settings().toString(), options.settings)
+    }
+
+    @Test
     fun randomPresetAndContextualHidingWork() {
         var chosen: RulesChoice? = null
         compose.setContent { ReglamentoScreen({ chosen = it }, {}) }

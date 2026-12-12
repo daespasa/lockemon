@@ -55,6 +55,7 @@ data class RoomRandomizer(
     val version: Int = 1,
     val seedMode: String = "shared",
     val settings: String? = null,
+    val sourceSha1: String? = null,
 ) {
     val personal: Boolean get() = seedMode == "personal"
 }

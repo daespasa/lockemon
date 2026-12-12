@@ -270,7 +270,7 @@ fun ReglamentoScreen(
     val activeColor = tabColors[activeTab]
     val liveLifeLabel = if (livesMode == "none") "Sin vidas" else "$livesCount vidas (${LIVES_MODES.first { it.first == livesMode }.second.lowercase()})"
     val liveRandomLabel = if (initial != null) {
-        if (initial.randomizer != null) "Randomizado · ${if (initial.randomizer.personal) "individual" else "semilla ${initial.randomizer.seed}"}" else "Esmeralda original"
+        if (initial.randomizer != null) "Randomizado · ${if (initial.randomizer.personal) "individual" else "semilla ${initial.randomizer.seed}"}" else "Juego original"
     } else if (randomSettings.isEmpty()) {
         "Original"
     } else {
@@ -303,7 +303,7 @@ fun ReglamentoScreen(
         }
 
         SmallTabs(
-            labels = listOf("REGLAS", if (nds) "JUEGO" else "RANDOM", "ECONOMÍA"),
+            labels = listOf("REGLAS", "RANDOM", "ECONOMÍA"),
             selected = activeTab,
             color = activeColor,
             tag = { "rules-tab-$it" },
@@ -337,12 +337,8 @@ fun ReglamentoScreen(
                     onCaptures = ::setCaptures,
                     onChangeRom = onChangeRom,
                 )
-                1 -> if (nds) {
-                    TabCard("NINTENDO DS", activeColor, Modifier.fillMaxWidth()) {
-                        Text("Importa tu volcado de cuarta o quinta generación, o la edición oficial de Boundless Black 2. Nintendo DS se juega sin randomizador integrado.",
-                            style = gbaText())
-                    }
-                } else RandomizerTabContent(
+                1 -> RandomizerTabContent(
+                    nds = nds,
                     existingRandomizer = initial?.randomizer,
                     isExistingRoom = initial != null,
                     editable = editable,
@@ -357,7 +353,7 @@ fun ReglamentoScreen(
                     onSeedChange = { seed = it },
                     onRerollSeed = { seed = java.security.SecureRandom().nextInt(Int.MAX_VALUE - 1) + 1 },
                     onImport = { settingsPicker.launch(arrayOf("*/*")) },
-                    onExport = { exportPicker.launch("lockemon-esmeralda.rnqs") },
+                    onExport = { exportPicker.launch("lockemon.rnqs") },
                     onToggleGroup = { id -> expandedRandomGroup = if (expandedRandomGroup == id) -1 else id },
                     onEditSettings = ::editRandomSettings,
                 )
@@ -542,6 +538,7 @@ private fun RulesTabContent(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RandomizerTabContent(
+    nds: Boolean,
     existingRandomizer: RoomRandomizer?,
     isExistingRoom: Boolean,
     editable: Boolean,
@@ -564,7 +561,7 @@ private fun RandomizerTabContent(
     if (isExistingRoom) {
         TabCard("RANDOMIZADO DE LA SALA", accent, Modifier.fillMaxWidth()) {
             if (existingRandomizer == null) {
-                Text("Esta sala juega con Pokémon Esmeralda original (sin randomizar).", style = gbaText())
+                Text("Esta sala juega con la ROM original (sin randomizar).", style = gbaText())
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -647,7 +644,8 @@ private fun RandomizerTabContent(
                 }
             } else {
                 Text(
-                    "Con «Original» no se modifica tu ROM de Esmeralda. Elige un perfil o importa un .rnqs.",
+                    if (nds) "Random DS en pruebas. Usa una edición original compatible con ZX. Para Boundless Black 2 elige Original."
+                    else "Con «Original» se usa tu ROM sin cambios. Elige un perfil o importa un .rnqs.",
                     style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF48524C)),
                 )
             }
@@ -668,7 +666,7 @@ private fun RandomizerTabContent(
     }
 
     if (randomSettings.isNotEmpty()) {
-        TabCard("CALIDAD DE VIDA (ESMERALDA)", accent, Modifier.fillMaxWidth()) {
+        TabCard("CALIDAD DE VIDA", accent, Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 qolControls(decodedSettings, onEditSettings).forEach { control ->
                     GbaToggleRow(

@@ -40,11 +40,15 @@ class RomImporter internal constructor(
 ) {
     constructor(context: Context) : this(context, null)
     private val retail by lazy { catalog ?: retailCatalog("gen3") }
+    private val zxNds by lazy {
+        ndsCatalog ?: retailCatalog("nds", skipEncrypted = true)
+    }
     private val ndsRetail by lazy { ndsCatalog ?: retailCatalog("nds") }
 
-    private fun retailCatalog(platform: String): Map<String, String> =
+    private fun retailCatalog(platform: String, skipEncrypted: Boolean = false): Map<String, String> =
         context.assets.open("gamedata/$platform-retail.txt").bufferedReader().useLines { lines ->
-            lines.map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.associate { line ->
+            lines.filterNot { skipEncrypted && it.contains("(encrypted)") }
+                .map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.associate { line ->
                 line.substringAfter(' ') to line.substringBefore(' ')
             }
         }
@@ -129,10 +133,8 @@ class RomImporter internal constructor(
     suspend fun randomize(
         base: File, options: RoomRandomizer, expected: String? = null, playerKey: String? = null,
     ): File = withContext(Dispatchers.IO) {
-        require(base.length() == 0x1000000L && sha1(base.readBytes()) == EmeraldRandomizer.BASE_SHA1) {
-            "Usa una ROM original de Esmeralda en español."
-        }
-        val tmp = File.createTempFile("random-", ".gba", base.parentFile)
+        val code = verifySource(base, options)
+        val tmp = File.createTempFile("random-", ".${base.extension}", base.parentFile)
         try {
             when (options.version) {
                 1 -> {
@@ -140,15 +142,16 @@ class RomImporter internal constructor(
                     EmeraldRandomizer.patch(bytes, options.seed, options.wild, options.starters)
                     tmp.writeBytes(bytes)
                 }
-                2 -> {
+                2, 3 -> {
                     val encoded = requireNotNull(options.settings)
-                    ZxSettings.patch(base, tmp, encoded, options.seedFor(playerKey))
+                    ZxSettings.patch(base, tmp, encoded, options.seedFor(playerKey), code)
                 }
                 else -> throw IllegalArgumentException("Actualiza Lockemon para jugar esta sala randomizada.")
             }
-            val hash = sha1(tmp.readBytes())
+            val hash = sha1(tmp)
+            require(hash != options.originalHash()) { "Elige al menos un cambio compatible con esta edición." }
             require(expected == null || expected == hash) { "La ROM generada difiere de la ROM de la sala." }
-            val file = File(base.parentFile, "$hash.gba")
+            val file = File(base.parentFile, "$hash.${base.extension}")
             Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             file
         } finally {
@@ -158,22 +161,55 @@ class RomImporter internal constructor(
 
     suspend fun preparePersonalRecipe(base: File, options: RoomRandomizer): String = withContext(Dispatchers.IO) {
         require(options.personal)
-        val trial = File.createTempFile("zx-check-", ".gba", base.parentFile)
+        val code = verifySource(base, options)
+        val trial = File.createTempFile("zx-check-", ".${base.extension}", base.parentFile)
         try {
-            ZxSettings.patch(base, trial, requireNotNull(options.settings), options.seed.toLong())
+            ZxSettings.patch(base, trial, requireNotNull(options.settings), options.seed.toLong(), code)
+            require(sha1(trial) != options.originalHash()) { "Elige al menos un cambio compatible con esta edición." }
             options.recipeHash()
         } finally {
             trial.delete()
         }
     }
 
-    private fun sha1(bytes: ByteArray) =
-        MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
+    private fun verifySource(base: File, options: RoomRandomizer): String {
+        val ds = base.extension == "nds"
+        require(base.extension in setOf("gba", "nds") && base.length() in 512L..(if (ds) 512L else 32L) * 1024 * 1024)
+        val hash = options.originalHash()
+        require(sha1(base) == hash) { "La ROM original difiere de la elegida para esta sala." }
+        if (options.version < 3) {
+            require(!ds && base.length() == 0x1000000L)
+            return "BPES"
+        }
+        return requireNotNull((if (ds) zxNds else retail)[hash]) {
+            "El randomizador necesita un volcado original sin cifrar del catálogo."
+        }
+    }
+
+    private fun sha1(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-1")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(65536)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+}
+
+internal fun RoomRandomizer.originalHash(): String = when (version) {
+    1, 2 -> EmeraldRandomizer.BASE_SHA1
+    3 -> requireNotNull(sourceSha1?.takeIf { it.matches(Regex("[0-9a-f]{40}")) }) { "Huella de origen incorrecta." }
+    else -> throw IllegalArgumentException("Actualiza Lockemon para jugar esta sala randomizada.")
 }
 
 /** Fixed across devices for the same room and player. Older APKs cannot open the recipe as a ROM. */
 internal fun RoomRandomizer.recipeHash(): String =
-    MessageDigest.getInstance("SHA-1").digest("lockemon-zx:$version:$seed:$seedMode:$settings".toByteArray())
+    MessageDigest.getInstance("SHA-1").digest(("lockemon-zx:$version:$seed:$seedMode:$settings" +
+        if (version == 3) ":${originalHash()}" else "").toByteArray())
         .joinToString("") { "%02x".format(it) }
 
 internal fun RoomRandomizer.seedFor(playerKey: String?): Long {

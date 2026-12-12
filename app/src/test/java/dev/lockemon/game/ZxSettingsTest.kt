@@ -70,6 +70,36 @@ class ZxSettingsTest {
     }
 
     @Test
+    fun newRecipePinsTheInputWithoutChangingLegacySeeds() {
+        val old = RoomRandomizer(41, version = 2, seedMode = "personal", settings = "test")
+        assertEquals("c3d17ca1ced5ba1242766e877a3392cc866f947e", old.recipeHash())
+        val first = old.copy(version = 3, sourceSha1 = "a".repeat(40))
+        val second = first.copy(sourceSha1 = "b".repeat(40))
+        assertNotEquals(first.recipeHash(), second.recipeHash())
+        assertNotEquals(first.seedFor("room:u"), second.seedFor("room:u"))
+        assertFailsWith<IllegalArgumentException> { first.copy(sourceSha1 = "../file").originalHash() }
+    }
+
+    @Test
+    fun dsHandlersDistinguishGenerationsAndRejectUnknownRevisions() {
+        val gen4 = com.dabomstew.pkrandom.romhandlers.Gen4RomHandler.Factory()
+        val gen5 = com.dabomstew.pkrandom.romhandlers.Gen5RomHandler.Factory()
+        val file = File.createTempFile("zx-header", ".nds")
+        try {
+            for ((code, rev) in listOf("CPUS" to 0, "IRBS" to 0, "CPUS" to 99, "ZZZZ" to 0)) {
+                val header = ByteArray(512)
+                code.encodeToByteArray().copyInto(header, 12)
+                header[30] = rev.toByte()
+                file.writeBytes(header)
+                assertEquals(code == "CPUS" && rev == 0, gen4.isLoadable(file.path))
+                assertEquals(code == "IRBS", gen5.isLoadable(file.path))
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun advancedPresetPatchesSpanishEmeraldReproducibly() {
         val path = System.getenv("LOCKEMON_TEST_ROM")
         assumeTrue("Añade LOCKEMON_TEST_ROM para probar BPES real", !path.isNullOrBlank())

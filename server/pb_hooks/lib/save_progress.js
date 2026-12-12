@@ -37,7 +37,10 @@ function requireProfile(game) {
   return profile;
 }
 
-function checkJoinCapability(game, body) {
+function checkJoinCapability(game, body, rules) {
+  if (rules?.randomizer?.version >= 3 && body.zxSources !== true) {
+    throw new ApiError(409, "Actualiza Lockemon para jugar con esta receta");
+  }
   const { platform } = requireProfile(game);
   const supported = platform === "nds" ? body.nds === true : game === "emerald-es" || body.gen3 === true;
   if (!supported) throw new ApiError(409, "Actualiza Lockemon para jugar en esta sala");

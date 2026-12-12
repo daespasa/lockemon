@@ -235,6 +235,7 @@ class RoomRepository(private val pb: PocketBaseClient, private val db: LocalDb) 
     private fun JsonObjectBuilder.putJoinCapabilities() {
         put("gen3", true)
         put("nds", true)
+        put("zxSources", true)
     }
 
     /** Última copia local de la sala (sin red); null si nunca se abrió o no se puede leer. */

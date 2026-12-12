@@ -15,7 +15,7 @@ internal enum class RandomPreset(
 ) {
     OFF(
         title = "Original",
-        subtitle = "Esmeralda tal cual, sin randomizar.",
+        subtitle = "Tu juego tal cual, sin randomizar.",
         icon = "town-map",
         badge = null,
         highlights = listOf("Sin cambios"),

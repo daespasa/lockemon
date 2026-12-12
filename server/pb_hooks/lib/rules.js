@@ -148,7 +148,7 @@ const resolveRules = (input, saved) => {
     if (!isObj(body.randomizer)) fail("randomizer", "objeto");
     const { version, seed, wild, starters, settings, seedMode = "shared" } = body.randomizer;
     intIn("randomizer.seed", seed, 1, 2147483647);
-    oneOf("randomizer.version", version, [1, 2]);
+    oneOf("randomizer.version", version, [1, 2, 3]);
     oneOf("randomizer.seedMode", seedMode, ["shared", "personal"]);
     if (version === 1) {
       if (seedMode !== "shared" || settings != null ||
@@ -161,6 +161,11 @@ const resolveRules = (input, saved) => {
         fail("randomizer.settings", "ajustes válidos de ZX 4.6.1");
       }
       rules.randomizer = { version, seed, seedMode, settings };
+      if (version === 3) {
+        const source = body.randomizer.sourceSha1;
+        if (typeof source !== "string" || !/^[0-9a-f]{40}$/.test(source)) fail("randomizer.sourceSha1", "huella SHA-1");
+        rules.randomizer.sourceSha1 = source;
+      }
     }
   }
   rules.version = 1;

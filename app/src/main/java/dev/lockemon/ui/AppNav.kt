@@ -54,6 +54,7 @@ import androidx.core.view.WindowCompat
 import dev.lockemon.data.*
 import dev.lockemon.push.*
 import dev.lockemon.gen3.EmeraldRandomizer
+import dev.lockemon.game.originalHash
 import dev.lockemon.gen3.GameData
 import dev.lockemon.game.assist.GameAssistantData
 import dev.lockemon.game.ZxGameData
@@ -407,7 +408,7 @@ private fun AppBody(
     fun openIntegrated(romHash: String, member: String) {
         playingNds = state?.room?.game?.let(::ndsEdition)
         check(state?.room?.platform != Platform.NDS || playingNds != null) { "Esta edición de Nintendo DS aún no está disponible." }
-        playingZx = state?.room?.rules?.randomizer?.version == 2
+        playingZx = state?.room?.rules?.randomizer?.version in 2..3
         playingVersion = state?.room?.gameVersion ?: GameVersion.EMERALD_ES
         playing = romHash to member
     }
@@ -448,7 +449,7 @@ private fun AppBody(
             val target = if (room.platform == Platform.NDS) null else externalTarget()
             val options = room.rules?.randomizer
             val imported = requireRom(importer.import(
-                uri, if (options == null) room.romSha1 else EmeraldRandomizer.BASE_SHA1,
+                uri, options?.originalHash() ?: room.romSha1,
                 legacyRoom = options == null && room.game == "emerald-es", platform = room.platform,
             ))
             require(room.platform != Platform.NDS || room.game == imported.gameCode) {
@@ -717,18 +718,19 @@ private fun AppBody(
                         }
                         "picker" -> SalaPickerScreen(rooms, busy, { roomId = it }, { act { roomId = repo.join(it) } },
                             { setup, uri, rules, platform -> act {
-                                val options = rules.randomizer
-                                val imported = requireRom(importer.import(uri,
-                                    if (options == null) null else EmeraldRandomizer.BASE_SHA1, platform = platform))
-
+                                val imported = requireRom(importer.import(uri, null, platform = platform))
                                 val base = imported.file
+                                val options = rules.randomizer?.let {
+                                    if (base.nameWithoutExtension == EmeraldRandomizer.BASE_SHA1) it
+                                    else it.copy(version = 3, sourceSha1 = base.nameWithoutExtension)
+                                }
                                 val romHash = when {
                                     options == null -> base.nameWithoutExtension
                                     options.personal -> importer.preparePersonalRecipe(base, options)
                                     else -> importer.randomize(base, options).nameWithoutExtension
                                 }
                                 val code = imported.gameCode
-                                roomId = repo.create(setup, romHash, rules, if (code == "BPES") "emerald-es" else code)
+                                roomId = repo.create(setup, romHash, rules.copy(randomizer = options), if (code == "BPES") "emerald-es" else code)
                             } },
                             { settings = true },
                             onRetry = if (listFailed) ({ reload++ }) else null,
@@ -804,13 +806,13 @@ private fun AppBody(
                                         } else act {
                                             val target = if (current.room.platform == Platform.NDS) null else externalTarget()
                                             val options = current.room.rules?.randomizer
-                                            val base = File(rom.parentFile, "${EmeraldRandomizer.BASE_SHA1}.gba")
+                                            val base = options?.let { File(rom.parentFile, "${it.originalHash()}.${rom.extension}") }
                                             when {
                                                 target != null && !target.opensRom && options != null ->
                                                     throw IllegalStateException("Elige el emulador integrado para abrir la ROM randomizada de esta sala.")
                                                 target != null && !target.opensRom -> openExternal(target)
                                                 options?.personal != true && rom.isFile -> startWithRom(rom, me, target)
-                                                options != null && base.isFile -> startWithRom(
+                                                options != null && base?.isFile == true -> startWithRom(
                                                     prepareRoomRom(base, current.room, me.memberId), me, target,
                                                 )
                                                 else -> roomPicker.launch(arrayOf("*/*"))

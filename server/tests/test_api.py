@@ -986,6 +986,30 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(call("POST", path, {"randomizer": {**randomizer, "seed": 2}}, tok)[0], 400)
         self.assertEqual(call("POST", path, {"overrides": {"sideRewards": {"gachaPrice": -1}}}, tok)[0], 400)
 
+    def test_zx_sources_require_matching_games_and_capable_guests(self):
+        _, owner = self.user()
+        _, guest = self.user()
+        for game, source, mode in [
+            ("BPRS", "ab8f6bfe0ccdaf41188cd015c8c74c314d02296a", "private"),
+            ("CPUS", "12faf0dbcf0fb558438e464afbfe7c5b5e79e8c6", "public"),
+            ("IRBS", "68b55b82f5a033f9e9666c232f429e31ed658e54", "private"),
+        ]:
+            recipe = {"version": 3, "seed": 245, "seedMode": "shared", "settings": "a" * 96, "sourceSha1": source}
+            body = {"game": game, "mode": mode, "name": "Sala", "rom_sha1": "a" * 40, "rules": {"randomizer": recipe}}
+            for changes in ({"game": "boundless-b2"}, {"rom_sha1": source}):
+                self.assertEqual(call("POST", "/api/lockemon/rooms", {**body, **changes}, owner)[0], 400)
+            status, created = call("POST", "/api/lockemon/rooms", body, owner)
+            self.assertEqual(status, 200, created)
+            rid = created["room"]
+            self.created.append(("rooms", rid))
+            path = f"/api/lockemon/world/{rid}/join" if mode == "public" else "/api/lockemon/join"
+            args = {"gen3": True, "nds": True, "invite_code": created.get("invite_code")}
+            self.assertEqual(call("POST", path, args, guest)[0], 409)
+            self.assertEqual(call("POST", path, {**args, "zxSources": True}, guest)[0], 200)
+            status, changed = call("POST", f"/api/lockemon/rooms/{rid}/rules", {"preset": "altomando"}, owner)
+            self.assertEqual(status, 200, changed)
+            self.assertEqual(changed["rules"]["randomizer"], recipe)
+
     def test_zx_room_preserves_profile_and_individual_seed_mode(self):
         randomizer = {"version": 2, "seed": 245, "seedMode": "personal", "settings": "a" * 96}
         _, tok, r = self.room_with_rules({"randomizer": randomizer})
