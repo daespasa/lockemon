@@ -21,14 +21,14 @@ import dev.lockemon.ui.gba.*
 import kotlinx.coroutines.*
 
 @Composable
-internal fun GalarScreen(initial: GalarEdition?, exit: () -> Unit) {
+internal fun SwitchModScreen(initial: GalarEdition?, paldea: Boolean, exit: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val resolver = context.contentResolver
     val scope = rememberCoroutineScope()
     var edition by rememberSaveable { mutableStateOf(initial ?: GalarEdition.SWORD) }
     var seed by rememberSaveable { mutableStateOf(kotlin.random.Random.nextInt(1, Int.MAX_VALUE).toString()) }
     var source by remember { mutableStateOf<Uri?>(null) }
-    var mod by remember { mutableStateOf<GalarMod?>(null) }
+    var mod by remember { mutableStateOf<SwitchMod?>(null) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     val number = seed.toIntOrNull()?.takeIf { it > 0 }
@@ -42,21 +42,27 @@ internal fun GalarScreen(initial: GalarEdition?, exit: () -> Unit) {
                 try {
                     mod = withContext(Dispatchers.IO) {
                         require(valid(uri))
-                        requireNotNull(resolver.openInputStream(uri)).use { GalarMod.create(it, number) }
+                        requireNotNull(resolver.openInputStream(uri)).use { stream ->
+                            if (paldea) PaldeaMod.create(stream, number) else GalarMod.create(stream, number)
+                        }
                     }
                     source = uri
-                    notice = "Tres iniciales preparados. Guarda el ZIP para usarlo en tu emulador."
+                    notice = when (val ready = mod) {
+                        is PaldeaMod -> "${ready.changes} encuentros modificados. Guarda la tabla y empaquétala con tu herramienta de mods."
+                        else -> "Tres iniciales preparados. Guarda el ZIP para usarlo en tu emulador."
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    notice = "No se pudo leer la tabla original. Elige add_poke.bin de Espada o Escudo sin modificar."
+                    notice = if (paldea) "Elige la tabla original pokedata_array.bin de Paldea con encuentros compatibles."
+                    else "No se pudo leer la tabla original. Elige add_poke.bin de Espada o Escudo sin modificar."
                 } finally {
                     busy = false
                 }
             }
         }
     }
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { target ->
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(if (paldea) "application/octet-stream" else "application/zip")) { target ->
         val ready = mod
         if (target != null && ready == null) notice = "Se perdió la tabla temporal. Descarta el archivo vacío y vuelve a elegir la tabla."
         if (target != null && ready != null && !busy) {
@@ -66,15 +72,21 @@ internal fun GalarScreen(initial: GalarEdition?, exit: () -> Unit) {
                 try {
                     withContext(Dispatchers.IO) {
                         require(valid(target) && target != source)
-                        requireNotNull(resolver.openOutputStream(target, "wt")).use { ready.export(edition, it) }
+                        requireNotNull(resolver.openOutputStream(target, "wt")).use { output ->
+                            when (ready) {
+                                is GalarMod -> ready.export(edition, output)
+                                is PaldeaMod -> ready.export(output)
+                            }
+                        }
                     }
-                    notice = "ZIP guardado. Extrae la carpeta del título en los mods del emulador y activa Lockemon."
+                    notice = if (paldea) "Tabla guardada. Conserva el original y usa la copia para preparar el mod externo."
+                    else "ZIP guardado. Extrae la carpeta del título en los mods del emulador y activa Lockemon."
                     mod = null
                     source = null
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    notice = "No se pudo guardar. Descarta el ZIP incompleto y elige otro destino."
+                    notice = "No se pudo guardar. Descarta el archivo incompleto y elige otro destino."
                 } finally {
                     busy = false
                 }
@@ -85,10 +97,15 @@ internal fun GalarScreen(initial: GalarEdition?, exit: () -> Unit) {
     Column(Modifier.fillMaxSize().background(GbaMenuSky).safeDrawingPadding().imePadding()
         .verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TabCard("RANDOM SWITCH · EN PRUEBAS", Section.TORNEOS.color, Modifier.fillMaxWidth()) {
-            Text("Espada y Escudo · Cambia los tres iniciales que recibes. La escena muestra los originales. Falta probarlo en partida.", style = gbaText())
-            Text("Usa tu tabla original de RomFS en bin/script_event_data/add_poke.bin. Los paquetes NSP, NSZ y XCI no sirven aquí.", style = gbaText())
+            if (paldea) {
+                Text("Escarlata y Púrpura · Mezcla encuentros de forma base en hábitats compatibles. Conserva niveles y frecuencias.", style = gbaText())
+                Text("Elige pokedata_array.bin de Paldea ya extraído. La tabla resultante necesita empaquetado externo. Falta probarla en partida.", style = gbaText())
+            } else {
+                Text("Espada y Escudo · Cambia los tres iniciales que recibes. La escena muestra los originales. Falta probarlo en partida.", style = gbaText())
+                Text("Usa tu tabla original de RomFS en bin/script_event_data/add_poke.bin. Los paquetes NSP, NSZ y XCI no sirven aquí.", style = gbaText())
+            }
             Text("Haz una copia de tu partida. Usa el mod en privado.", style = gbaText())
-            if (mod != null || busy) Text("${edition.title} · Semilla $seed", style = gbaText())
+            if (mod != null || busy) Text("Semilla $seed" + if (paldea) "" else " · ${edition.title}", style = gbaText())
             else GbaTextField(seed, {
                 if (it.length <= 10 && it.all(Char::isDigit)) { seed = it; notice = "" }
             }, placeholder = "Semilla", contentDescription = "Semilla de Switch",
@@ -98,14 +115,16 @@ internal fun GalarScreen(initial: GalarEdition?, exit: () -> Unit) {
             Text(notice, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = gbaText())
         }
         if (mod == null) {
-            RoomAction("EDICIÓN · ${edition.title.uppercase()}", "edition", {
+            if (!paldea) RoomAction("EDICIÓN · ${edition.title.uppercase()}", "edition", {
                 edition = if (edition == GalarEdition.SWORD) GalarEdition.SHIELD else GalarEdition.SWORD
                 notice = ""
             }, Modifier.fillMaxWidth(), enabled = !busy)
             RoomAction("ELEGIR TABLA", "open-gift", { open.launch(arrayOf("*/*")) },
                 Modifier.fillMaxWidth(), enabled = number != null && !busy)
         } else {
-            RoomAction("GUARDAR ZIP", "save-gift", { save.launch("Lockemon-${edition.title}-$seed.zip") },
+            RoomAction(if (paldea) "GUARDAR TABLA" else "GUARDAR ZIP", "save-gift", {
+                save.launch(if (paldea) "pokedata_array.bin" else "Lockemon-${edition.title}-$seed.zip")
+            },
                 Modifier.fillMaxWidth(), enabled = !busy)
             RoomAction("DESCARTAR", "reset-gift", { mod = null; source = null; notice = "" },
                 Modifier.fillMaxWidth(), enabled = !busy)

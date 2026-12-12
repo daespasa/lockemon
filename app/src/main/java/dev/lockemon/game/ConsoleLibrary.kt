@@ -49,6 +49,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
     }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var choosing by rememberSaveable { mutableStateOf(false) }
+    var paldea by rememberSaveable { mutableStateOf(false) }
     var galar by rememberSaveable { mutableStateOf(false) }
     var mod by rememberSaveable { mutableStateOf(false) }
     var diary by rememberSaveable { mutableStateOf(false) }
@@ -94,8 +95,8 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
         }, uri) { choosing = false }
         return
     }
-    if (galar) {
-        GalarScreen(current?.galar) { galar = false }
+    if (galar || paldea) {
+        SwitchModScreen(current?.galar, paldea) { galar = false; paldea = false }
         return
     }
     if (current != null && mod) {
@@ -125,6 +126,8 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                 if (documents.size >= 32) Text("Desvincula un archivo para añadir otro.", style = gbaText())
                 RoomAction("RANDOM SWITCH", "galar", { galar = true }, Modifier.fillMaxWidth(),
                     detail = "Espada y Escudo · iniciales", enabled = !busy)
+                RoomAction("ENCUENTROS DE PALDEA", "paldea", { paldea = true }, Modifier.fillMaxWidth(),
+                    detail = "Escarlata y Púrpura · tabla externa", enabled = !busy)
                 documents.forEach { item ->
                     RoomAction(item.name, item.uri, { selected = item.uri; error = "" }, Modifier.fillMaxWidth(),
                         detail = "${item.platform} · ${item.kind}", enabled = !busy)
@@ -173,6 +176,10 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                     Modifier.fillMaxWidth(), enabled = !busy)
                 if (current.extension == "cia" && current.kind == "Juego" && current.generation in listOf(6, 7)) {
                     RoomAction("RANDOM 3DS", "random-3ds", { mod = true }, Modifier.fillMaxWidth(), enabled = !busy)
+                }
+                if (current.platform == "Switch" && current.generation == 9 && current.kind !in listOf("Actualización", "DLC")) {
+                    RoomAction("ENCUENTROS DE PALDEA", "paldea", { paldea = true }, Modifier.fillMaxWidth(),
+                        detail = "Tabla externa", enabled = !busy)
                 }
                 if (current.galar != null) {
                     RoomAction("RANDOM SWITCH", "galar", { galar = true }, Modifier.fillMaxWidth(),
