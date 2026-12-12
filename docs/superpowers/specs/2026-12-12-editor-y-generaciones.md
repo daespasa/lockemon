@@ -32,3 +32,7 @@ El editor comparte cálculo entre dibujo y toque. El diseño de fábrica no depe
 ## G3–5 · Reapertura y recuperación de espacio
 
 La segunda apertura de una receta individual con copia íntegra debe ejecutar ZX cero veces. Una copia dañada o perdida obliga a regenerar. El índice local vincula jugador, sala, semilla derivada y receta. Validar formato, tamaño y digest antes de confiar en una entrada. Mantener el rechazo de origen igual a destino en v3 y permitir reabrir v2 cuando ZX no generaba diferencias. Se cuentan ejecuciones con una salida sintética, sin estimar el tiempo de una ROM comercial. La limpieza se limita a temporales propios del proceso anterior.
+
+## E3 · Joystick táctil
+
+Al pulsar la palanca, reservar ese dedo hasta soltarlo. Seguir su dirección fuera del círculo, limitar el desplazamiento del pomo y permitir A/B o lápiz con otro dedo. Centrar y liberar al cancelar. Mantener zona muerta y diagonales de la cruceta, etiquetas direccionales en español y velocidad actual accesible. Verificar con eventos táctiles, incluida la salida del control.

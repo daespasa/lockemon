@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -107,21 +108,37 @@ private fun CustomKeys(
         refresh()
         onDispose { manager.unregisterInputDeviceListener(listener) }
     }
+    var knob by remember { mutableStateOf(Offset.Zero) }
     var pressed by remember { mutableStateOf(emptySet<Int>()) }
     Box(Modifier.fillMaxSize().pointerInput(rects, design, hide) {
         var held = emptySet<Int>()
         var touching = false
+        var owner: PointerId? = null
         try {
             awaitPointerEventScope {
                 while (true) {
                     val event = awaitPointerEvent()
                     val now = mutableSetOf<Int>()
                     var point: Offset? = null
+                    if (event.changes.none { it.id == owner && it.pressed }) {
+                        owner = null
+                        knob = Offset.Zero
+                    }
                     for (change in event.changes) {
                         if (!change.pressed) continue
-                        val part = rects.hit(change.position, design, hide)
+                        val part = if (owner == change.id) Part.PAD else rects.hit(change.position, design, hide)
                         when (part) {
-                            Part.PAD -> now += dpadDirections(rects.getValue(part), change.position)
+                            Part.PAD -> {
+                                val pad = rects.getValue(part)
+                                if (!design.stick) now += dpadDirections(pad, change.position)
+                                else if (owner == change.id || (owner == null && !change.previousPressed)) {
+                                    owner = change.id
+                                    val offset = change.position - pad.center
+                                    val radius = pad.width / 3
+                                    knob = offset * (radius / maxOf(radius, offset.getDistance()))
+                                    now += dpadDirections(pad, change.position)
+                                }
+                            }
                             Part.PAUSE -> if (!change.previousPressed) pause()
                             Part.SPEED -> if (!change.previousPressed) speed()
                             null -> if (ds && point == null) point = design.display.stylus(change.position, rects.getValue(Part.SCREEN))
@@ -142,6 +159,7 @@ private fun CustomKeys(
             held.forEach { send(it, false) }
             if (touching) pen(null)
             pressed = emptySet()
+            knob = Offset.Zero
         }
     }) {
         fun Modifier.action(title: String, key: Int?): Modifier = semantics {
@@ -161,16 +179,18 @@ private fun CustomKeys(
             val color = Color(keys[design.theme])
             if (part == Part.PAD) {
                 Box(if (design.stick) modifier.background(color, RoundedCornerShape(50)) else modifier) {
-                    for ((key, arrow, x, y) in directions) {
+                    for ((key, arrow, x, y, label) in directions) {
                         val unit = rect.width / 3
                         Box(Modifier.positioned(Rect(Offset(x * unit, y * unit), Size(unit, unit)))
                             .background(if (key in pressed) Color.Black else color, RoundedCornerShape(6.dp))
-                            .action(KeyEvent.keyCodeToString(key).removePrefix("KEYCODE_DPAD_"), key),
+                            .action(label, key),
                             contentAlignment = Alignment.Center) {
                             Text(arrow, color = Color.White)
                         }
                     }
-                    Box(Modifier.align(Alignment.Center).fillMaxSize(.333f).background(
+                    Box(Modifier.align(Alignment.Center).offset {
+                        IntOffset(knob.x.roundToInt(), knob.y.roundToInt())
+                    }.fillMaxSize(.333f).background(
                         if (design.stick) Color.Gray else color, RoundedCornerShape(if (design.stick) 50 else 0)))
                 }
             } else {
@@ -180,7 +200,7 @@ private fun CustomKeys(
                     else -> part.label
                 }
                 Box(modifier.background(if (part.button in pressed) Color.Black else color,
-                    RoundedCornerShape(if (design.rounded) 50 else 18)).action(part.label, part.button),
+                    RoundedCornerShape(if (design.rounded) 50 else 18)).action(if (part == Part.SPEED) "Velocidad $label" else part.label, part.button),
                     contentAlignment = Alignment.Center) {
                     Text(label, style = TextStyle(fontFamily = EmeraldFont, fontSize = if (label.length > 2) 16.sp else 24.sp),
                         color = Color.White, maxLines = 1)
@@ -190,7 +210,7 @@ private fun CustomKeys(
     }
 }
 
-private data class Direction(val key: Int, val arrow: String, val x: Int, val y: Int)
-private val directions = listOf(Direction(KeyEvent.KEYCODE_DPAD_UP, "↑", 1, 0),
-    Direction(KeyEvent.KEYCODE_DPAD_LEFT, "←", 0, 1), Direction(KeyEvent.KEYCODE_DPAD_RIGHT, "→", 2, 1),
-    Direction(KeyEvent.KEYCODE_DPAD_DOWN, "↓", 1, 2))
+private data class Direction(val key: Int, val arrow: String, val x: Int, val y: Int, val label: String)
+private val directions = listOf(Direction(KeyEvent.KEYCODE_DPAD_UP, "↑", 1, 0, "Arriba"),
+    Direction(KeyEvent.KEYCODE_DPAD_LEFT, "←", 0, 1, "Izquierda"), Direction(KeyEvent.KEYCODE_DPAD_RIGHT, "→", 2, 1, "Derecha"),
+    Direction(KeyEvent.KEYCODE_DPAD_DOWN, "↓", 1, 2, "Abajo"))

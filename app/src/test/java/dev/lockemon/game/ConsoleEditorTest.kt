@@ -92,6 +92,28 @@ class ConsoleEditorTest {
         }
     }
 
+    @Test fun stickTracksBeyondItsEdgeAndReleasesOnLift() {
+        val events = mutableListOf<Pair<Int, Boolean>>()
+        val design = ConsoleProfiles().save(ConsoleDesign(stick = true))
+        val options = GameOptions(consoles = Consoles(mapOf("gba-v" to design, "gba-h" to design)))
+        compose.setContent {
+            CompositionLocalProvider(LocalGameOptions provides options) {
+                Box(Modifier.size(360.dp, 640.dp)) {
+                    PlayerConsole(false, false, {}, {}, { key, down -> events += key to down }, {}, {}, {}, {}) {}
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Velocidad ${options.speed}×").assertExists()
+        compose.onNodeWithContentDescription("Derecha").performTouchInput {
+            down(center)
+            moveTo(center + Offset(width * 2f, 0f))
+        }
+        val right = android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+        compose.runOnIdle { assertEquals(listOf(right to true), events) }
+        compose.onNodeWithContentDescription("Derecha").performTouchInput { up() }
+        compose.runOnIdle { assertEquals(listOf(right to true, right to false), events) }
+    }
+
     @Test fun draftCanBeReversedAndSavedWithoutReplacingTheSurface() {
         var options by mutableStateOf(GameOptions())
         var editing by mutableStateOf(true)
