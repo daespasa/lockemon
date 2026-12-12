@@ -28,13 +28,24 @@ import java.io.IOException
 import java.util.UUID
 
 private val processing = Mutex()
+private val processId = UUID.randomUUID().toString()
+
+internal suspend fun cleanOldMods(cache: File) = processing.withLock {
+    val pattern = Regex("zx-3ds-[a-f0-9-]{36}")
+    cache.listFiles().orEmpty().filter {
+        it.name.matches(pattern) && it.name != "zx-3ds-$processId" && it.isDirectory
+    }.forEach {
+        if (!it.deleteRecursively()) android.util.Log.w("ThreeDsMod", "No se pudo limpiar una sesión anterior")
+    }
+}
+
 private const val MIB = 1024L * 1024
 
 private suspend fun generateMod(context: Context, source: Uri, seed: Int, archive: File, report: (String) -> Unit) =
     processing.withLock {
-        val root = File(context.cacheDir, "zx-3ds-work")
+        val root = File(archive.parentFile, "working")
         if (root.exists() && !root.deleteRecursively()) throw IOException("No se pudo limpiar la caché.")
-        if (!root.mkdir()) throw IOException("No se pudo crear el directorio temporal.")
+        if (!root.mkdirs()) throw IOException("No se pudo crear el directorio temporal.")
         try {
             val resolver = context.contentResolver
             val length = resolver.openAssetFileDescriptor(source, "r")?.use { it.length }
@@ -44,10 +55,14 @@ private suspend fun generateMod(context: Context, source: Uri, seed: Int, archiv
             if (root.usableSpace < required) throw IOException("Libera al menos ${required / MIB} MiB para los archivos temporales.")
             val input = File(root, "base.cia")
             val job = currentCoroutineContext()
+            var last = 0L
             val game = requireNotNull(resolver.openInputStream(source)).use { stream ->
                 ThreeDsMod.prepare(stream, input) { bytes ->
                     job.ensureActive()
-                    if (bytes % (8 * MIB) == 0L) report("Verificando · ${bytes / MIB} MiB")
+                    if (bytes - last >= 8 * MIB) {
+                        last = bytes
+                        report("Verificando · ${bytes / MIB} MiB")
+                    }
                 }
             }
             report("Randomizando · semilla $seed")
@@ -70,7 +85,13 @@ internal fun ThreeDsScreen(document: ConsoleDocument, exit: () -> Unit) {
     var notice by rememberSaveable { mutableStateOf("") }
     var ready by rememberSaveable { mutableStateOf(false) }
     val session = rememberSaveable { UUID.randomUUID().toString() }
-    val archive = File(context.cacheDir, "mod-$session.zip")
+    val archive = File(context.cacheDir, "zx-3ds-$processId/mod-$session.zip")
+    LaunchedEffect(archive) {
+        if (ready && !archive.isFile) {
+            notice = "El ZIP temporal ya no está disponible. Genera el mod de nuevo."
+            ready = false
+        }
+    }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { target ->
         if (target != null && !running && ready) scope.launch {
             running = true
@@ -78,8 +99,19 @@ internal fun ThreeDsScreen(document: ConsoleDocument, exit: () -> Unit) {
                 withContext(Dispatchers.IO) {
                     require(target.scheme == "content" && target != Uri.parse(document.uri))
                     archive.inputStream().use { input ->
-                        val output = context.contentResolver.openOutputStream(target, "wt") ?: throw IOException()
-                        output.use { input.copyTo(it) }
+                        val resolver = context.contentResolver
+                        val output = resolver.openOutputStream(target, "wt") ?: throw IOException()
+                        try {
+                            output.use { input.copyTo(it) }
+                        } catch (e: IOException) {
+                            // Only the new document returned by CreateDocument, never the source.
+                            try {
+                                android.provider.DocumentsContract.deleteDocument(resolver, target)
+                            } catch (failure: Exception) {
+                                e.addSuppressed(failure)
+                            }
+                            throw e
+                        }
                     }
                 }
                 ready = false
@@ -89,7 +121,7 @@ internal fun ThreeDsScreen(document: ConsoleDocument, exit: () -> Unit) {
                 throw e
             } catch (_: Exception) {
                 ready = archive.isFile
-                notice = "No se pudo guardar. Comprueba el espacio y elige otro destino."
+                notice = "No se pudo guardar. Descarta cualquier ZIP incompleto y elige otro destino."
             } finally {
                 running = false
             }

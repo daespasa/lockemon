@@ -25,6 +25,22 @@ class LocalPlayTest {
     @get:Rule val folder = TemporaryFolder()
     @get:Rule val compose = createComposeRule()
 
+    @Test fun durationAccumulatesAcrossSessions() {
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("clock", 0)
+        val active = androidx.compose.runtime.mutableStateOf(true)
+        compose.setContent { if (active.value) SessionDuration(prefs, "game") }
+        repeat(2) {
+            compose.runOnIdle {
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(60))
+                active.value = false
+            }
+            compose.waitForIdle()
+            compose.runOnIdle { active.value = true }
+        }
+        compose.waitForIdle()
+        assertTrue(prefs.getLong("duration:game", 0L) >= 120000L)
+    }
+
     @Test fun recentGamesMigrateAndKeepTheLastTwelveDistinctFiles() {
         val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("history", 0)
         val roms = folder.newFolder("roms")

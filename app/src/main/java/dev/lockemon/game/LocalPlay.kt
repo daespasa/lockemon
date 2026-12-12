@@ -96,7 +96,7 @@ internal fun rememberGame(prefs: SharedPreferences, items: List<RecentGame>, new
     prefs.edit().putStringSet("favorites", pinned).putString("last", new.game.record).putString("recent", next.joinToString("|") { it.game.record })
         .putString("variant:${new.game.record}", new.variant).also { editor ->
             items.filterNot { old -> next.any { it.game.record == old.game.record } }
-                .forEach { editor.remove("variant:${it.game.record}") }
+                .forEach { editor.remove("variant:${it.game.record}").remove("duration:${it.game.record}") }
         }.apply()
     return next
 }
@@ -288,7 +288,7 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
 
 /** Foreground session duration, including the pause menu. */
 @Composable
-private fun SessionDuration(prefs: SharedPreferences, record: String) {
+internal fun SessionDuration(prefs: SharedPreferences, record: String) {
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, record) {
         var started: Long? = null

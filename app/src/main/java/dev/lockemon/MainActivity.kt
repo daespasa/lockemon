@@ -8,6 +8,10 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.LaunchedEffect
+import dev.lockemon.game.cleanOldMods
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.material3.Surface
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dev.lockemon.game.GamepadInput
@@ -22,7 +26,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         createPushChannel(this)
         if (savedInstanceState == null) takeEntryIntent(intent)
-        setContent { LockemonTheme { Surface { AppNav() } } }
+        setContent {
+            LaunchedEffect(Unit) { withContext(Dispatchers.IO) { cleanOldMods(cacheDir) } }
+            LockemonTheme { Surface { AppNav() } }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

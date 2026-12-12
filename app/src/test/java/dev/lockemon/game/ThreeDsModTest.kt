@@ -13,6 +13,15 @@ import org.junit.rules.TemporaryFolder
 class ThreeDsModTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun cleanupOnlyRemovesPrivateWorkspacesFromOtherProcesses() {
+        val old = temp.newFolder("zx-3ds-" + java.util.UUID.randomUUID())
+        File(old, "working").mkdir()
+        val other = temp.newFile("unrelated.zip")
+        kotlinx.coroutines.runBlocking { cleanOldMods(temp.root) }
+        assertFalse(old.exists())
+        assertTrue(other.exists())
+    }
+
     @Test fun unknownFilesCannotReachTheParser() {
         assertFailsWith<IllegalArgumentException> {
             ThreeDsMod.prepare(ByteArray(64).inputStream(), temp.newFile()) {}
