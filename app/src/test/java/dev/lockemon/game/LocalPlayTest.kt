@@ -43,6 +43,24 @@ class LocalPlayTest {
         assertEquals(games[11], recentGames(folder.root, prefs).first())
     }
 
+    @Test fun favoritesSurviveRotationWithoutChangingContinueOrDeletingSaves() {
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("pinned", 0)
+        val roms = folder.newFolder("roms")
+        val games = (1..13).map {
+            val file = File(roms, it.toString().padStart(40, '0') + ".gb").apply { createNewFile() }
+            RecentGame(LocalGame(file, "gb"), "Caos $it")
+        }
+        var entries = rememberGame(prefs, emptyList(), games.first())
+        val pinned = games.first().game.record
+        toggleFavorite(prefs, entries, pinned)
+        for (game in games.drop(1)) entries = rememberGame(prefs, entries, game)
+        assertEquals(games.reversed(), recentGames(folder.root, prefs))
+        toggleFavorite(prefs, entries, pinned)
+        assertEquals(games.reversed().take(12), recentGames(folder.root, prefs))
+        assertEquals(games.last().game.record, prefs.getString("last", null))
+        assertTrue(games.first().game.file.isFile)
+    }
+
     @Test fun selectingARecentGameChangesContinueAndLoadsTheRequestedFile() {
         val app = RuntimeEnvironment.getApplication()
         val dir = File(app.filesDir, "roms").apply { mkdirs() }
@@ -63,7 +81,9 @@ class LocalPlayTest {
             }
         }
         compose.onNodeWithTag("menu-recent").performScrollTo().performClick()
-        compose.onNodeWithText("VOLVER").performClick()
+        compose.onNodeWithTag("favorite-${games.last().game.record}").performScrollTo().performClick()
+        compose.onNodeWithText("GB · FAVORITA").assertExists()
+        compose.onNodeWithText("VOLVER").performScrollTo().performClick()
         assertEquals(games.first().game.record, prefs.getString("last", null))
         compose.onNodeWithTag("menu-recent").performScrollTo().performClick()
         compose.onNodeWithText(games.last().label).performScrollTo().performClick()

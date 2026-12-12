@@ -68,18 +68,33 @@ internal fun classicSettings(preset: RandomPreset) = ZxSettings.blank().apply {
 }
 
 internal data class RecentGame(val game: LocalGame, val variant: String) {
-    val label get() = "${game.code.uppercase()} · ${game.file.name.take(6)}" +
-        if (variant.isEmpty()) "" else " · $variant"
+    val label get() = "${game.code.uppercase()} · ${game.file.name.take(6)}"
+}
+
+internal fun favorites(prefs: SharedPreferences) = prefs.getStringSet("favorites", emptySet()).orEmpty().toSet()
+
+private fun retained(items: List<RecentGame>, favorites: Set<String>) =
+    items.distinctBy { it.game.record }.filterIndexed { index, item -> index < 12 || item.game.record in favorites }
+
+internal fun toggleFavorite(prefs: SharedPreferences, items: List<RecentGame>, record: String): List<RecentGame> {
+    val old = favorites(prefs)
+    val updated = if (record in old) old - record else old + record
+    val next = retained(items, updated)
+    val editor = prefs.edit().putStringSet("favorites", updated)
+        .putString("recent", next.joinToString("|") { it.game.record })
+    if (items.size != next.size) editor.remove("variant:$record")
+    editor.apply()
+    return next
 }
 
 internal fun recentGames(root: File, prefs: SharedPreferences): List<RecentGame> =
     (listOfNotNull(prefs.getString("last", null)) + prefs.getString("recent", "").orEmpty().split('|'))
-        .distinct().take(12).mapNotNull { record ->
+        .distinct().mapNotNull { record ->
             LocalGame.restore(root, record)?.let { RecentGame(it, prefs.getString("variant:$record", "").orEmpty()) }
         }
 
 internal fun rememberGame(prefs: SharedPreferences, items: List<RecentGame>, new: RecentGame): List<RecentGame> {
-    val next = (listOf(new) + items).distinctBy { it.game.record }.take(12)
+    val next = retained(listOf(new) + items, favorites(prefs))
     prefs.edit().putString("last", new.game.record).putString("recent", next.joinToString("|") { it.game.record })
         .putString("variant:${new.game.record}", new.variant).also { editor ->
             items.filterNot { old -> next.any { it.game.record == old.game.record } }
@@ -163,17 +178,33 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
         }
         library -> {
             BackHandler { library = false }
+            val entries = recent.orEmpty()
+            var pinned by remember { mutableStateOf(favorites(prefs)) }
             Column(Modifier.fillMaxSize().background(GbaMenuSky).safeDrawingPadding()
-                .verticalScroll(rememberScrollState()).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                val entries = recent.orEmpty()
-                GbaWindow { Text("PARTIDAS RECIENTES", style = gbaText()) }
-                ChoiceMenu(entries.map { it.label } + "VOLVER", onChoose = { i ->
-                    entries.getOrNull(i)?.let {
-                        recent = rememberGame(prefs, entries, it)
-                        playing = true
+                .verticalScroll(rememberScrollState()).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                RoomAction("VOLVER", "library-back", { library = false }, Modifier.fillMaxWidth())
+                for (entry in entries.sortedByDescending { it.game.record in pinned }) {
+                    val record = entry.game.record
+                    val favorite = record in pinned
+                    val system = entry.game.file.extension.uppercase()
+                    key(record) {
+                        TabCard(if (favorite) "$system · FAVORITA" else "$system · RECIENTE",
+                            if (favorite) Section.PREMIOS.color else Section.TORNEOS.color, Modifier.fillMaxWidth()) {
+                            RoomAction(entry.label, "open-$record", {
+                                recent = rememberGame(prefs, entries, entry)
+                                library = false
+                                playing = true
+                            }, Modifier.fillMaxWidth())
+                            if (entry.variant.isNotBlank()) Text(entry.variant, style = gbaText())
+                            RoomAction(if (favorite) "QUITAR DE FAVORITOS" else "AÑADIR A FAVORITOS",
+                                "favorite-$record", {
+                                    recent = toggleFavorite(prefs, entries, record)
+                                    pinned = favorites(prefs)
+                                }, Modifier.fillMaxWidth(), description = (if (favorite) "Quitar de favoritos " else "Añadir a favoritos ") + entry.label)
+                        }
                     }
-                    library = false
-                }, onB = { library = false }, followCursor = true)
+                }
             }
         }
         consoles -> ConsoleLibrary { consoles = false }
