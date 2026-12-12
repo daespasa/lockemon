@@ -38,6 +38,15 @@ class ExternalRunTest {
         assertEquals(Position.MISSED, strict.record("Monte", "").encounters.last().place)
     }
 
+    @Test fun fullTeamRequiresSixActiveMembersAndPersistsAfterALoss() {
+        var run = ExternalRun(123)
+        repeat(5) { run = run.record("A$it", "N$it").move(it, Position.BOX) }
+        run = run.record("B", "Otro")
+        assertFalse("Equipo completo" in run.achievements)
+        repeat(5) { run = run.move(it, Position.TEAM) }
+        assertTrue("Equipo completo" in run.move(0, Position.DEAD).achievements)
+    }
+
     @Test fun drawDoesNotConsumeAnEncounter() {
         val run = ExternalRun(12)
         val choice = run.draw("Zona 1", "Uno, Dos, Tres")

@@ -91,7 +91,8 @@ internal fun TournamentsScreen(
             delay(3_000)
         }
     }
-    fun display(id: String) = state.members.firstOrNull { it.userId == id }?.name ?: "Por determinar"
+    fun display(id: String) = if (id.isBlank()) "Por determinar" else
+        state.members.firstOrNull { it.userId == id }?.name ?: "Antiguo miembro"
     playing?.let { match ->
         Dialog(onDismissRequest = { playing = null }) {
             val playerIndex = listOf(match.first, match.second).indexOf(user)

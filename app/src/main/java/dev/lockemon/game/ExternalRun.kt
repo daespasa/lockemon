@@ -17,14 +17,16 @@ internal data class ExternalRun(
     val milestones: Int = 0,
     val encounters: List<Encounter> = emptyList(),
     val uniqueNames: Boolean = false,
+    val fullTeamReached: Boolean = false,
+    val tenSafeReached: Boolean = false,
 ) {
     val captures get() = encounters.count { it.place != Position.MISSED }
     val survivors get() = encounters.count { it.place == Position.TEAM || it.place == Position.BOX }
     val achievements get() = buildList {
         if (captures > 0) add("Primera captura")
-        if (survivors >= 6) add("Equipo completo")
+        if (fullTeamReached || !space) add("Equipo completo")
         if (milestones >= 8) add("Ocho hitos")
-        if (captures >= 10 && survivors == captures) add("Diez sin bajas")
+        if (tenSafeReached || (captures >= 10 && survivors == captures)) add("Diez sin bajas")
     }
     private fun allowed(name: String) = !uniqueNames || encounters.none { it.name.equals(name, ignoreCase = true) }
     val space get() = encounters.count { it.place == Position.TEAM } < 6
@@ -46,7 +48,9 @@ internal data class ExternalRun(
         val current = encounters[index]
         require(current.place == Position.TEAM || current.place == Position.BOX)
         require(place != Position.MISSED && (place != Position.TEAM || space))
-        return copy(encounters = encounters.mapIndexed { i, e -> if (i == index) e.copy(place = place) else e })
+        return copy(fullTeamReached = fullTeamReached || !space,
+            tenSafeReached = tenSafeReached || (captures >= 10 && survivors == captures),
+            encounters = encounters.mapIndexed { i, e -> if (i == index) e.copy(place = place) else e })
     }
 
     fun draw(area: String, input: String): String {
