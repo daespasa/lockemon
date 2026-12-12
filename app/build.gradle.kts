@@ -27,8 +27,8 @@ android {
         ndk.abiFilters += listOf("arm64-v8a", "x86_64")
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.2.9-beta.3"
+        versionCode = 15
+        versionName = "0.2.9-beta.4"
     }
 
     // Release key lives outside the repo; its LOCKEMON_* values come from ~/.gradle/gradle.properties.

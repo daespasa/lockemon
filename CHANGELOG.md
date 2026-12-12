@@ -2,6 +2,11 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.2.9-beta.4] - 2026-12-12
+
+- Mod experimental de iniciales de Espada y Escudo por semilla desde la tabla original add_poke.bin.
+- Reconocimiento de generación VIII en paquetes de Galar con identificador de título en el índice.
+
 ## [0.2.9-beta.3] - 2026-12-12
 
 - Mods LayeredFS experimentales para dos revisiones de Zafiro Alfa y Ultraluna. Generación local por semilla.

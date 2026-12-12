@@ -1,0 +1,5 @@
+# Mod de iniciales de Galar
+
+Se trabaja sobre una tabla RomFS aportada por el jugador. El contenedor de Switch y sus tickets quedan fuera del generador. La tabla no distingue ediciones, así que el jugador elige el destino. Los archivos base sin identificador de título en el índice siguen marcados como paquete.
+
+El lector acotado usa el esquema [GiftArchive](https://github.com/kwsch/pkNX/blob/3bc649eea311ab1f249af43a562f8d70fe90ed9b/FlatBuffers/SWSH/Schemas/GiftArchive.fbs) y las posiciones 0, 3 y 4 descritas en [EditorSWSH](https://github.com/kwsch/pkNX/blob/3bc649eea311ab1f249af43a562f8d70fe90ed9b/pkNX.WinForms/MainEditor/EditorSWSH.cs#L593-L603). Se comprueban referencias, estructura y valores originales. Esta comprobación no autentica la tabla completa. Se sustituyen tres enteros en una copia y se exporta una ruta fija. El archivo placement.gfpak de la escena queda intacto, por lo que la elección visual no revela la especie recibida. El formato se ha probado con una tabla sintética generada con FlatBuffers 25.2.10. Falta comprobar tablas reales, movimientos, guardado y la ejecución del mod en ambas ediciones.
