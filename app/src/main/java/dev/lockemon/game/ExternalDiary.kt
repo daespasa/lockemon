@@ -145,6 +145,14 @@ internal fun ExternalDiary(document: ConsoleDocument? = null, exit: () -> Unit) 
                     Text(id.removePrefix("run/"), style = gbaText())
                     Text("Semilla ${current.seed} · Hitos ${current.milestones}", style = gbaText())
                     Text(Position.entries.joinToString(" · ") { p -> "${p.title} ${current.encounters.count { it.place == p }}" }, style = gbaText())
+                    if (current.achievements.isNotEmpty()) {
+                        Text("Logros · " + current.achievements.joinToString(" · "), style = gbaText())
+                    }
+                    RoomAction(if (current.uniqueNames) "NOMBRES ÚNICOS · SÍ" else "NOMBRES ÚNICOS · NO",
+                        "unique-names", {
+                            result = ""
+                            update(current.copy(uniqueNames = !current.uniqueNames))
+                        }, Modifier.fillMaxWidth(), detail = "Incluye caja y cementerio")
                     GbaTextField(area, { if (it.length <= 36) { area = it; result = "" } }, placeholder = "Zona", contentDescription = "Zona")
                     GbaTextField(names, { if (it.length <= 512) { names = it; result = "" } },
                         placeholder = "Nombre o lista con comas", contentDescription = "Captura o candidatos")
@@ -170,7 +178,7 @@ internal fun ExternalDiary(document: ConsoleDocument? = null, exit: () -> Unit) 
                 })
                 add(MenuOption("INTENTO FALLIDO", "miss") { record("") })
                 add(MenuOption("SUMAR HITO", "milestone") { update(current.copy(milestones = current.milestones + 1)) })
-                previous?.let { add(MenuOption("DESHACER", "undo") { update(it, undo = true) }) }
+                previous?.let { add(MenuOption("DESHACER", "undo") { result = ""; update(it, undo = true) }) }
                 add(MenuOption("VOLVER", "close-run") { active = null })
             })
         }

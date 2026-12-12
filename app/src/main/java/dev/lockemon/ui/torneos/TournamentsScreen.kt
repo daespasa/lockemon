@@ -126,6 +126,7 @@ internal fun TournamentsScreen(
         if (current != null) {
             val matches = current.matches.groupBy { it.tournament }
             val entrants = current.entries.groupBy({ it.tournament }, { it.user })
+            TournamentStandings(current, user, ::display)
             current.tournaments.sortedBy { cup ->
                 when {
                     matches[cup.id].orEmpty().any { it.upNext(user) } -> 0

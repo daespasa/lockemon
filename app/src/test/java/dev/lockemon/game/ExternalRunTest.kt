@@ -26,6 +26,18 @@ class ExternalRunTest {
         assertFailsWith<IllegalArgumentException> { run.move(1, Position.BOX) }
     }
 
+    @Test fun legacyDiariesAllowRepeatsAndOptionalClauseIncludesPastDeaths() {
+        val old = kotlinx.serialization.json.Json.decodeFromString<ExternalRun>("""{"seed":45}""")
+        val run = old.record("Costa", "Uno").move(0, Position.DEAD)
+        assertEquals(2, run.record("Monte", "uno").captures)
+        val strict = run.copy(uniqueNames = true)
+        assertEquals("Dos", strict.draw("Monte", "UNO, Dos"))
+        assertFailsWith<IllegalArgumentException> { strict.record("Monte", " uno ") }
+        assertEquals(listOf("Primera captura"), strict.achievements)
+        assertEquals(0, strict.survivors)
+        assertEquals(Position.MISSED, strict.record("Monte", "").encounters.last().place)
+    }
+
     @Test fun drawDoesNotConsumeAnEncounter() {
         val run = ExternalRun(12)
         val choice = run.draw("Zona 1", "Uno, Dos, Tres")
