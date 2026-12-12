@@ -19,4 +19,4 @@ Generado por `tools/assets/build_assets.py`. La guía usa también `tools/assets
 - **melonDS DS** (https://github.com/JesseTG/melonds-ds, Jesse Talavera y colaboradores): núcleo libretro de Nintendo DS. Licencia GPL-3.0.
 - **mGBA** (https://mgba.io, endrift y colaboradores): emulador de Game Boy Advance. Licencia MPL 2.0.
 - **LibretroDroid** (https://github.com/Swordfish90/LibretroDroid, Swordfish90): interfaz libretro para Android. Licencia GPL-3.0.
-- **Universal Pokémon Randomizer ZX 4.6.1** (https://github.com/Ajarmar/universal-pokemon-randomizer-zx, Dabomstew y equipo UPR ZX): motor de randomizado de Esmeralda. Licencia GPL v3.
+- **Universal Pokémon Randomizer ZX 4.6.1** (https://github.com/Ajarmar/universal-pokemon-randomizer-zx, Dabomstew y equipo UPR ZX): motor de randomizado de las generaciones I a VII en revisiones compatibles. Licencia GPL v3.

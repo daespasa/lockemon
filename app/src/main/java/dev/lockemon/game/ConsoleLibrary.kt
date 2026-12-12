@@ -49,6 +49,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
     }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var choosing by rememberSaveable { mutableStateOf(false) }
+    var mod by rememberSaveable { mutableStateOf(false) }
     var diary by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -90,6 +91,10 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
             choosing = false
             error = ""
         }, uri) { choosing = false }
+        return
+    }
+    if (current != null && mod) {
+        ThreeDsScreen(current) { mod = false }
         return
     }
     if (current != null && diary) {
@@ -156,6 +161,9 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                 }
                 RoomAction(if (pkg == null) "ELEGIR EMULADOR" else "CAMBIAR EMULADOR", "pick", { choosing = true },
                     Modifier.fillMaxWidth(), enabled = !busy)
+                if (current.extension == "cia" && current.kind == "Juego" && current.generation in listOf(6, 7)) {
+                    RoomAction("RANDOM 3DS", "random-3ds", { mod = true }, Modifier.fillMaxWidth(), enabled = !busy)
+                }
                 if (current.kind !in listOf("Actualización", "DLC")) {
                     RoomAction("DIARIO Y SORTEO", "diary", { diary = true }, Modifier.fillMaxWidth(), enabled = !busy)
                 }
