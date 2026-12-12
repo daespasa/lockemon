@@ -32,7 +32,11 @@ La [beta publicada](https://lockemon.es) y esta rama tienen funciones distintas.
 | Juego local → Elegir ROM | GB, GBC, GBA y DS del catálogo, como archivo suelto o ZIP con una sola ROM. Modo original o random por semilla con tres perfiles. Los doce accesos recientes conservan la variante. Se guarda en el móvil. |
 | Juego local → Diseño o Pausa → Personalizar | Mueve controles y pantalla, ajusta escala y transparencia, elige cruceta o palanca y guarda perfiles por consola y orientación. DS añade seis disposiciones. |
 | Salas | Random de GBA y DS con ROM de origen verificada, semilla común o individual. Requiere servidor compatible. Las generaciones I y II siguen fuera de las salas. |
-| Juego local → Diario externo | Registro manual para generaciones I a IX. Introduce nombres separados por comas para sortear un encuentro. 3DS y Switch carecen de emulación y random de ROM en esta rama. |
+| Juego local → Diario externo | Registro manual para generaciones I a IX. Introduce nombres separados por comas para sortear un encuentro. El sorteo no cambia la ROM. |
+| Juego local → 3DS y Switch | Vincula hasta 32 documentos CIA, 3DS, CCI, CXI, NSP, NSZ o XCI sin copiarlos. Elige un emulador Android de confianza por consola. Los guardados pertenecen a esa app. No hay núcleo interno ni randomizado de ROM para estos sistemas. |
+| Salas → Torneos | Abre primero tu duelo. Recorre las rondas con las flechas y consulta las propuestas y victorias. Solo los administradores pueden arbitrar un combate nativo. |
+
+En la biblioteca externa, **Abrir archivo** concede al destino lectura temporal del documento individual. **Abrir emulador** inicia la aplicación sin enviar el archivo. Verifica la compatibilidad con tu emulador, en especial para instalar CIA o preparar NSZ. **Desvincular** retira el acceso de Lockemon y conserva el original. Si el tipo de juego no se puede deducir, selecciona la generación al crear el diario.
 
 El [relevo](docs/RELEVO.md) detalla las pruebas y qué ediciones siguen pendientes de validación con copias reales.
 
