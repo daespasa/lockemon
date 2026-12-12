@@ -79,3 +79,12 @@ test("console and randomizer guides are reachable from the phone menu", async ({
   await expect(page.locator("#galar")).toContainText("add_poke.bin");
   await expect(page.locator('[id="3ds"]')).toContainText("Falta validar");
 });
+
+test("failed quota check leaves a readable download panel with no pending message", async ({ page }) => {
+  await page.route("**/api/lockemon/beta", route => route.fulfill({ status: 429 }));
+  await page.goto("/#beta");
+  await expect(page.locator("#beta-status")).toContainText("No se pudo consultar la beta");
+  await expect(page.locator("#beta-download")).toBeDisabled();
+  await expect(page.locator("#beta [data-beta-count]")).toHaveText("Plazas limitadas");
+  await expect(page.locator(".beta-panel")).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+});

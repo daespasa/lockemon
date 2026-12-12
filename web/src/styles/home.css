@@ -369,7 +369,7 @@ body:has(.hero) .site-footer .credits { max-width: 68ch; }
 .beta-grid > h2 { margin: 0; }
 .beta-download-copy { max-width: 39rem; color: #e5eee0; background: #112d29d9; padding: 14px 16px; }
 .beta-download-copy p { margin-top: 15px; }
-.beta-grid .beta-panel { width: 100%; color: #24352e; padding: clamp(14px, 2vw, 20px); }
+.beta-grid .beta-panel { width: 100%; background: var(--surface-card) padding-box; color: #24352e; padding: clamp(14px, 2vw, 20px); }
 .beta-panel #beta-download { background: var(--gold); border: 2px solid #294c3a; padding-inline: 12px; width: auto; margin-block: 10px; }
 .beta-panel #beta-download::before { visibility: visible; }
 .beta-panel noscript p, .beta-panel #beta-status, .beta-panel #beta-fallback { font-size: var(--landing-body); }
