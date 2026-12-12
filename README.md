@@ -6,7 +6,7 @@ Lockemon es una app Android para jugar un Nuzlocke en grupo. Cada jugador juega 
 
 [![Licencia: GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-3E7A34)](LICENSE)
 ![Android 8.0 o posterior](https://img.shields.io/badge/Android-8.0%2B-2F2A22)
-![Beta 0.2.9-beta.2](https://img.shields.io/badge/beta-0.2.9--beta.2-F6E27A)
+![Beta 0.2.9-beta.3](https://img.shields.io/badge/beta-0.2.9--beta.3-F6E27A)
 
 > [!IMPORTANT]
 > Lockemon es un proyecto de fans sin ánimo de lucro, sin anuncios ni pagos. No incluye ni descarga ROMs: cada jugador usa su propia copia del juego. Pokémon y todos sus nombres y gráficos pertenecen a Nintendo, Game Freak y The Pokémon Company. Este proyecto no tiene relación con ellos.
@@ -23,7 +23,7 @@ La primera versión cubre la sala en directo con **Pokémon Esmeralda en españo
 - **Partida a salvo.** La SRAM se escribe de forma atómica. Si una partida ilegible fuese a sustituir a una legible, se conserva una copia `.sav.prev`.
 - **Rendimiento medido.** Arranque en frío de 254 ms y desplazamiento del Diario sin fotogramas tardíos (P90 de `frameOverrunMs` de −6,1 ms) en un móvil de gama media. Ver [rendimiento](docs/perf/fase-1.md).
 
-## Beta 0.2.9-beta.2
+## Beta 0.2.9-beta.3
 
 Funciones en pruebas de la [beta para Android](https://lockemon.es/#beta).
 
@@ -33,12 +33,19 @@ Funciones en pruebas de la [beta para Android](https://lockemon.es/#beta).
 | Juego local → Diseño o Pausa → Personalizar | Mueve controles y pantalla, ajusta escala y transparencia, elige cruceta o palanca y guarda perfiles por consola y orientación. DS añade seis disposiciones. |
 | Salas | Random de GBA y DS con ROM de origen verificada, semilla común o individual. Requiere servidor compatible. Las generaciones I y II siguen fuera de las salas. |
 | Juego local → Diario externo | Registro manual para generaciones I a IX. Introduce nombres separados por comas para sortear un encuentro. El sorteo no cambia la ROM. |
-| Juego local → 3DS y Switch | Vincula hasta 32 documentos CIA, 3DS, CCI, CXI, NSP, NSZ o XCI sin copiarlos. Elige un emulador Android de confianza por consola. Los guardados pertenecen a esa app. No hay núcleo interno ni randomizado de ROM para estos sistemas. |
+| Juego local → 3DS y Switch | Vincula hasta 32 documentos CIA, 3DS, CCI, CXI, NSP, NSZ o XCI sin copiarlos. Elige un emulador Android de confianza por consola. Los guardados pertenecen a esa app. No hay núcleo interno para estas consolas. En 3DS puedes generar un mod en dos revisiones compatibles. |
 | Salas → Torneos | Abre primero tu duelo. Recorre las rondas con las flechas y consulta las propuestas y victorias. Solo los administradores pueden arbitrar un combate nativo. |
 
 En la biblioteca externa, **Abrir archivo** concede al destino lectura temporal del documento individual. **Abrir emulador** inicia la aplicación sin enviar el archivo. Verifica la compatibilidad con tu emulador, en especial para instalar CIA o preparar NSZ. **Desvincular** retira el acceso de Lockemon y conserva el original. Si el tipo de juego no se puede deducir, selecciona la generación al crear el diario.
 
 El [relevo](docs/RELEVO.md) detalla las pruebas y qué ediciones siguen pendientes de validación con copias reales.
+
+### Retos, estadísticas y mods
+
+- En modo random de Juego local usa **Copiar reto** o **Introducir reto** para compartir perfil y semilla. Ambos jugadores necesitan la misma revisión de ROM y de la aplicación. La biblioteca registra minutos con la pantalla del emulador en primer plano, incluida la pausa.
+- En el diario manual, la regla de nombres únicos incluye caja y cementerio. Los logros se calculan a partir de las capturas registradas. En torneos se ordena por copas, victorias y menos derrotas. Solo cuentan duelos confirmados con dos rivales.
+- En **Juego local → 3DS y Switch** vincula un CIA base de Zafiro Alfa o Ultraluna. En **Random 3DS**, introduce la semilla y genera el mod. Se comprueba la huella SHA-256 completa y la integridad interna antes de modificar datos. Hay una revisión sin cifrar verificada por juego. No se admiten otras revisiones, actualizaciones ni DLC. Reserva espacio para la copia privada temporal y el ZIP.
+- Guarda el ZIP para uso personal. Descomprime la carpeta con el identificador de título en el directorio de mods de tu emulador con soporte LayeredFS. Conserva una copia de tu partida. La generación se ha probado en JVM. Falta validar la ejecución en el emulador externo.
 
 ## Arquitectura
 
