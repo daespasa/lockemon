@@ -6,6 +6,7 @@ import dev.lockemon.nds.NdsEdition
 import androidx.compose.ui.platform.testTag
 import dev.lockemon.ui.gba.gbaText
 import dev.lockemon.ui.gba.GbaWindow
+import android.app.ActivityManager
 import android.util.AtomicFile
 import android.util.Log
 import android.view.KeyEvent
@@ -265,6 +266,7 @@ internal fun EmulatorScreen(
 
     LaunchedEffect(romFile, sramFile) {
         val file = AtomicFile(sramFile)
+        val image = if (edition != null) NdsLaunchImage(romFile) else null
         try {
             pendingSaves[sramFile]?.join()
             // Se sale sin arrancar si OPCIONES pidió salir mientras se recreaba la pantalla.
@@ -279,6 +281,11 @@ internal fun EmulatorScreen(
                     system.directory.absolutePath to system.ready()
                 }
             }
+            val boot = if (image == null) romFile else withContext(Dispatchers.IO) {
+                val memory = ActivityManager.MemoryInfo()
+                context.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
+                image.prepare(context.cacheDir, memory.availMem - memory.threshold)
+            }
             val config = GLRetroViewData(context).apply {
                 coreFilePath = if (nds == null) "libmgba_libretro_android.so" else "libmelondsds_libretro_android.so"
                 if (nds != null) {
@@ -289,7 +296,7 @@ internal fun EmulatorScreen(
                     variables = ndsVariables(nds.second)
                 }
                 if (classic) variables = arrayOf(com.swordfish.libretrodroid.Variable("mgba_sgb_borders", "OFF"))
-                gameFilePath = romFile.absolutePath
+                gameFilePath = boot.absolutePath
                 saveRAMState = initial
                 shader = ShaderConfig.Sharp
             }
@@ -297,10 +304,22 @@ internal fun EmulatorScreen(
                 saveCallback(bytes)
                 withContext(Dispatchers.Main) { savedSeq++ }
             }, { error = it })
+            if (boot != romFile) awaitCancellation()
+        } catch (e: NdsMemoryLimit) {
+            error = "No hay RAM suficiente para cargar esta ROM de DS. Cierra otras apps y vuelve a abrir el juego."
         } catch (e: IOException) {
-            error = "No se pudo abrir la partida guardada"
+            error = if (image == null) "No se pudo abrir la partida guardada"
+            else "No se pudo abrir el juego de DS o su guardado. Comprueba el espacio disponible."
         } catch (e: UnsatisfiedLinkError) {
             error = "El núcleo del emulador no está disponible"
+        } finally {
+            if (image != null) withContext(NonCancellable + Dispatchers.IO) {
+                try {
+                    image.close()
+                } catch (e: IOException) {
+                    Log.w("EmulatorScreen", "No se pudo retirar la copia temporal de DS", e)
+                }
+            }
         }
     }
 
