@@ -111,7 +111,20 @@ class ConsoleEditorTest {
         val right = android.view.KeyEvent.KEYCODE_DPAD_RIGHT
         compose.runOnIdle { assertEquals(listOf(right to true), events) }
         compose.onNodeWithContentDescription("Derecha").performTouchInput { up() }
-        compose.runOnIdle { assertEquals(listOf(right to true, right to false), events) }
+        compose.runOnIdle { assertEquals(listOf(right to true, right to false), events); events.clear() }
+        val pad = compose.onNodeWithContentDescription("Derecha").fetchSemanticsNode().boundsInRoot.center
+        val a = compose.onNodeWithContentDescription("A").fetchSemanticsNode().boundsInRoot.center
+        compose.onRoot().performTouchInput {
+            down(0, pad)
+            down(1, a)
+        }
+        compose.runOnIdle {
+            assertEquals(setOf(right to true, Part.A.button!! to true), events.toSet())
+        }
+        compose.onRoot().performTouchInput { cancel() }
+        compose.runOnIdle {
+            assertEquals(setOf(right to false, Part.A.button!! to false), events.takeLast(2).toSet())
+        }
     }
 
     @Test fun draftCanBeReversedAndSavedWithoutReplacingTheSurface() {

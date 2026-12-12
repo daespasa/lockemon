@@ -131,7 +131,7 @@ private fun CustomKeys(
                             Part.PAD -> {
                                 val pad = rects.getValue(part)
                                 if (!design.stick) now += dpadDirections(pad, change.position)
-                                else if (owner == change.id || (owner == null && !change.previousPressed)) {
+                                else if (owner == change.id || owner == null) {
                                     owner = change.id
                                     val offset = change.position - pad.center
                                     val radius = pad.width / 3
