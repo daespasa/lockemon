@@ -64,7 +64,10 @@ class RomImporterTest {
         val importer = RomImporter(context, mapOf(sha1(bytes) to "BPES"))
         val valid = archive(bytes, "game.gba")
         for (zip in listOf(archive(bytes, "../a.gba"), archive(bytes, "/a.gba"),
-            archive(bytes, "one.gba", "two.gba"), archive(bytes, "a.txt"), valid.copyOf(41))) {
+            archive(bytes, "one.gba", "two.gba"), archive(bytes, "a.txt"), valid.copyOf(41),
+            valid.copyOf().apply { this[8] = 99 }, // Unsupported compression.
+            valid.copyOf().apply { this[6] = 1 }, // Encrypted entry.
+            valid.copyOf().apply { this[42] = (this[42].toInt() xor 1).toByte() })) {
             assertEquals(ImportResult.NotGba, importer.import(uri(zip), null))
         }
         val out = ByteArrayOutputStream()

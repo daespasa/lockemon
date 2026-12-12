@@ -4,6 +4,7 @@ import java.io.EOFException
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.currentCoroutineContext
@@ -33,6 +34,7 @@ internal suspend fun copyGame(source: InputStream, output: OutputStream, limit: 
     return try {
         ZipInputStream(BoundedArchive(stream, limit + 1024 * 1024)).use { archive ->
             val entry = archive.nextEntry ?: return false
+            if (entry.method != ZipEntry.STORED && entry.method != ZipEntry.DEFLATED) return false
             val name = entry.name
             if (entry.isDirectory || entry.size > limit || name.startsWith('/') ||
                 '\\' in name || ".." in name.split('/') ||
