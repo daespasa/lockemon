@@ -73,6 +73,8 @@ test("roadmap features are not advertised as available", async ({ page }) => {
   await expect(randomizer).toContainText("Esmeralda en español");
   await expect(roadmap.locator(".roadmap")).toContainText("Editor de consola");
   await expect(roadmap.locator(".roadmap")).toContainText("Juego local sin cuenta");
+  await expect(roadmap.locator(".roadmap")).toContainText("ZIP con una sola ROM");
+  await expect(roadmap.locator(".beta-highlights")).not.toContainText("ZIP con una sola ROM");
   await expect(roadmap.locator(".roadmap")).toContainText("generaciones I a V");
   await expect(roadmap.locator(".roadmap")).toContainText("Equilibrado, Completo y Caos total");
   await expect(roadmap.locator(".roadmap")).toContainText("generaciones I a IX");
