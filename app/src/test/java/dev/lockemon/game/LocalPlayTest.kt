@@ -55,10 +55,21 @@ class LocalPlayTest {
         toggleFavorite(prefs, entries, pinned)
         for (game in games.drop(1)) entries = rememberGame(prefs, entries, game)
         assertEquals(games.reversed(), recentGames(folder.root, prefs))
+        val save = games.first().game.save(folder.root)
+        save.parentFile!!.mkdirs()
+        save.writeText("guardado")
         toggleFavorite(prefs, entries, pinned)
+        assertEquals(games.first(), recentGames(folder.root, prefs).last())
+        assertFalse(pinned in favorites(prefs))
+        assertEquals("guardado", save.readText())
+        toggleFavorite(prefs, entries, pinned)
+        games.first().game.file.delete()
+        val restored = recentGames(folder.root, prefs)
+        rememberGame(prefs, restored, games.last())
+        assertFalse(pinned in favorites(prefs))
         assertEquals(games.reversed().take(12), recentGames(folder.root, prefs))
         assertEquals(games.last().game.record, prefs.getString("last", null))
-        assertTrue(games.first().game.file.isFile)
+        assertEquals("guardado", save.readText())
     }
 
     @Test fun selectingARecentGameChangesContinueAndLoadsTheRequestedFile() {

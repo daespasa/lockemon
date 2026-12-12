@@ -77,14 +77,11 @@ private fun retained(items: List<RecentGame>, favorites: Set<String>) =
     items.distinctBy { it.game.record }.filterIndexed { index, item -> index < 12 || item.game.record in favorites }
 
 internal fun toggleFavorite(prefs: SharedPreferences, items: List<RecentGame>, record: String): List<RecentGame> {
-    val old = favorites(prefs)
+    val old = favorites(prefs).intersect(items.map { it.game.record }.toSet())
     val updated = if (record in old) old - record else old + record
-    val next = retained(items, updated)
-    val editor = prefs.edit().putStringSet("favorites", updated)
-        .putString("recent", next.joinToString("|") { it.game.record })
-    if (items.size != next.size) editor.remove("variant:$record")
-    editor.apply()
-    return next
+    // Keep an unpinned game accessible until the next launch so the choice can be undone.
+    prefs.edit().putStringSet("favorites", updated).apply()
+    return items
 }
 
 internal fun recentGames(root: File, prefs: SharedPreferences): List<RecentGame> =
@@ -94,8 +91,9 @@ internal fun recentGames(root: File, prefs: SharedPreferences): List<RecentGame>
         }
 
 internal fun rememberGame(prefs: SharedPreferences, items: List<RecentGame>, new: RecentGame): List<RecentGame> {
-    val next = retained(listOf(new) + items, favorites(prefs))
-    prefs.edit().putString("last", new.game.record).putString("recent", next.joinToString("|") { it.game.record })
+    val pinned = favorites(prefs).intersect(items.map { it.game.record }.toSet())
+    val next = retained(listOf(new) + items, pinned)
+    prefs.edit().putStringSet("favorites", pinned).putString("last", new.game.record).putString("recent", next.joinToString("|") { it.game.record })
         .putString("variant:${new.game.record}", new.variant).also { editor ->
             items.filterNot { old -> next.any { it.game.record == old.game.record } }
                 .forEach { editor.remove("variant:${it.game.record}") }
