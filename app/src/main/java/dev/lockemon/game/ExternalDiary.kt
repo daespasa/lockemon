@@ -34,7 +34,7 @@ private fun Announcement(message: String) {
 internal fun ExternalDiary(document: ConsoleDocument? = null, exit: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val prefs = remember { context.getSharedPreferences("external_diaries", Context.MODE_PRIVATE) }
-    var gen by rememberSaveable { mutableIntStateOf(document?.generation?.minus(1) ?: 8) }
+    var gen by rememberSaveable { mutableIntStateOf(if (document == null) 8 else (document.generation ?: 0) - 1) }
     var title by rememberSaveable { mutableStateOf(document?.title.orEmpty()) }
     var seed by rememberSaveable { mutableStateOf(kotlin.random.Random.nextInt(1, Int.MAX_VALUE).toString()) }
     var active by rememberSaveable { mutableStateOf<String?>(null) }
@@ -60,11 +60,18 @@ internal fun ExternalDiary(document: ConsoleDocument? = null, exit: () -> Unit) 
             }
             item {
                 MenuWindow(listOf(
-                    MenuOption("GENERACIÓN · ${generations[gen]}", "generation") { gen = (gen + 1) % generations.size },
+                    MenuOption("GENERACIÓN · ${generations.getOrNull(gen) ?: "ELEGIR"}", "generation") {
+                        gen = when (document?.platform) {
+                            "3DS" -> if (gen == 5) 6 else 5
+                            "Switch" -> if (gen in 6..7) gen + 1 else 6
+                            else -> (gen + 1) % generations.size
+                        }
+                    },
                     MenuOption("NUEVA PARTIDA", "create-run") {
-                        val key = "run/${generations[gen]} · ${title.trim()}"
+                        val key = "run/${generations.getOrNull(gen)} · ${title.trim()}"
                         val number = seed.toIntOrNull()
                         error = when {
+                            gen < 0 -> "Elige la generación de tu partida."
                             title.isBlank() || number == null || number <= 0 -> "Escribe un nombre y una semilla positiva."
                             prefs.contains(key) -> "Ya existe ese diario. Ábrelo en la lista."
                             else -> {

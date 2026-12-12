@@ -33,6 +33,35 @@ class ConsoleDocumentTest {
         assertFailsWith<IllegalArgumentException> { inspect() }
     }
 
+    @Test fun identifies3dsGenerationsAndUpdatesFromTitleMetadata() {
+        val bytes = ByteBuffer.allocate(10000).order(ByteOrder.LITTLE_ENDIAN)
+        fun inspect(ext: String) = inspectConsole("test", "Game.$ext", 10000, bytes.array().inputStream())
+        bytes.putInt(0, 0x2020).putInt(8, 41).putInt(12, 45).putInt(16, 512).putLong(24, 64)
+        val tmd = 0x2040 + 128
+        bytes.order(ByteOrder.BIG_ENDIAN).putInt(tmd, 0x10004).putLong(tmd + 0x18c, 0x4000e001b5100L)
+        assertEquals("Actualización", inspect("cia").kind)
+        assertEquals(7, inspect("cia").generation)
+        bytes.order(ByteOrder.LITTLE_ENDIAN).putLong(0x118, 0x4000000055e00L)
+        "NCCH".toByteArray().copyInto(bytes.array(), 256)
+        assertEquals(6, inspect("cxi").generation)
+        "NCSD".toByteArray().copyInto(bytes.array(), 256)
+        bytes.putLong(0x108, 0x40000001b5100L)
+        assertEquals(7, inspect("cci").generation)
+    }
+
+    @Test fun mixedPackagesRemainAvailableForTheDiaryRegardlessOfOrder() {
+        val game = "0100abf008968000".padEnd(32, '0') + ".tik"
+        val update = "0100abf008968800".padEnd(32, '0') + ".tik"
+        for (files in listOf(listOf(game, update), listOf(update, game))) {
+            val names = (files + "test.nca").joinToString("\u0000", postfix = "\u0000").toByteArray()
+            val b = ByteBuffer.allocate(88 + names.size).order(ByteOrder.LITTLE_ENDIAN)
+            b.put("PFS0".toByteArray()).putInt(3).putInt(names.size)
+            for (i in 0..2) b.putLong(16 + i * 24, i.toLong()).putLong(24 + i * 24, 1).putInt(32 + i * 24, i * 37)
+            names.copyInto(b.array(), 88)
+            assertEquals("Paquete", inspectConsole("test", "Game.nsp", 512, b.array().inputStream()).kind)
+        }
+    }
+
     @Test fun classifiesLocalSamplesWithoutCopyingPayloads() {
         val dir = System.getenv("LOCKEMON_TEST_CONSOLES")
         assumeTrue(dir != null)

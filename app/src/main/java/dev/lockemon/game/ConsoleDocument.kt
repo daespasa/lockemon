@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 internal data class ConsoleDocument(
-    val uri: String, val name: String, val platform: String, val kind: String, val generation: Int,
+    val uri: String, val name: String, val platform: String, val kind: String, val generation: Int?,
 ) {
     val extension get() = name.substringAfterLast('.').lowercase()
     val title get() = name.substringBeforeLast('.').substringBefore('[').trim().take(32)
@@ -22,7 +22,7 @@ internal fun inspectConsole(uri: String, name: String, size: Long?, source: Inpu
     fun ByteBuffer.magic(offset: Int, text: String) = text.indices.all { get(offset + it).toInt() == text[it].code }
     fun fits(length: Long) = require(length > 0 && (size == null || size >= length))
     var kind = "Imagen"
-    var generation = 6
+    var generation: Int? = null
     fun title(id: Long) {
         kind = when (id ushr 32) {
             0x40000L -> "Juego"
@@ -30,7 +30,11 @@ internal fun inspectConsole(uri: String, name: String, size: Long?, source: Inpu
             0x4008cL -> "DLC"
             else -> throw IllegalArgumentException("Tipo de título incompatible")
         }
-        if (id.toInt() in listOf(0x164800, 0x175e00, 0x1b5000, 0x1b5100)) generation = 7
+        generation = when (id.toInt()) {
+            0x164800, 0x175e00, 0x1b5000, 0x1b5100 -> 7
+            0x55d00, 0x55e00, 0x11c400, 0x11c500 -> 6
+            else -> null
+        }
     }
     when (ext) {
         "cia" -> {
@@ -61,22 +65,22 @@ internal fun inspectConsole(uri: String, name: String, size: Long?, source: Inpu
             val h = read(512)
             val cartridge = ext != "cxi"
             require(h.magic(256, if (cartridge) "NCSD" else "NCCH"))
-            if (!cartridge) title(h.getLong(0x118))
+            val id = h.getLong(if (cartridge) 0x108 else 0x118)
+            if (!cartridge || id ushr 32 == 0x40000L) title(id)
             fits(513)
         }
         "xci" -> {
             require(read(512).magic(256, "HEAD"))
             fits(513)
-            generation = 8
         }
         "nsp", "nsz" -> {
-            generation = 8
             kind = "Paquete"
             val h = read(16)
             val count = h.getInt(4)
             val names = h.getInt(8)
             require(h.magic(0, "PFS0") && count in 1..2048 && names in 1..131072)
             val table = read(count * 24 + names)
+            val kinds = mutableSetOf<String>()
             var content = false
             for (i in 0 until count) {
                 val offset = table.getLong(i * 24)
@@ -92,7 +96,7 @@ internal fun inspectConsole(uri: String, name: String, size: Long?, source: Inpu
                 // Only the directory entry name, never the ticket itself.
                 if (entry.matches(Regex("[a-f0-9]{32}[.]tik"))) {
                     val id = entry.take(16)
-                    kind = when (id.takeLast(3)) {
+                    kinds += when (id.takeLast(3)) {
                         "800" -> "Actualización"
                         "000" -> "Juego"
                         else -> "DLC"
@@ -101,8 +105,9 @@ internal fun inspectConsole(uri: String, name: String, size: Long?, source: Inpu
                 }
             }
             require(content)
+            kind = kinds.singleOrNull() ?: "Paquete"
         }
         else -> throw IllegalArgumentException("Extensión incompatible")
     }
-    return ConsoleDocument(uri, name, if (generation < 8) "3DS" else "Switch", kind, generation)
+    return ConsoleDocument(uri, name, if (ext !in setOf("nsp", "nsz", "xci")) "3DS" else "Switch", kind, generation)
 }
