@@ -70,6 +70,10 @@ test("roadmap features are not advertised as available", async ({ page }) => {
   await expect(roadmap.getByText("Tienda y retos", { exact: true })).toBeVisible();
   await expect(roadmap.getByText("Reglamento avanzado", { exact: true })).toBeVisible();
   const randomizer = roadmap.locator("li").filter({ hasText: "Randomizado de Esmeralda" });
+  await expect(randomizer).toContainText("Esmeralda en español");
+  await expect(roadmap.locator(".roadmap")).toContainText("Editor de consola");
+  await expect(roadmap.locator(".roadmap")).toContainText("aún no están en el APK");
+  await expect(roadmap.locator(".beta-highlights")).not.toContainText("Editor de consola");
   await expect(randomizer).toContainText(".rnqs");
   await expect(randomizer).toContainText("semilla por jugador");
 });
