@@ -603,7 +603,8 @@ public class BLZCoder {
         }
 
         ByteBuffer inBuf = ByteBuffer.wrap(data);
-        ByteBuffer outBuf = ByteBuffer.allocate(data.length + 8);
+        // Lockemon: literal-only streams need one flag per eight bytes plus the header.
+        ByteBuffer outBuf = ByteBuffer.allocate(data.length + (data.length + 7) / 8 + 8);
         outBuf.order(ByteOrder.LITTLE_ENDIAN);
         outBuf.put((byte)0x11);
         outBuf.putInt(data.length);
