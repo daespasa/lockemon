@@ -22,15 +22,24 @@ class SaveWatcher(
     private val pollMs: Long = 2_000,
     /** SRAM already persisted (loaded at launch); an identical read is not a change. */
     seed: ByteArray? = null,
+    private val classic: Boolean = false,
 ) {
     private val lock = Mutex()
     private var previous: ByteArray? = null
-    private var emitted: ByteArray? = seed?.let { MessageDigest.getInstance("SHA-1").digest(it) }
+    private var emitted: ByteArray? = seed?.let(::digest)
+
+    private fun digest(bytes: ByteArray): ByteArray {
+        val hash = MessageDigest.getInstance("SHA-1")
+        // Ignore the changing RTC for stability, but return the complete latest snapshot.
+        val size = if (classic && bytes.size in 32768..33280) 32768 else bytes.size
+        hash.update(bytes, 0, size)
+        return hash.digest()
+    }
 
     suspend fun sample(trustSingle: Boolean = false): ByteArray? = withContext(Dispatchers.IO) {
         lock.withLock {
             val bytes = read()
-            val hash = bytes?.let { MessageDigest.getInstance("SHA-1").digest(it) }
+            val hash = bytes?.let(::digest)
             val stable = hash != null && (trustSingle || hash.contentEquals(previous))
             previous = hash
             // Sin pasar por el parser: una SRAM que no se sabe leer (otro tamaño, pie de RTC...) también se guarda en local.

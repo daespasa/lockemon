@@ -84,14 +84,14 @@ private class GameSession(
     private val writer = CoroutineScope(Dispatchers.IO).launch {
         // Consume results in the same order as native reads, even across a pause/resume.
         var captured: ByteArray? = null
-        val watcher = SaveWatcher(read = { captured }, seed = initial)
+        val watcher = SaveWatcher(read = { captured }, seed = initial, classic = classic)
         var pending: ByteArray? = null
         var sizeLogged = false
         for (request in queue) {
             captured = withTimeoutOrNull(2_000) { request.bytes.await() }
             if (request.periodic) pollInFlight.set(false)
             if (!sizeLogged) captured?.let { Log.i("SaveWatcher", "SRAM de ${it.size} bytes"); sizeLogged = true }
-            watcher.sample(trustSingle = classic || (edition != null && !request.periodic))?.let { pending = it }
+            watcher.sample(trustSingle = edition != null && !request.periodic)?.let { pending = it }
             val stable = pending ?: continue
             try {
                 if (classic) {

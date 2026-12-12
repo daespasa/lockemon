@@ -50,7 +50,32 @@ class LocalPlayTest {
         writeClassicSave(save, ByteArray(32768) { -1 })
         writeClassicSave(save, ByteArray(4) { 123 })
         assertContentEquals(fresh, save.readFully())
+        assertContentEquals(fresh, readClassicSave(save))
+        assertTrue(save.baseFile.delete())
+        assertContentEquals(old, readClassicSave(save))
         assertContentEquals(old, File(folder.root, "classic.sav.prev").readBytes())
+    }
+
+    @Test fun waitsForStableMainDataEvenIfBothChecksumsPassAndTheClockTicks() = runBlocking {
+        val save = AtomicFile(File(folder.root, "red.gb.sav"))
+        fun snapshot(n: Int) = ByteArray(32768 + 48).apply {
+            this[0x2F2D] = -1
+            this[0x2598] = n.toByte()
+            this[0x3523] = (-n).toByte()
+        }
+        val initial = snapshot(1)
+        assertTrue(writeClassicSave(save, initial))
+        var current = snapshot(2)
+        val watcher = SaveWatcher({ current }, seed = initial, classic = true)
+        assertNull(watcher.sample())
+        current = snapshot(3)
+        assertNull(watcher.sample())
+        current[current.lastIndex] = 4
+        assertTrue(writeClassicSave(save, assertNotNull(watcher.sample())))
+        assertContentEquals(current, save.readFully())
+        assertContentEquals(initial, File(save.baseFile.path + ".prev").readBytes())
+        current[current.lastIndex] = 5
+        assertNull(watcher.sample())
     }
 
     @Test fun validatesRegionalChecksumsAndRecoversFromCorruption() {
