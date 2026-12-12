@@ -69,6 +69,7 @@ private class GameSession(
     private val save: AtomicFile,
     initial: ByteArray?,
     private val edition: NdsEdition?,
+    private val classic: Boolean,
     private val onSave: suspend (ByteArray) -> Unit,
     private val reportError: (String) -> Unit,
 ) : LifecycleOwner {
@@ -93,7 +94,8 @@ private class GameSession(
             watcher.sample(trustSingle = edition != null && !request.periodic)?.let { pending = it }
             val stable = pending ?: continue
             try {
-                persistSram(stable, { writeSave(save, it, edition = edition) }, onSave, edition)
+                if (classic) writeClassicSave(save, stable)
+                else persistSram(stable, { writeSave(save, it, edition = edition) }, onSave, edition)
                 pending = null
                 Log.i("SaveWatcher", "emitida")
             } catch (e: CancellationException) {
@@ -194,6 +196,18 @@ internal fun restoreCloudSave(file: AtomicFile, backup: CloudSave, edition: NdsE
 
 internal fun hasLocalSave(file: File): Boolean = file.exists() || File(file.path + ".bak").exists()
 
+internal fun writeClassicSave(file: AtomicFile, bytes: ByteArray) {
+    // MBC3 can append RTC data. Never overwrite the previous save with a blank chip.
+    if (bytes.size !in 32768..(32768 + 512) || (0 until 32768).all { bytes[it].toInt() in -1..0 }) return
+    if (hasLocalSave(file.baseFile)) {
+        val previous = file.readFully()
+        if (!previous.contentEquals(bytes)) {
+            writeAtomic(AtomicFile(File(file.baseFile.path + ".prev")), previous)
+        }
+    }
+    writeAtomic(file, bytes)
+}
+
 internal fun writeSave(file: AtomicFile, bytes: ByteArray, replacing: Boolean = false, edition: NdsEdition? = null) {
     val current = try {
         if (hasLocalSave(file.baseFile)) file.readFully() else null
@@ -202,6 +216,10 @@ internal fun writeSave(file: AtomicFile, bytes: ByteArray, replacing: Boolean = 
         null
     }
     keepReadableBackup(file.baseFile, current, bytes, replacing, edition)
+    writeAtomic(file, bytes)
+}
+
+private fun writeAtomic(file: AtomicFile, bytes: ByteArray) {
     val stream = file.startWrite()
     try {
         stream.write(bytes)
@@ -231,6 +249,7 @@ internal fun EmulatorScreen(
     assistant: GameAssistantData? = null,
     onAssistOptions: ((GameOptions) -> GameOptions) -> Unit = {},
 ) {
+    val classic = romFile.extension in setOf("gb", "gbc")
     val context = LocalContext.current
     val host = LocalLifecycleOwner.current
     val saveCallback by rememberUpdatedState(onSave)
@@ -284,7 +303,7 @@ internal fun EmulatorScreen(
                 saveRAMState = initial
                 shader = ShaderConfig.Sharp
             }
-            session = GameSession(createView(context, config), file, initial, edition, { bytes ->
+            session = GameSession(createView(context, config), file, initial, edition, classic, { bytes ->
                 saveCallback(bytes)
                 withContext(Dispatchers.Main) { savedSeq++ }
             }, { error = it })
@@ -429,7 +448,7 @@ internal fun EmulatorScreen(
                         }
                     }, onPen = { point ->
                         game?.view?.sendMotionEvent(GLRetroView.MOTION_SOURCE_POINTER, point?.x ?: -1f, point?.y ?: -1f)
-                    }, screen = screen)
+                    }, gb = classic, screen = screen)
             }
         }
         EmulatorNotices(

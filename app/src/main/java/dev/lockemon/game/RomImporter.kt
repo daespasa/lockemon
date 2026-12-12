@@ -39,6 +39,7 @@ class RomImporter internal constructor(
     ),
 ) {
     constructor(context: Context) : this(context, null)
+    private val gbRetail by lazy { retailCatalog("gb") }
     private val retail by lazy { catalog ?: retailCatalog("gen3") }
     private val zxNds by lazy {
         ndsCatalog ?: retailCatalog("nds", skipEncrypted = true)
@@ -53,7 +54,7 @@ class RomImporter internal constructor(
             }
         }
 
-    suspend fun import(uri: Uri, expectedSha1: String?, legacyRoom: Boolean = false, platform: Platform? = null): ImportResult = withContext(Dispatchers.IO) {
+    suspend fun import(uri: Uri, expectedSha1: String?, legacyRoom: Boolean = false, platform: Platform? = null, local: Boolean = false): ImportResult = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, "roms").also { it.mkdirs() }
         val tmp = File.createTempFile("import-", ".tmp", dir)
         try {
@@ -75,6 +76,15 @@ class RomImporter internal constructor(
                 }
             }
             if (tmp.length() < 0xB0) return@withContext ImportResult.NotGba
+            val sha1 = digest.digest().joinToString("") { "%02x".format(it) }
+            if (local && platform == null && !legacyRoom && expectedSha1 == null && tmp.length() <= 0x200000) {
+                val type = gbRetail[sha1]
+                if (type == "gb" || type == "gbc") {
+                    val file = File(dir, "$sha1.$type")
+                    Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                    return@withContext ImportResult.Ok(file, type)
+                }
+            }
             val approvedHack = patchedDigest?.digest()?.joinToString("") { "%02x".format(it) }
                 ?.let(boundlessHashes::contains) == true
             val ndsCode = if (legacyRoom || platform == Platform.GBA) null else RandomAccessFile(tmp, "r").use { rom ->
@@ -97,7 +107,6 @@ class RomImporter internal constructor(
                 ByteArray(4).also(it::readFully).toString(Charsets.US_ASCII)
             }
             if (code != "boundless-b2" && !code.matches(Regex("[A-Z0-9]{4}"))) return@withContext ImportResult.NotGba
-            val sha1 = digest.digest().joinToString("") { "%02x".format(it) }
             val sameRom = expectedSha1?.equals(sha1, ignoreCase = true) == true
             val existingBpEs = legacyRoom && sameRom && code == "BPES"
             if (expectedSha1 != null && !sameRom) return@withContext ImportResult.WrongRom(sha1)
@@ -169,6 +178,24 @@ class RomImporter internal constructor(
             options.recipeHash()
         } finally {
             trial.delete()
+        }
+    }
+
+    /** Local-only GB/GBC has no room protocol. Always start from a pinned, unmodified dump. */
+    suspend fun randomizeClassic(base: File, seed: Int, settings: String): File = withContext(Dispatchers.IO) {
+        require(seed > 0 && base.extension in setOf("gb", "gbc") && base.length() in 512L..0x200000L)
+        val hash = sha1(base)
+        require(gbRetail[hash] == base.extension) { "Elige un volcado original de GB o GBC." }
+        val tmp = File.createTempFile("classic-", ".${base.extension}", base.parentFile)
+        try {
+            ZxSettings.patch(base, tmp, settings, seed.toLong(), base.extension)
+            val outputHash = sha1(tmp)
+            require(outputHash != hash) { "La configuración no cambia esta edición." }
+            val output = File(base.parentFile, "$outputHash.${base.extension}")
+            Files.move(tmp.toPath(), output.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            output
+        } finally {
+            tmp.delete()
         }
     }
 

@@ -1,0 +1,177 @@
+package dev.lockemon.game
+
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import dev.lockemon.data.*
+import dev.lockemon.gen3.EmeraldRandomizer
+import dev.lockemon.ui.ajustes.NdsBiosDialog
+import dev.lockemon.ui.gba.*
+import dev.lockemon.ui.sala.RandomPreset
+import kotlinx.coroutines.*
+import java.io.File
+import java.io.IOException
+import java.security.SecureRandom
+
+internal data class LocalGame(val file: File, val code: String) {
+    val record get() = "${file.name}:$code"
+    val classic get() = code == "gb" || code == "gbc"
+    fun save(root: File) = File(root, "local-saves/${file.name}.sav")
+
+    companion object {
+        fun restore(root: File, record: String?): LocalGame? {
+            val name = record?.substringBefore(':') ?: return null
+            val code = record.substringAfter(':')
+            if (!name.matches(Regex("[a-f0-9]{40}[.](gb|gbc|gba|nds)"))) return null
+            val file = File(root, "roms/$name")
+            val valid = when (file.extension) {
+                "nds" -> ndsEdition(code) != null
+                "gba" -> dev.lockemon.gen3.GameVersion.fromGameCode(code) != null
+                else -> file.extension == code
+            }
+            return if (valid && file.isFile) LocalGame(file, code) else null
+        }
+    }
+}
+
+private suspend fun openLocal(context: Context, uri: Uri, random: Boolean, seed: Int): LocalGame {
+    val importer = RomImporter(context)
+    val source = when (val result = importer.import(uri, null, local = true)) {
+        is ImportResult.Ok -> LocalGame(result.file, result.gameCode)
+        ImportResult.NdsBiosRequired -> throw IllegalArgumentException("Configura tus BIOS de DS o usa un volcado sin cifrar.")
+        else -> throw IllegalArgumentException("Elige un volcado original compatible de GB, GBC, GBA o DS.")
+    }
+    if (!random) return source
+    require(source.code != "boundless-b2") { "Para Boundless Black 2 elige Original." }
+    val output = if (source.classic) {
+        val settings = ZxSettings.blank().apply {
+            setStartersMod(false, false, true, false)
+            setWildPokemonMod(false, false, true, false)
+            setWildPokemonRestrictionMod(false, true, false, false)
+            setBlockWildLegendaries(true)
+            setChangeImpossibleEvolutions(true)
+        }
+        importer.randomizeClassic(source.file, seed, settings.toString())
+    } else {
+        val hash = source.file.nameWithoutExtension
+        val version = if (hash == EmeraldRandomizer.BASE_SHA1) 2 else 3
+        importer.randomize(source.file, RoomRandomizer(seed, version = version, sourceSha1 = hash,
+            settings = RandomPreset.ROUTES.settings().toString()))
+    }
+    return source.copy(file = output)
+}
+
+@Composable
+internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val prefs = remember { context.getSharedPreferences("local_play", Context.MODE_PRIVATE) }
+    val options = LocalGameOptions.current
+    val scope = rememberCoroutineScope()
+    var last by remember { mutableStateOf(LocalGame.restore(context.filesDir, prefs.getString("last", null))) }
+    var playing by rememberSaveable { mutableStateOf(false) }
+    var controls by remember { mutableStateOf<String?>(null) }
+    var settings by remember { mutableStateOf(false) }
+    var bios by remember { mutableStateOf(false) }
+    var random by rememberSaveable { mutableStateOf(false) }
+    var seed by rememberSaveable { mutableStateOf((SecureRandom().nextInt(Int.MAX_VALUE - 1) + 1).toString()) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && !busy) scope.launch {
+            busy = true
+            error = ""
+            try {
+                val game = openLocal(context, uri, random, seed.toIntOrNull() ?: 1)
+                prefs.edit().putString("last", game.record).apply()
+                last = game
+                playing = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                error = "No se pudo leer o guardar el juego. Comprueba el espacio disponible."
+            } catch (e: IllegalArgumentException) {
+                error = e.message ?: "Edición incompatible."
+            } catch (_: RuntimeException) {
+                error = "No se pudo preparar esta edición. Prueba el modo Original."
+            } finally {
+                busy = false
+            }
+        }
+    }
+    val game = last
+    val editor = controls
+    when {
+        editor != null -> {
+            BackHandler { controls = null }
+            PlayerConsole(editor == "nds", true, { controls = null }, change,
+                { _, _ -> }, {}, {}, {}, {}, gb = editor == "gb") {}
+        }
+        playing && game != null -> Box(Modifier.fillMaxSize()) {
+            EmulatorScreen(game.file, game.save(context.filesDir), { playing = false },
+                onSettings = { settings = true }, covered = settings, edition = ndsEdition(game.code),
+                onSpeed = { change { it.copy(speed = nextSpeed(it.speed)) } }, onAssistOptions = change)
+            if (settings) {
+                BackHandler { settings = false }
+                Box(Modifier.fillMaxSize().background(ConsoleBody), contentAlignment = Alignment.Center) {
+                    MenuWindow(listOf(
+                        MenuOption("SONIDO · ${if (options.sound) "SÍ" else "NO"}", "sound") { change { it.copy(sound = !it.sound) } },
+                        MenuOption("VIBRACIÓN · ${if (options.vibration) "SÍ" else "NO"}", "vibration") { change { it.copy(vibration = !it.vibration) } },
+                        MenuOption("VELOCIDAD · ${options.speed}×", "speed") { change { it.copy(speed = nextSpeed(it.speed)) } },
+                        MenuOption("VOLVER", "back") { settings = false },
+                    ), requestFocusOnStart = true)
+                }
+            }
+        }
+        else -> {
+            BackHandler { if (!busy) exit() }
+            if (bios) NdsBiosDialog { bios = false }
+            Column(Modifier.fillMaxSize().background(GbaMenuSky).safeDrawingPadding()
+                .verticalScroll(rememberScrollState()).padding(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                GbaWindow {
+                    Column {
+                        Text("JUEGO LOCAL", style = gbaText())
+                        Text("GB, GBC, GBA y DS en pruebas. La partida se guarda en este móvil, sin sala ni nube.", style = gbaText())
+                        if (random) {
+                            Text("Semilla para iniciales y encuentros", style = gbaText())
+                            GbaTextField(seed, { next ->
+                                if (next.isEmpty() || next.length <= 10 && next.toIntOrNull()?.let { it > 0 } == true) seed = next
+                            }, contentDescription = "Semilla", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        }
+                    }
+                }
+                if (error.isNotEmpty() || busy) GbaWindow {
+                    Text(if (busy) "Preparando el juego…" else error, style = gbaText())
+                }
+                if (!busy) MenuWindow(buildList {
+                    if (game != null) add(MenuOption("CONTINUAR · ${game.code.uppercase()}", "resume") { playing = true })
+                    add(MenuOption(if (random) "MODO · RANDOM" else "MODO · ORIGINAL", "mode") { random = !random })
+                    add(MenuOption("ELEGIR ROM", "rom") {
+                        if (random && seed.isBlank()) error = "Escribe una semilla positiva."
+                        else picker.launch(arrayOf("*/*"))
+                    })
+                    for (platform in listOf("gb", "gba", "nds")) {
+                        add(MenuOption("DISEÑO · ${platform.uppercase()}", platform) { controls = platform })
+                    }
+                    add(MenuOption("BIOS DS", "bios") { bios = true })
+                    add(MenuOption("VOLVER", "back", exit))
+                }, requestFocusOnStart = true)
+            }
+        }
+    }
+}

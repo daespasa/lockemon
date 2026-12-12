@@ -59,11 +59,11 @@ data class Consoles(val profiles: Map<String, ConsoleProfiles> = emptyMap()) {
         fun key(ds: Boolean, wide: Boolean) = (if (ds) "nds" else "gba") + if (wide) "-h" else "-v"
         private val codec = Json { ignoreUnknownKeys = true }
         fun read(raw: String?): Consoles {
-            if (raw == null || raw.length > 65536) return Consoles()
+            if (raw == null || raw.length > 98304) return Consoles()
             return try {
                 val profiles = codec.parseToJsonElement(raw).jsonObject["profiles"]?.jsonObject ?: return Consoles()
                 Consoles(buildMap {
-                    for (id in listOf("gba-v", "gba-h", "nds-v", "nds-h")) {
+                    for (id in listOf("gba-v", "gba-h", "nds-v", "nds-h", "gb-v", "gb-h")) {
                         val value = profiles[id] ?: continue
                         val group = try {
                             codec.decodeFromJsonElement<ConsoleProfiles>(value)

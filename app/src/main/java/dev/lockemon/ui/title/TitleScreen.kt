@@ -86,12 +86,12 @@ private const val CloudCycleMs = 120_000
 @Composable
 fun TitleGate(
     signedIn: Boolean?, welcome: @Composable (exit: () -> Unit) -> Unit,
-    startImmediately: Boolean = false, rooms: @Composable () -> Unit,
+    startImmediately: Boolean = false, onLocal: (() -> Unit)? = null, rooms: @Composable () -> Unit,
 ) {
     var started by rememberSaveable { mutableStateOf(startImmediately) }
     LaunchedEffect(startImmediately) { if (startImmediately) started = true }
     when {
-        !started -> TitleScreen { started = true }
+        !started -> TitleScreen(onLocal) { started = true }
         signedIn == null -> Box(Modifier.fillMaxSize().background(TextShade).testTag("restoring"))
         signedIn -> rooms()
         else -> welcome { started = false }
@@ -100,7 +100,7 @@ fun TitleGate(
 
 /** Pantalla de título de estilo GBA. Tocar en cualquier sitio, START o A llaman a [onStart]. */
 @Composable
-fun TitleScreen(onStart: () -> Unit) {
+fun TitleScreen(onLocal: (() -> Unit)? = null, onStart: () -> Unit) {
     val reduced = rememberReducedMotion()
     val density = LocalDensity.current
     val unit = with(density) { 3.dp.roundToPx() }.coerceAtLeast(1)
@@ -155,6 +155,11 @@ fun TitleScreen(onStart: () -> Unit) {
                 "PULSA START", style = pixelText(fontPx, density),
                 modifier = Modifier.graphicsLayer { alpha = if ((blink?.value ?: 0f) < 0.5f) 1f else 0f },
             )
+            if (onLocal != null) Box(Modifier.heightIn(min = 44.dp)
+                .clickable(role = Role.Button, onClick = onLocal).padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center) {
+                Text("JUEGO LOCAL", style = pixelText(smallPx.coerceAtLeast(1), density))
+            }
             Spacer(Modifier.weight(0.4f))
         }
         // Franja oscura inferior, como las de los títulos de la GBA. Se mide con su texto, así que

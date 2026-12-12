@@ -26,12 +26,17 @@ internal val Part.button get() = when (this) {
     else -> null
 }
 
-internal fun classicParts(ds: Boolean, w: Float, h: Float, density: Float, buttons: ButtonSize): Map<Part, Rect> {
+internal fun classicParts(ds: Boolean, w: Float, h: Float, density: Float, buttons: ButtonSize, gb: Boolean = false): Map<Part, Rect> {
     if (!ds) {
         val s = shellLayout(w, h, density, buttons)
-        return mapOf(Part.SCREEN to s.screen, Part.PAD to s.dpad, Part.A to s.a, Part.B to s.b,
+        val screen = if (gb) {
+            val width = minOf(s.screen.width, s.screen.height * 10 / 9)
+            val size = Size(width, width * .9f)
+            Rect(s.screen.center - Offset(size.width / 2, size.height / 2), size)
+        } else s.screen
+        return mapOf(Part.SCREEN to screen, Part.PAD to s.dpad, Part.A to s.a, Part.B to s.b,
             Part.L to s.l, Part.R to s.r, Part.START to s.start, Part.SELECT to s.select,
-            Part.SPEED to s.speed, Part.PAUSE to s.menu)
+            Part.SPEED to s.speed, Part.PAUSE to s.menu).filterKeys { !gb || it != Part.L && it != Part.R }
     }
     val layout = ndsLayout(w / density, h / density)
     fun Rect.pixels() = Rect(topLeft * density, size * density)
@@ -57,7 +62,7 @@ internal fun ConsoleDesign.arrange(
     if (p.scale == 1f && p.x == null && p.y == null && (id != Part.SCREEN || display == Display.STACK) &&
         rect.left >= 0f && rect.top >= 0f && rect.right <= space.width && rect.bottom <= space.height) return@mapValues rect
     val ratio = if (id == Part.SCREEN) {
-        if (ds) display.ratio else 1.5f
+        if (ds) display.ratio else if (Part.L !in base) 10f / 9 else 1.5f
     } else rect.width / rect.height.coerceAtLeast(1f)
     val maxW = minOf(space.width, space.height * ratio)
     val minW = density * when (id) {

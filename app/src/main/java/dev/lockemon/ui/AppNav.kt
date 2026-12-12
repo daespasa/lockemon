@@ -509,6 +509,11 @@ private fun AppBody(
     }
     val current = state
     val gameData = data
+    var local by rememberSaveable { mutableStateOf(false) }
+    if (local) {
+        AppPage(false, ConsoleBody) { dev.lockemon.game.LocalPlay(::saveOptions) { local = false } }
+        return
+    }
     TitleGate(if (initialized) session != null else null, welcome = { exit ->
         // Cliente para la dirección elegida en la bienvenida; uno nuevo si no es la actual.
         suspend fun <T> withServer(url: String, block: suspend (PocketBaseClient, AuthRepository) -> T): T {
@@ -536,7 +541,7 @@ private fun AppBody(
             onDone = { session = welcomed; roomId = null; playing = null },
             onExit = exit,
         )
-    }, startImmediately = pushRoom != null) { if (session != null && terms != null && terms != Legal.TERMS_VERSION) {
+    }, startImmediately = pushRoom != null, onLocal = { local = true }) { if (session != null && terms != null && terms != Legal.TERMS_VERSION) {
         AppPage(busy, GbaMenuSky) {
             TermsGate(onAccept = { act { pb.acceptTerms(); terms = Legal.TERMS_VERSION } }, onLogout = { leave(pb.endpoint) })
         }

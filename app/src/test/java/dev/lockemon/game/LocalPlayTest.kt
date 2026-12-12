@@ -1,0 +1,84 @@
+package dev.lockemon.game
+
+import android.net.Uri
+import android.util.AtomicFile
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import dev.lockemon.data.ButtonSize
+import dev.lockemon.data.Part
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import kotlin.test.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
+class LocalPlayTest {
+    @get:Rule val folder = TemporaryFolder()
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun classicGamesCannotResolveAnExternalPathOrShareSaves() {
+        val root = folder.root
+        val roms = folder.newFolder("roms")
+        val first = LocalGame(File(roms, "a".repeat(40) + ".gb").apply { createNewFile() }, "gb")
+        val second = LocalGame(File(roms, "b".repeat(40) + ".gb").apply { createNewFile() }, "gb")
+        assertNotEquals(first.save(root), second.save(root))
+        assertEquals(first, LocalGame.restore(root, first.record))
+        assertNull(LocalGame.restore(root, "../" + first.record))
+        assertNull(LocalGame.restore(root, first.file.name + ":gbc"))
+        assertNull(LocalGame.restore(root, "b".repeat(40) + ".nds:ZZZZ"))
+    }
+
+    @Test fun classicBackupSurvivesEmptyAndRepeatedReads() {
+        val save = AtomicFile(File(folder.root, "classic.sav"))
+        val old = ByteArray(32768) { 31 }
+        val fresh = ByteArray(32768 + 48) { 46 }
+        writeClassicSave(save, old)
+        writeClassicSave(save, fresh)
+        writeClassicSave(save, fresh)
+        writeClassicSave(save, ByteArray(32768))
+        writeClassicSave(save, ByteArray(32768) { -1 })
+        writeClassicSave(save, ByteArray(4) { 123 })
+        assertContentEquals(fresh, save.readFully())
+        assertContentEquals(old, File(folder.root, "classic.sav.prev").readBytes())
+    }
+
+    @Test fun classicGeometryKeepsTenByNineAndDropsShoulderButtons() {
+        for (size in listOf(Size(360f, 640f), Size(640f, 360f))) {
+            val rects = classicParts(false, size.width, size.height, 1f, ButtonSize.M, gb = true)
+            val screen = rects.getValue(Part.SCREEN)
+            assertEquals(10f / 9, screen.width / screen.height, .001f)
+            assertFalse(Part.L in rects || Part.R in rects)
+        }
+    }
+
+    @Test fun classicImporterRejectsUnlistedInputs() = runBlocking {
+        val file = folder.newFile("example.gb")
+        file.writeBytes(ByteArray(1048576))
+        val importer = RomImporter(RuntimeEnvironment.getApplication())
+        assertFalse(importer.import(Uri.fromFile(file), null, local = true) is ImportResult.Ok)
+        assertFailsWith<IllegalArgumentException> { importer.randomizeClassic(file, 12, "") }
+        Unit
+    }
+
+    @Test fun localModeOpensBothEditorsAndReturnsWithoutLogin() {
+        var exited = false
+        compose.setContent { LocalPlay({}, { exited = true }) }
+        compose.onNodeWithTag("menu-mode").performClick()
+        compose.onNodeWithContentDescription("Semilla").assertExists()
+        for (id in listOf("gb", "nds")) {
+            compose.onNodeWithTag("menu-$id").performScrollTo().performClick()
+            compose.onNodeWithText("Guardar").assertExists()
+            compose.onNodeWithText("Cancelar").performClick()
+        }
+        compose.onNodeWithTag("menu-back").performScrollTo().performClick()
+        assertTrue(exited)
+    }
+}

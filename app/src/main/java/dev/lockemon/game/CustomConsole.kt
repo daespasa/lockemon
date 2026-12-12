@@ -41,21 +41,21 @@ internal fun Modifier.positioned(rect: Rect): Modifier = with(LocalDensity.curre
 internal fun PlayerConsole(
     ds: Boolean, editing: Boolean, close: () -> Unit, save: ((GameOptions) -> GameOptions) -> Unit,
     onKey: (Int, Boolean) -> Unit, onMenu: () -> Unit, onSpeed: () -> Unit,
-    onDisplay: (Display) -> Unit, onPen: (Offset?) -> Unit, screen: @Composable () -> Unit,
+    onDisplay: (Display) -> Unit, onPen: (Offset?) -> Unit, gb: Boolean = false, screen: @Composable () -> Unit,
 ) {
     val options = LocalGameOptions.current
     val density = LocalDensity.current.density
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
         val space = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         if (space.isEmpty()) return@BoxWithConstraints
-        val id = Consoles.key(ds, space.width >= space.height)
+        val id = if (gb) (if (space.width >= space.height) "gb-h" else "gb-v") else Consoles.key(ds, space.width >= space.height)
         val profiles = options.consoles.profiles[id] ?: ConsoleProfiles()
         val drafts = remember(editing) { mutableMapOf<String, EditorDraft>() }
         val state = if (editing) drafts.getOrPut(id) { EditorDraft(profiles) } else null
         val design = state?.profiles?.current ?: profiles.current
-        val classic = design == ConsoleDesign()
-        val base = remember(ds, space, density, options.buttons) {
-            classicParts(ds, space.width, space.height, density, options.buttons)
+        val classic = !gb && design == ConsoleDesign()
+        val base = remember(ds, gb, space, density, options.buttons) {
+            classicParts(ds, space.width, space.height, density, options.buttons, gb)
         }
         val rects = remember(base, design) { if (classic) base else design.arrange(base, space, density, ds) }
         if (ds && !editing) SideEffect { onDisplay(design.display) }

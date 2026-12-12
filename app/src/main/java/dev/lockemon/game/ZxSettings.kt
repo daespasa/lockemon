@@ -69,6 +69,8 @@ internal object ZxSettings {
         val path = file.absolutePath
         val factory = when (file.extension) {
             "nds" -> listOf(Gen4RomHandler.Factory(), Gen5RomHandler.Factory()).firstOrNull { it.isLoadable(path) }
+            "gb" -> Gen1RomHandler.Factory()
+            "gbc" -> Gen2RomHandler.Factory()
             "gba" -> Gen3RomHandler.Factory()
             else -> null
         }
@@ -89,7 +91,12 @@ internal object ZxSettings {
         }
         PrintStream(sink).use { log ->
             withRom(original, seed, log) { rom ->
-                require(rom.getROMCode() == code && rom.isRomValid()) {
+                val matches = when (code) {
+                    "gb" -> rom is Gen1RomHandler
+                    "gbc" -> rom is Gen2RomHandler
+                    else -> rom.getROMCode() == code
+                }
+                require(matches && rom.isRomValid()) {
                     "El randomizador necesita una ROM original compatible con ZX ($code)."
                 }
                 if (code != "BPES") settings.setRomName(rom.getROMName())
