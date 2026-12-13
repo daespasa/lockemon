@@ -51,11 +51,13 @@ internal fun AdventureHome(
         first = false
         guidePrefs.edit().putBoolean("seen", true).apply()
     }
-    BackHandler(trainer && !guide) { trainer = false }
+    var comfort by rememberSaveable { mutableStateOf(false) }
+    BackHandler(comfort) { comfort = false }
+    BackHandler(trainer && !guide && !comfort) { trainer = false }
     val wide = Modifier.fillMaxWidth()
     val focus = remember { FocusRequester() }
     val firstAction = wide.focusRequester(focus)
-    LaunchedEffect(trainer, entries != null, guide) { if (!guide) focus.requestFocus() }
+    LaunchedEffect(trainer, entries != null, guide, comfort) { if (!guide && !comfort) focus.requestFocus() }
     Column(Modifier.fillMaxSize().testTag("title").drawBehind {
         val unit = 3.dp.roundToPx().coerceAtLeast(1)
         drawSky(unit)
@@ -66,7 +68,10 @@ internal fun AdventureHome(
         Image(rememberVectorPainter(LockemonLogo), "Lockemon",
             Modifier.widthIn(max = 300.dp).fillMaxWidth(.9f).aspectRatio(5.2f))
         val last = entries?.firstOrNull()
-        if (guide) {
+        if (comfort) {
+            Comfort(change)
+            RoomAction("VOLVER", "comfort-back", { comfort = false }, wide)
+        } else if (guide) {
             OakGuide { path ->
                 seen()
                 guide = false
@@ -89,6 +94,8 @@ internal fun AdventureHome(
                 { change { it.copy(sound = !it.sound) } }, if (last == null) firstAction else wide, checked = options.sound)
             RoomAction("VIBRACIÓN · ${if (options.vibration) "SÍ" else "NO"}", "home-vibration",
                 { change { it.copy(vibration = !it.vibration) } }, wide, checked = options.vibration)
+            RoomAction("ACCESIBILIDAD", "home-comfort", { comfort = true }, wide,
+                detail = "Lectura, contraste y modo zurdo")
             RoomAction("TUTORIAL DE OAK", "oak-replay", { guide = true }, wide)
             RoomAction("VOLVER", "home-back", { trainer = false }, wide)
         } else {
@@ -115,7 +122,7 @@ internal fun AdventureHome(
                     RoomAction("JUGAR CON AMIGOS", "home-friends", { seen(); friends() }, wide,
                         detail = "Salas, invitaciones y torneos")
                     RoomAction("MI ENTRENADOR", "home-trainer", { trainer = true }, wide,
-                        detail = "Partidas y preferencias")
+                        detail = "Partidas, accesibilidad y ayuda")
                 }
             }
         }

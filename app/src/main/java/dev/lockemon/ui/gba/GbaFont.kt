@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.platform.LocalDensity
 import dev.lockemon.R
+import dev.lockemon.data.LocalGameOptions
 import kotlin.math.roundToInt
 
 internal val GbaInk = Color(0xFF383838)
@@ -32,7 +33,18 @@ val GbaText = TextStyle(
 @Composable
 internal fun gbaText(): TextStyle {
     val d = LocalDensity.current.density
-    return remember(d) { GbaText.copy(shadow = Shadow(GbaShadow, Offset(1.5f * d, 1.5f * d), 0f)) }
+    val options = LocalGameOptions.current
+    return remember(d, options.plainText, options.largeText, options.contrast) {
+        val scale = if (options.largeText) 1.25f else 1f
+        val plain = options.plainText
+        GbaText.copy(
+            fontFamily = if (plain) FontFamily.SansSerif else EmeraldFont,
+            fontSize = (if (plain) 17.sp else 24.sp) * scale,
+            lineHeight = (if (plain) 25.sp else 36.sp) * scale,
+            color = if (options.contrast) Color.Black else GbaInk,
+            shadow = if (plain || options.contrast) null else Shadow(GbaShadow, Offset(1.5f * d, 1.5f * d), 0f),
+        )
+    }
 }
 
 /**
@@ -41,6 +53,8 @@ internal fun gbaText(): TextStyle {
  */
 @Composable
 internal fun dialogText(): TextStyle {
+    val options = LocalGameOptions.current
+    if (options.plainText || options.largeText || options.contrast) return gbaText()
     val density = LocalDensity.current
     return remember(density) {
         val px = (((1.5f * density.density).roundToInt() + 1) * density.fontScale).roundToInt().coerceAtLeast(1)

@@ -149,6 +149,9 @@ internal fun TournamentsScreen(
                 }
             }
         }
+        dev.lockemon.ui.title.OakHelp("cups", "¿CÓMO COMPITO?",
+            if (admin) "Crea el torneo, elige las reglas e invita a tu sala. Espera a que se apunten los jugadores antes de sortear los cruces."
+            else "Apúntate durante la inscripción. Cuando estén los cruces, busca tu rival, revisa las reglas y comunica el resultado.")
         if (onCopyTeam != null) TournamentAction("COPIAR EQUIPO SHOWDOWN", color, onCopyTeam)
         if (admin && !creating) TournamentAction("NUEVO TORNEO", color) { creating = true }
         if (admin && creating) TournamentSetup(name, { name = it }, format, { format = it },

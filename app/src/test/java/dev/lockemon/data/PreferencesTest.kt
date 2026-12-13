@@ -17,6 +17,17 @@ class PreferencesTest {
         OptionsStore(PreferenceDataStoreFactory.create(scope = scope) { tmp.root.resolve("options.preferences_pb") })
 
     @Test
+    fun comfortPersistsWithoutResettingOtherSettings() = runBlocking {
+        val scope = CoroutineScope(Job())
+        val store = open(scope)
+        val expected = GameOptions(plainText = true, largeText = true, contrast = true, reduceMotion = true, leftHanded = true, doubleAudio = true)
+        store.update { expected }
+        store.update { it.copy(sound = false) }
+        assertEquals(expected.copy(sound = false), store.options.first())
+        scope.coroutineContext[Job]!!.cancelAndJoin()
+    }
+
+    @Test
     fun optionsPersistAcrossRestart() = runBlocking {
         val first = CoroutineScope(Job())
         val store = open(first)

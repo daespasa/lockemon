@@ -27,6 +27,11 @@ data class GameOptions(
     val routeAssist: Boolean = false,
     val encounterSpoilers: Boolean = false,
     val consoles: Consoles = Consoles(),
+    val largeText: Boolean = false,
+    val plainText: Boolean = false,
+    val contrast: Boolean = false,
+    val reduceMotion: Boolean = false,
+    val leftHanded: Boolean = false,
     val doubleAudio: Boolean = false,
 )
 
@@ -47,6 +52,11 @@ class OptionsStore(private val store: DataStore<Preferences>) {
     private val routeAssist = booleanPreferencesKey("route_assist")
     private val encounterSpoilers = booleanPreferencesKey("encounter_spoilers")
     private val consoles = stringPreferencesKey("console_designs_v1")
+    private val largeText = booleanPreferencesKey("comfort_largeText")
+    private val plainText = booleanPreferencesKey("comfort_plainText")
+    private val contrast = booleanPreferencesKey("comfort_contrast")
+    private val reduceMotion = booleanPreferencesKey("comfort_reduceMotion")
+    private val leftHanded = booleanPreferencesKey("comfort_leftHanded")
     private val doubleAudio = booleanPreferencesKey("audio_2x")
     private val gameSpeed = intPreferencesKey("game_speed")
 
@@ -74,6 +84,11 @@ class OptionsStore(private val store: DataStore<Preferences>) {
             p[speed] = o.textSpeed.name; p[frame] = o.frame.name; p[sound] = o.sound
             p[buttons] = o.buttons.name; p[vibration] = o.vibration; p[gameSpeed] = o.speed
             if (previous.consoles != o.consoles) p[consoles] = o.consoles.encode()
+            p[largeText] = o.largeText
+            p[plainText] = o.plainText
+            p[contrast] = o.contrast
+            p[reduceMotion] = o.reduceMotion
+            p[leftHanded] = o.leftHanded
             p[doubleAudio] = o.doubleAudio
             p[notifications] = o.notifications
             p[battleAssist] = o.battleAssist
@@ -97,7 +112,13 @@ class OptionsStore(private val store: DataStore<Preferences>) {
             p[battleValues] ?: d.battleValues,
             p[routeAssist] ?: d.routeAssist,
             p[encounterSpoilers] ?: d.encounterSpoilers,
-            Consoles.read(p[consoles]), p[doubleAudio] ?: false,
+            Consoles.read(p[consoles]),
+            largeText = p[largeText] ?: false,
+            plainText = p[plainText] ?: false,
+            contrast = p[contrast] ?: false,
+            reduceMotion = p[reduceMotion] ?: false,
+            leftHanded = p[leftHanded] ?: false,
+            doubleAudio = p[doubleAudio] ?: false,
         )
     }
 }

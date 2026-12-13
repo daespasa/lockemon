@@ -226,6 +226,16 @@ class LocalPlayTest {
         }
     }
 
+    @Test fun leftHandedLayoutKeepsVideoAndSwitchesHitTargets() {
+        for (ds in listOf(false, true)) {
+            val base = classicParts(ds, 390f, 840f, 1f, ButtonSize.M)
+            val left = base.leftHanded(390f)
+            assertEquals(base.getValue(Part.SCREEN), left.getValue(Part.SCREEN))
+            assertTrue(left.getValue(Part.PAD).center.x > left.getValue(Part.A).center.x)
+            assertEquals(Part.A, left.hit(left.getValue(Part.A).center, dev.lockemon.data.ConsoleDesign(), false))
+        }
+    }
+
     @Test fun classicImporterRejectsUnlistedInputs() = runBlocking {
         val file = folder.newFile("example.gb")
         file.writeBytes(ByteArray(1048576))

@@ -47,11 +47,11 @@ fun DialogBox(
     val complete = shown >= text.length
     var blink by remember { mutableStateOf(true) }
 
-    LaunchedEffect(pages, page) {
+    LaunchedEffect(pages, page, reduced) {
         if (reduced) { shown = text.length; return@LaunchedEffect }
         while (shown < text.length) { delay(speed.msPerLetter); shown++ }
     }
-    LaunchedEffect(complete) {
+    LaunchedEffect(complete, reduced) {
         blink = true
         while (complete && !reduced) { delay(400); blink = !blink }
     }

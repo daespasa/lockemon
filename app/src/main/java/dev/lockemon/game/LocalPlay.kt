@@ -27,6 +27,7 @@ import dev.lockemon.gen3.EmeraldRandomizer
 import dev.lockemon.ui.ajustes.NdsBiosDialog
 import dev.lockemon.ui.gba.*
 import dev.lockemon.ui.sala.RandomPreset
+import dev.lockemon.ui.title.OakHelp
 import kotlinx.coroutines.*
 import java.io.File
 import java.io.IOException
@@ -313,6 +314,9 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                     }, style = gbaText())
                 }
                 if (!busy) {
+                    OakHelp("rom", "¿QUÉ ARCHIVO ELIJO?", if (random)
+                        "Usa la ROM original. La semilla es el número que decide los cambios. Repite juego, perfil y semilla para compartir el mismo reto."
+                    else "Una ROM es una copia de tu juego. Elige un archivo GB, GBC, GBA o NDS. Para jugar en DS, si te pide la BIOS, abre Opciones avanzadas y busca BIOS DS.")
                     RoomAction(if (advanced) "OCULTAR OPCIONES" else "OPCIONES AVANZADAS", "advanced-local",
                         { advanced = !advanced }, wide)
                     if (advanced && random) {

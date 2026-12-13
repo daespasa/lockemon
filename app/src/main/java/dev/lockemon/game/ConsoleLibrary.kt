@@ -157,6 +157,8 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                 RoomAction("VINCULAR ARCHIVO", "link", { picker.launch(arrayOf("*/*")) },
                     Modifier.fillMaxWidth(), enabled = !busy && documents.size < 32)
                 if (documents.size >= 32) Text("Desvincula un archivo para añadir otro.", style = gbaText())
+                dev.lockemon.ui.title.OakHelp("consoles", "¿PUEDO JUGAR AQUÍ?",
+                    "Para 3DS necesitas un móvil ARM64 compatible y una copia sin cifrar. Para los juegos comerciales de Switch elige un emulador externo.")
                 RoomAction("RANDOM SWITCH", "galar", { galar = true }, Modifier.fillMaxWidth(),
                     detail = "Espada y Escudo · iniciales", enabled = !busy)
                 RoomAction("ENCUENTROS DE PALDEA", "paldea", { paldea = true }, Modifier.fillMaxWidth(),
@@ -233,7 +235,9 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                         detail = "Tabla externa", enabled = !busy)
                 }
                 if (current.galar != null) {
-                    RoomAction("RANDOM SWITCH", "galar", { galar = true }, Modifier.fillMaxWidth(),
+                    dev.lockemon.ui.title.OakHelp("consoles", "¿PUEDO JUGAR AQUÍ?",
+                    "Para 3DS necesitas un móvil ARM64 compatible y una copia sin cifrar. Para los juegos comerciales de Switch elige un emulador externo.")
+                RoomAction("RANDOM SWITCH", "galar", { galar = true }, Modifier.fillMaxWidth(),
                         detail = "Solo Espada y Escudo", enabled = !busy)
                 }
                 if (current.kind !in listOf("Actualización", "DLC", "Homebrew")) {

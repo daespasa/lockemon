@@ -9,5 +9,6 @@ import androidx.compose.ui.platform.LocalContext
 @Composable
 internal fun rememberReducedMotion(): Boolean {
     val resolver = LocalContext.current.contentResolver
-    return remember { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val system = remember(resolver) { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    return system || dev.lockemon.data.LocalGameOptions.current.reduceMotion
 }

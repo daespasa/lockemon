@@ -110,3 +110,8 @@ internal fun Display.stylus(point: Offset, screen: Rect): Offset? {
         }
     }
 }
+
+/** Mirror default buttons only. The guest video and stylus coordinates never flip. */
+internal fun Map<Part, Rect>.leftHanded(width: Float): Map<Part, Rect> = mapValues { (id, rect) ->
+    if (id == Part.SCREEN) rect else Rect(width - rect.right, rect.top, width - rect.left, rect.bottom)
+}

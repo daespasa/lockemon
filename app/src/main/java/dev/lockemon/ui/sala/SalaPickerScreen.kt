@@ -272,10 +272,10 @@ private fun Entry(
 private fun ColumnScope.Entering(keyboard: @Composable () -> Unit, hint: String, step: String? = null, onCancel: () -> Unit) {
     Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        if (step != null) Text(step, style = gbaText().copy(color = Color.White))
-        Text(hint, style = gbaText().copy(color = Color.White))
+        if (step != null) Text(step, style = gbaText().copy(color = Color.Black))
+        Text(hint, style = gbaText().copy(color = Color.Black))
         Box(Modifier.weight(1f, fill = false)) { keyboard() }
-        Text("CANCELAR", style = gbaText().copy(color = Color.White),
+        Text("CANCELAR", style = gbaText().copy(color = Color.Black),
             modifier = Modifier.heightIn(min = 44.dp).wrapContentHeight(Alignment.CenterVertically)
                 .clickable(role = Role.Button, onClick = onCancel).padding(horizontal = 8.dp))
     }

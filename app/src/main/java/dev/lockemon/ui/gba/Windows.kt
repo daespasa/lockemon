@@ -63,16 +63,17 @@ private val CardShape = RoundedCornerShape(6.dp)
 /** Ficha con pestaña de color para listas (HOY EN EL GRUPO, EQUIPO…). */
 @Composable
 fun TabCard(title: String, color: Color, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val headerInk = color.onSectionColor()
+    val header = if (dev.lockemon.data.LocalGameOptions.current.contrast) Color.Black else color
+    val headerInk = header.onSectionColor()
     val headerShadow = if (headerInk == Color.White) Shadow(Color(0x55000000), Offset(2f, 2f), 0f) else Shadow.None
     Column(
         modifier.testTag("card-$title")
             .drawBehind { drawRect(GbaInk.copy(alpha = 0.35f), Offset(3.dp.toPx(), 3.dp.toPx()), size) }
             .background(Color(0xFFF8F8F8), CardShape).border(2.dp, GbaInk, CardShape),
     ) {
-        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Text(title,
             style = gbaText().copy(color = headerInk, shadow = headerShadow),
-            modifier = Modifier.fillMaxWidth().background(color, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+            modifier = Modifier.fillMaxWidth().background(header, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
                 .heightIn(min = 28.dp).padding(horizontal = 10.dp, vertical = 2.dp))
         Column(Modifier.padding(10.dp), content = content)
     }
@@ -88,12 +89,19 @@ internal fun RoomAction(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     var focused by remember { mutableStateOf(false) }
+    val contrast = dev.lockemon.data.LocalGameOptions.current.contrast
     val bg = when {
+        contrast && enabled && pressed -> Color(0xFFFFE25A)
+        contrast && enabled -> if (tone == Color.White) Color.White else Color.Black
         !enabled -> lerp(tone, Color(0xFFE0E0E0), 0.55f)
         pressed -> if (tone == Color.White) Color(0xFFFFF2C6) else lerp(tone, Color(0xFFFFF2C6), 0.6f)
         else -> tone
     }
-    val ink = if (enabled) bg.onSectionColor() else GbaInk.copy(alpha = 0.65f)
+    val ink = when {
+        !enabled -> GbaInk
+        contrast -> if (bg == Color.Black) Color.White else Color.Black
+        else -> bg.onSectionColor()
+    }
     val borderColor = when {
         !enabled -> GbaShadow
         focused -> Color(0xFF176B57)

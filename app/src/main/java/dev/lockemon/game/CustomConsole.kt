@@ -54,9 +54,10 @@ internal fun PlayerConsole(
         val drafts = remember(editing) { mutableMapOf<String, EditorDraft>() }
         val state = if (editing) drafts.getOrPut(id) { EditorDraft(profiles) } else null
         val design = state?.profiles?.current ?: profiles.current
-        val classic = !gb && design == ConsoleDesign()
-        val base = remember(ds, gb, space, density, options.buttons) {
-            classicParts(ds, space.width, space.height, density, options.buttons, gb)
+        val classic = !gb && !options.leftHanded && design == ConsoleDesign()
+        val base = remember(ds, gb, space, density, options.buttons, options.leftHanded) {
+            val layout = classicParts(ds, space.width, space.height, density, options.buttons, gb)
+            if (options.leftHanded) layout.leftHanded(space.width) else layout
         }
         val rects = remember(base, design) { if (classic) base else design.arrange(base, space, density, ds) }
         if (ds && !editing) SideEffect { onDisplay(design.display) }
