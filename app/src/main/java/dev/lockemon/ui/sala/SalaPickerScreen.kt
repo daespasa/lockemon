@@ -2,6 +2,7 @@ package dev.lockemon.ui.sala
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import dev.lockemon.ui.title.OakPath
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -104,8 +105,19 @@ fun SalaPickerScreen(
     onProfile: (() -> Unit)? = null,
     avatar: String = "boy",
     onWorld: (() -> Unit)? = null,
+    guidedRoom: OakPath? = null, onGuidanceUsed: () -> Unit = {},
 ) {
     var mode by rememberSaveable { mutableIntStateOf(NONE) }
+    LaunchedEffect(guidedRoom) {
+        if (guidedRoom != null) {
+            mode = when (guidedRoom) {
+                OakPath.CREATE -> NAME
+                OakPath.JOIN -> JOIN
+                else -> NONE
+            }
+            onGuidanceUsed()
+        }
+    }
     var code by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
     var cursor by rememberSaveable { mutableIntStateOf(0) }

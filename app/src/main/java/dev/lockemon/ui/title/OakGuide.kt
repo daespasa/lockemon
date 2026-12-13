@@ -1,0 +1,76 @@
+package dev.lockemon.ui.title
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+import dev.lockemon.ui.gba.*
+import dev.lockemon.ui.theme.TrainerSprite
+
+enum class OakPath(val label: String, val action: String, val lessons: List<String>) {
+    LOCAL("Jugar por mi cuenta", "ELEGIR AVENTURA", listOf(
+        "Empieza con Clásica para jugar sin cambios. No necesitas una cuenta.",
+        "Elige tu ROM, el archivo de tu juego. Guarda desde el menú del juego y vuelve con Continuar aventura."
+    )),
+    CREATE("Crear una sala", "CREAR SALA", listOf(
+        "Inicia sesión y pon nombre a la sala. Elige Privada si solo quieres jugar con amigos.",
+        "Elige la consola, tu juego y las reglas. Cada amigo necesita la misma edición. Comparte el código desde la sala."
+    )),
+    JOIN("Usar una invitación", "INTRODUCIR CÓDIGO", listOf(
+        "Pide el código de seis caracteres a quien creó la sala. Si tienes un enlace, también puedes abrirlo directamente.",
+        "Después de iniciar sesión, escribe el código. Cuando entres, revisa las reglas en el Diario antes de jugar."
+    )),
+    TOUR("Conocer Lockemon", "VOLVER AL INICIO", listOf(
+        "En una aventura local, tu partida se guarda en el móvil. En Mi entrenador puedes consultar tus partidas y ajustar los controles.",
+        "En una sala, el Diario reúne el progreso de tus amigos. Un administrador puede organizar combates en Torneos.",
+        "En un Nuzlocke solo capturas el primer encuentro de cada zona. Si un compañero se debilita, retíralo del equipo."
+    )),
+}
+
+@Composable
+internal fun OakMessage(text: String) {
+    TextBox(Modifier.fillMaxWidth()) {
+        Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TrainerSprite("oak", 64)
+                Text("PROFESOR OAK", Modifier.semantics { heading() }, style = gbaText())
+            }
+            Text(text, style = gbaText())
+        }
+    }
+}
+
+@Composable
+internal fun OakGuide(finish: (OakPath?) -> Unit) {
+    var path by rememberSaveable { mutableStateOf<OakPath?>(null) }
+    var step by rememberSaveable { mutableIntStateOf(0) }
+    fun previous() {
+        when {
+            step > 0 -> step--
+            path != null -> path = null
+            else -> finish(null)
+        }
+    }
+    BackHandler { previous() }
+    val route = path
+    val wide = Modifier.fillMaxWidth()
+    if (route == null) {
+        OakMessage("¡Hola! Soy Oak. ¿Qué quieres aprender hoy?")
+        for (choice in OakPath.entries) {
+            RoomAction(choice.label, "oak-${choice.name}", { path = choice }, wide)
+        }
+    } else {
+        OakMessage("${step + 1} de ${route.lessons.size} · ${route.lessons[step]}")
+        val last = step == route.lessons.lastIndex
+        RoomAction(if (last) route.action else "SIGUIENTE", "oak-next", {
+            if (last) finish(route) else step++
+        }, wide, tone = Section.PREMIOS.color)
+        RoomAction("ATRÁS", "oak-prev", ::previous, wide)
+    }
+    RoomAction("SALTAR TUTORIAL", "oak-skip", { finish(null) }, wide)
+}

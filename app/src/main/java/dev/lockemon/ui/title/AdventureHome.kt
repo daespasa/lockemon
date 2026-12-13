@@ -34,6 +34,7 @@ internal enum class LocalEntry { NEW, RESUME, LIBRARY }
 internal fun AdventureHome(
     avatar: String, local: (LocalEntry) -> Unit, friends: () -> Unit,
     change: ((GameOptions) -> GameOptions) -> Unit,
+    startRoom: (OakPath) -> Unit = { friends() },
 ) {
     val context = LocalContext.current.applicationContext
     val entries by produceState<List<RecentGame>?>(null) {
@@ -43,11 +44,18 @@ internal fun AdventureHome(
     }
     val options = LocalGameOptions.current
     var trainer by rememberSaveable { mutableStateOf(false) }
-    BackHandler(trainer) { trainer = false }
+    val guidePrefs = remember { context.getSharedPreferences("oak_guide", 0) }
+    var first by remember { mutableStateOf(!guidePrefs.getBoolean("seen", false)) }
+    var guide by rememberSaveable { mutableStateOf(false) }
+    fun seen() {
+        first = false
+        guidePrefs.edit().putBoolean("seen", true).apply()
+    }
+    BackHandler(trainer && !guide) { trainer = false }
     val wide = Modifier.fillMaxWidth()
     val focus = remember { FocusRequester() }
     val firstAction = wide.focusRequester(focus)
-    LaunchedEffect(trainer, entries != null) { focus.requestFocus() }
+    LaunchedEffect(trainer, entries != null, guide) { if (!guide) focus.requestFocus() }
     Column(Modifier.fillMaxSize().testTag("title").drawBehind {
         val unit = 3.dp.roundToPx().coerceAtLeast(1)
         drawSky(unit)
@@ -58,7 +66,18 @@ internal fun AdventureHome(
         Image(rememberVectorPainter(LockemonLogo), "Lockemon",
             Modifier.widthIn(max = 300.dp).fillMaxWidth(.9f).aspectRatio(5.2f))
         val last = entries?.firstOrNull()
-        if (trainer) {
+        if (guide) {
+            OakGuide { path ->
+                seen()
+                guide = false
+                trainer = false
+                when (path) {
+                    OakPath.LOCAL -> local(LocalEntry.NEW)
+                    OakPath.CREATE, OakPath.JOIN -> startRoom(path)
+                    else -> Unit
+                }
+            }
+        } else if (trainer) {
             TabCard("MI ENTRENADOR", Section.TORNEOS.color, wide) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TrainerSprite(avatar, 72)
@@ -70,8 +89,20 @@ internal fun AdventureHome(
                 { change { it.copy(sound = !it.sound) } }, if (last == null) firstAction else wide, checked = options.sound)
             RoomAction("VIBRACIÓN · ${if (options.vibration) "SÍ" else "NO"}", "home-vibration",
                 { change { it.copy(vibration = !it.vibration) } }, wide, checked = options.vibration)
+            RoomAction("TUTORIAL DE OAK", "oak-replay", { guide = true }, wide)
             RoomAction("VOLVER", "home-back", { trainer = false }, wide)
         } else {
+            if (first && entries?.isEmpty() == true) {
+                TextBox(wide) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TrainerSprite("oak", 72)
+                        Column {
+                            Text("¡Hola! Soy Oak.", style = gbaText())
+                            RoomAction("GUÍAME", "oak-open", { guide = true }, wide)
+                        }
+                    }
+                }
+            }
             GbaWindow {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("¿Qué quieres hacer?", Modifier.semantics { heading() }, style = gbaText())
@@ -81,7 +112,7 @@ internal fun AdventureHome(
                     RoomAction("NUEVA AVENTURA", "home-new", { local(LocalEntry.NEW) }, if (last == null) firstAction else wide,
                         tone = if (last == null) Section.PREMIOS.color else androidx.compose.ui.graphics.Color.White,
                         detail = "Juega en este móvil sin cuenta")
-                    RoomAction("JUGAR CON AMIGOS", "home-friends", friends, wide,
+                    RoomAction("JUGAR CON AMIGOS", "home-friends", { seen(); friends() }, wide,
                         detail = "Salas, invitaciones y torneos")
                     RoomAction("MI ENTRENADOR", "home-trainer", { trainer = true }, wide,
                         detail = "Partidas y preferencias")

@@ -92,6 +92,7 @@ import dev.lockemon.ui.theme.*
 import dev.lockemon.ui.title.TitleGate
 import dev.lockemon.ui.title.AdventureHome
 import dev.lockemon.ui.title.LocalEntry
+import dev.lockemon.ui.title.OakPath
 import dev.lockemon.ui.welcome.WelcomeScreen
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
@@ -141,6 +142,7 @@ private fun AppBody(
     var profileId by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var guidedRoom by rememberSaveable { mutableStateOf<OakPath?>(null) }
     var roomId by rememberSaveable { mutableStateOf<String?>(null) }
     var worldOpen by remember(pb, session) { mutableStateOf(false) }
     var worldPage by remember(pb, session) { mutableStateOf<WorldPage?>(null) }
@@ -288,7 +290,7 @@ private fun AppBody(
         // La sesión guardada basta para entrar; se renueva después sin hacer esperar a la pantalla.
         try {
             session = auth.stored()
-            if (session != null && roomId == null) roomId = prefs.getString("last/${pb.endpoint}/${session!!.userId}", null)
+            if (session != null && roomId == null && guidedRoom == null) roomId = prefs.getString("last/${pb.endpoint}/${session!!.userId}", null)
         } catch (e: Exception) { fail(e) } finally { initialized = true }
         if (session != null) try { auth.refresh(); terms = auth.termsVersion.value } catch (e: Exception) { fail(e) }
     }
@@ -321,6 +323,7 @@ private fun AppBody(
             legal = false
             versionOpen = false
             worldOpen = false
+            guidedRoom = null
             roomId = requested
             tab = Section.DIARIO.ordinal
             PendingPushRoom.room.compareAndSet(requested, null)
@@ -525,7 +528,14 @@ private fun AppBody(
     BackHandler(online && session != null && playing == null && roomId == null && !settings && !credits &&
         !worldOpen && !legal && !versionOpen && !busy && profileId == null) { online = false }
     if (!online) {
-        AdventureHome(accountAvatar, { local = it }, { online = true }, ::saveOptions)
+        AdventureHome(accountAvatar, { local = it }, {
+            guidedRoom = null
+            online = true
+        }, ::saveOptions) {
+            guidedRoom = it
+            roomId = null
+            online = true
+        }
     } else TitleGate(if (initialized) session != null else null, welcome = {
         // Cliente para la dirección elegida en la bienvenida; uno nuevo si no es la actual.
         suspend fun <T> withServer(url: String, block: suspend (PocketBaseClient, AuthRepository) -> T): T {
@@ -551,7 +561,7 @@ private fun AppBody(
                 withServer(url) { client, _ -> client.requestPasswordReset(email) }
             },
             onDone = { session = welcomed; roomId = null; playing = null },
-            onExit = { online = false },
+            onExit = { guidedRoom = null; online = false },
         )
     }, startImmediately = true) { if (session != null && terms != null && terms != Legal.TERMS_VERSION) {
         AppPage(busy, GbaMenuSky) {
@@ -751,6 +761,7 @@ private fun AppBody(
                                 roomId = repo.create(setup, romHash, rules.copy(randomizer = options), if (code == "BPES") "emerald-es" else code)
                             } },
                             { settings = true },
+                            guidedRoom = guidedRoom, onGuidanceUsed = { guidedRoom = null },
                             onRetry = if (listFailed) ({ reload++ }) else null,
                             onProfile = { profileId = session?.userId },
                             avatar = accountAvatar,
