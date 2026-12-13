@@ -201,8 +201,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                 }
                 TabCard("${current.platform} · ${current.kind}", Section.TORNEOS.color, Modifier.fillMaxWidth()) {
                     Text(current.name, style = gbaText())
-                    ConsoleHelp()
-                if (current.extension == "cia") Text("Puede requerir instalación en el emulador.", style = gbaText())
+                    if (current.extension == "cia") Text("Puede requerir instalación en el emulador.", style = gbaText())
                     if (current.extension == "nsz") Text("NSZ comprimido. Lockemon no lo ejecuta. Comprueba si tu emulador admite NSZ.", style = gbaText())
                     if (pkg != null) Text(pkg, style = gbaText())
                     Text(when {
@@ -227,6 +226,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                 }
                 RoomAction(if (pkg == null) "ELEGIR EMULADOR" else "CAMBIAR EMULADOR", "pick", { choosing = true },
                     Modifier.fillMaxWidth(), enabled = !busy)
+                ConsoleHelp()
                 if (current.extension == "cia" && current.kind == "Juego" && current.generation in listOf(6, 7)) {
                     RoomAction("RANDOM 3DS", "random-3ds", { mod = true }, Modifier.fillMaxWidth(), enabled = !busy)
                 }
