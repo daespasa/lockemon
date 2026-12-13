@@ -63,6 +63,7 @@ class ThreeDsActivity : ComponentActivity() {
     private var paused by mutableStateOf(false)
     private var message by mutableStateOf("Comprobando la imagen…")
     private var failed by mutableStateOf(false)
+    private val storage by lazy { File(noBackupFilesDir, "3ds") }
     private val image by lazy { citraImage(cacheDir) }
     private val directions = mutableSetOf<Int>()
     private var circle by mutableStateOf(true)
@@ -127,12 +128,14 @@ class ThreeDsActivity : ComponentActivity() {
                         }
                     }
                 }
+                if (!prepareCitraShaderCache(storage, game.titleId)) {
+                    Log.w("ThreeDs", "No se pudo preparar la caché gráfica local")
+                }
             }
         }
     }
 
     private fun startCore() {
-        val storage = File(noBackupFilesDir, "3ds")
         if (!storage.mkdirs() && !storage.isDirectory) throw IOException("No se pudo preparar la partida")
         val view = GLRetroView(this, GLRetroViewData(this).apply {
             coreFilePath = "libcitra_libretro_android.so"
@@ -142,6 +145,8 @@ class ThreeDsActivity : ComponentActivity() {
             preferLowLatencyAudio = false
             variables = arrayOf(
                 Variable("citra_language", "Spanish"),
+                // a0483e9 invalidates both caches after an append-only VFS read. Keep hardware rendering.
+                Variable("citra_use_hw_shader_cache", "disabled"),
                 Variable("citra_layout_option", "Default Top-Bottom Screen"),
                 Variable("citra_mouse_touchscreen", "disabled"),
                 Variable("citra_touch_touchscreen", "enabled"),

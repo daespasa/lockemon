@@ -4,10 +4,22 @@ import java.io.DataInputStream
 import java.io.EOFException
 import java.io.File
 import java.io.InputStream
+import java.io.IOException
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
+
+// Citra a0483e9 opens this cache with "ab+". The libretro VFS requires an existing file.
+internal fun prepareCitraShaderCache(storage: File, titleId: Long): Boolean {
+    val directory = File(storage, "Citra/shaders/opengl/precompiled/conventional")
+    val cache = File(directory, titleId.toString(16).uppercase().padStart(16, '0') + ".bin")
+    return try {
+        (directory.isDirectory || directory.mkdirs()) && (cache.isFile || cache.createNewFile())
+    } catch (_: IOException) {
+        false
+    }
+}
 
 internal fun citraImage(cache: File) = File(cache, "local-3ds/game.cxi")
 

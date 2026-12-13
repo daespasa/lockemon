@@ -116,6 +116,24 @@ class ThreeDsImageTest {
         }
     }
 
+    @Test fun initializesConventionalCachePerTitleWithoutTruncating() {
+        val root = java.nio.file.Files.createTempDirectory("citra-shaders").toFile()
+        try {
+            assertTrue(prepareCitraShaderCache(root, id))
+            val folder = File(root, "Citra/shaders/opengl/precompiled/conventional")
+            val alpha = File(folder, "000400000011C500.bin")
+            assertTrue(alpha.isFile)
+            alpha.writeText("cache")
+            assertTrue(prepareCitraShaderCache(root, id))
+            assertTrue(prepareCitraShaderCache(root, 0x40000001b5100L))
+            assertTrue(File(folder, "00040000001B5100.bin").isFile)
+            assertFalse(prepareCitraShaderCache(alpha, id))
+            assertEquals("cache", alpha.readText())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test fun streamLocalGames() {
         val dir = System.getenv("LOCKEMON_TEST_3DS_IMAGES")
         assumeTrue(dir != null)
