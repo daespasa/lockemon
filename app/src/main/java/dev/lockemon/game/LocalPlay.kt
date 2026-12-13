@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,13 @@ import kotlinx.coroutines.*
 import java.io.File
 import java.io.IOException
 import java.security.SecureRandom
+
+internal enum class AdventureStyle(val label: String, val summary: String) {
+    CLASSIC("CLÁSICA", "Juega sin cambios"),
+    NUZLOCKE("NUZLOCKE", "Juego original con reglas de captura y bajas"),
+    RANDOM("RANDOMLOCKE", "Encuentros al azar y reglas Nuzlocke"),
+    CUSTOM("PERSONALIZADA", "Combina reglas, perfiles y semilla"),
+}
 
 internal data class LocalGame(val file: File, val code: String) {
     val record get() = "${file.name}:$code"
@@ -140,7 +148,12 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
     var consoles by rememberSaveable { mutableStateOf(false) }
     var diary by rememberSaveable { mutableStateOf(false) }
     var bios by remember { mutableStateOf(false) }
-    var random by rememberSaveable { mutableStateOf(false) }
+    var style by rememberSaveable { mutableStateOf(AdventureStyle.CLASSIC) }
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    var randomChoice by rememberSaveable { mutableStateOf(true) }
+    var rulesChoice by rememberSaveable { mutableStateOf(false) }
+    val random = style == AdventureStyle.RANDOM || style == AdventureStyle.CUSTOM && randomChoice
+    val rules = style == AdventureStyle.NUZLOCKE || style == AdventureStyle.RANDOM || style == AdventureStyle.CUSTOM && rulesChoice
     var seed by rememberSaveable { mutableStateOf((SecureRandom().nextInt(Int.MAX_VALUE - 1) + 1).toString()) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -152,7 +165,8 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                 val selected = if (random) preset else RandomPreset.OFF
                 val number = if (random) requireNotNull(seed.toIntOrNull()) else 1
                 val game = openLocal(context, uri, selected, number)
-                val variant = if (random) "${selected.title} $number" else "Original"
+                val base = if (random) "${selected.title} $number" else "Original"
+                val variant = if (rules) "Nuzlocke · $base" else base
                 recent = rememberGame(prefs, recent.orEmpty(), RecentGame(game, variant))
                 playing = true
             } catch (e: CancellationException) {
@@ -228,12 +242,24 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
             if (settings) {
                 BackHandler { settings = false }
                 Box(Modifier.fillMaxSize().background(ConsoleBody), contentAlignment = Alignment.Center) {
-                    MenuWindow(listOf(
-                        MenuOption("SONIDO · ${if (options.sound) "SÍ" else "NO"}", "sound") { change { it.copy(sound = !it.sound) } },
-                        MenuOption("VIBRACIÓN · ${if (options.vibration) "SÍ" else "NO"}", "vibration") { change { it.copy(vibration = !it.vibration) } },
-                        MenuOption("VELOCIDAD · ${options.speed}×", "speed") { change { it.copy(speed = nextSpeed(it.speed)) } },
-                        MenuOption("VOLVER", "back") { settings = false },
-                    ), requestFocusOnStart = true)
+                    val locke = recent?.firstOrNull()?.variant?.startsWith("Nuzlocke · ") == true
+                    var losses by remember(game.record) { mutableIntStateOf(prefs.getInt("losses:${game.record}", 0)) }
+                    fun recordLoss(delta: Int) {
+                        losses = (losses + delta).coerceIn(0, 9999)
+                        prefs.edit().putInt("losses:${game.record}", losses).apply()
+                    }
+                    val tracking = if (locke) listOf(
+                        MenuOption("BAJAS · $losses  (+1)", "loss") { recordLoss(1) },
+                        MenuOption("CORREGIR BAJA", "undo-loss") { recordLoss(-1) },
+                    ) else emptyList()
+                    Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState())) {
+                        MenuWindow(tracking + listOf(
+                            MenuOption("SONIDO · ${if (options.sound) "SÍ" else "NO"}", "sound") { change { it.copy(sound = !it.sound) } },
+                            MenuOption("VIBRACIÓN · ${if (options.vibration) "SÍ" else "NO"}", "vibration") { change { it.copy(vibration = !it.vibration) } },
+                            MenuOption("VELOCIDAD · ${options.speed}×", "speed") { change { it.copy(speed = nextSpeed(it.speed)) } },
+                            MenuOption("VOLVER", "back") { settings = false },
+                        ), requestFocusOnStart = true)
+                    }
                 }
             }
         }
@@ -243,50 +269,81 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
             Column(Modifier.fillMaxSize().background(GbaMenuSky).safeDrawingPadding()
                 .verticalScroll(rememberScrollState()).padding(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                GbaWindow {
-                    Column {
-                        Text("JUEGO LOCAL", style = gbaText())
-                        Text("GB, GBC, GBA y DS en pruebas. Elige una ROM o un ZIP con un solo juego. Guardado local, sin sala ni nube.", style = gbaText())
-                        if (random) {
-                            Text(when (preset) {
-                                RandomPreset.LEAGUE -> "Iniciales, encuentros y entrenadores. En GBA y DS también líderes temáticos, habilidades, movimientos, MT y objetos."
-                                RandomPreset.CHAOS -> "Iniciales, tipos, encuentros y entrenadores al azar. En GBA y DS también habilidades, evoluciones y tiendas compatibles."
-                                else -> "Iniciales y encuentros de fuerza similar. En GBA y DS cambian también los entrenadores, con evoluciones finales desde el nivel 40."
-                            }, style = gbaText())
-                            Text("Semilla", style = gbaText())
-                            GbaTextField(seed, { next ->
-                                if (next.isEmpty() || next.length <= 10 && next.toIntOrNull()?.let { it > 0 } == true) seed = next
-                            }, contentDescription = "Semilla", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                            if (!busy) ChallengePanel(preset, seed) {
-                                preset = it.preset
-                                seed = it.seed.toString()
-                                error = ""
+                val wide = Modifier.fillMaxWidth()
+                TabCard("NUEVA AVENTURA", Section.TORNEOS.color, wide) {
+                    Text("GB, GBC, GBA o DS. La misma ROM conserva su partida local.", style = gbaText())
+                    AdventureStyle.entries.forEach { option ->
+                        val active = option == style
+                        RoomAction(option.label, "style-${option.name}", {
+                            style = option
+                            advanced = option == AdventureStyle.CUSTOM
+                            error = ""
+                        }, wide.padding(top = 5.dp).semantics { selected = active },
+                            tone = if (active) Section.PREMIOS.color else androidx.compose.ui.graphics.Color.White,
+                            detail = if (active) "Elegida · ${option.summary}" else null, enabled = !busy)
+                    }
+                    if (style == AdventureStyle.CUSTOM) {
+                        RoomAction("AZAR · ${if (random) "SÍ" else "NO"}", "custom-random",
+                            { randomChoice = !randomChoice }, wide, checked = random, enabled = !busy)
+                        RoomAction("NUZLOCKE · ${if (rules) "SÍ" else "NO"}", "custom-rules",
+                            { rulesChoice = !rulesChoice }, wide, checked = rules, enabled = !busy)
+                    }
+                    if (rules) Text("Primer encuentro por zona. Retira a los debilitados. Anota las bajas en Pausa → Opciones. Reglas manuales.", style = gbaText())
+                    if (!busy) RoomAction("ELEGIR ROM", "menu-rom", {
+                        if (random && seed.isBlank()) {
+                            advanced = true
+                            error = "Escribe una semilla positiva."
+                        } else picker.launch(arrayOf("*/*"))
+                    }, wide.padding(top = 8.dp), tone = Section.TORNEOS.color,
+                        detail = "Archivo de juego o ZIP con una sola ROM")
+                }
+                if (error.isNotEmpty() || busy) GbaWindow {
+                    Text(if (busy) "Preparando el juego…" else error, Modifier.semantics {
+                        liveRegion = LiveRegionMode.Polite
+                    }, style = gbaText())
+                }
+                if (!busy) {
+                    RoomAction(if (advanced) "OCULTAR OPCIONES" else "OPCIONES AVANZADAS", "advanced-local",
+                        { advanced = !advanced }, wide)
+                    if (advanced && random) {
+                        GbaWindow {
+                            Column {
+                                RoomAction("PERFIL · ${preset.title.uppercase()}", "menu-preset", {
+                                    preset = localPresets[(localPresets.indexOf(preset) + 1) % localPresets.size]
+                                }, wide)
+                                Text(when (preset) {
+                                    RandomPreset.LEAGUE -> "Iniciales, encuentros y entrenadores. En GBA y DS también líderes temáticos, habilidades, movimientos, MT y objetos."
+                                    RandomPreset.CHAOS -> "Iniciales, tipos, encuentros y entrenadores al azar. En GBA y DS también habilidades, evoluciones y tiendas compatibles."
+                                    else -> "Iniciales y encuentros de fuerza similar. En GBA y DS cambian también los entrenadores, con evoluciones finales desde el nivel 40."
+                                }, style = gbaText())
+                                Text("Semilla", style = gbaText())
+                                GbaTextField(seed, { next ->
+                                    if (next.isEmpty() || next.length <= 10 && next.toIntOrNull()?.let { it > 0 } == true) seed = next
+                                }, contentDescription = "Semilla", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                if (!busy) ChallengePanel(preset, seed) {
+                                    preset = it.preset
+                                    seed = it.seed.toString()
+                                    error = ""
+                                }
                             }
                         }
                     }
-                }
-                if (error.isNotEmpty() || busy) GbaWindow {
-                    Text(if (busy) "Preparando el juego…" else error, style = gbaText())
-                }
-                if (!busy) MenuWindow(buildList {
-                    if (game != null) add(MenuOption("CONTINUAR · ${game.code.uppercase()}", "resume") { playing = true })
-                    if (!recent.isNullOrEmpty()) add(MenuOption("RECIENTES", "recent") { library = true })
-                    if (random) add(MenuOption("PERFIL · ${preset.title.uppercase()}", "preset") {
-                        preset = localPresets[(localPresets.indexOf(preset) + 1) % localPresets.size]
-                    })
-                    add(MenuOption(if (random) "MODO · RANDOM" else "MODO · ORIGINAL", "mode") { random = !random })
-                    add(MenuOption("ELEGIR ROM", "rom") {
-                        if (random && seed.isBlank()) error = "Escribe una semilla positiva."
-                        else picker.launch(arrayOf("*/*"))
-                    })
-                    add(MenuOption("3DS Y SWITCH", "consoles") { consoles = true })
-                    for (platform in listOf("gb", "gba", "nds")) {
-                        add(MenuOption("DISEÑO · ${platform.uppercase()}", platform) { controls = platform })
+                    key(advanced) {
+                        MenuWindow(buildList {
+                            if (game != null) add(MenuOption("CONTINUAR · ${game.code.uppercase()}", "resume") { playing = true })
+                            if (!recent.isNullOrEmpty()) add(MenuOption("RECIENTES", "recent") { library = true })
+                            add(MenuOption("3DS Y SWITCH", "consoles") { consoles = true })
+                            if (advanced) {
+                                for (platform in listOf("gb", "gba", "nds")) {
+                                    add(MenuOption("DISEÑO · ${platform.uppercase()}", platform) { controls = platform })
+                                }
+                                add(MenuOption("DIARIO EXTERNO", "diary") { diary = true })
+                                add(MenuOption("BIOS DS", "bios") { bios = true })
+                            }
+                            add(MenuOption("VOLVER", "back", exit))
+                        })
                     }
-                    add(MenuOption("DIARIO EXTERNO", "diary") { diary = true })
-                    add(MenuOption("BIOS DS", "bios") { bios = true })
-                    add(MenuOption("VOLVER", "back", exit))
-                }, requestFocusOnStart = true)
+                }
             }
         }
     }

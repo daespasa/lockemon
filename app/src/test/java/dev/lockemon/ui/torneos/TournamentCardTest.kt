@@ -19,6 +19,21 @@ import org.robolectric.annotation.Config
 @Config(sdk = [28])
 class TournamentCardTest {
     @get:Rule val compose = createComposeRule()
+    @Test fun tournamentRequiresReviewBeforeCreation() {
+        var calls = 0
+        compose.setContent {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                TournamentSetup("Liga", {}, "libre", {}, false, {}) { calls++ }
+            }
+        }
+        compose.onNodeWithTag("create").assertDoesNotExist()
+        compose.onNodeWithTag("review-cup").performScrollTo().performClick()
+        compose.onNodeWithTag("cancel").performScrollTo().performClick()
+        assertEquals(0, calls)
+        compose.onNodeWithTag("review-cup").performScrollTo().performClick()
+        compose.onNodeWithTag("create").performScrollTo().performClick()
+        assertEquals(1, calls)
+    }
     private val pending = TournamentMatch("m", "cup", 1, "pending", first = "Ana", second = "Luis")
     private var decision = ""
     private fun show(matches: List<TournamentMatch>, admin: Boolean = false, user: String = "Ana") {

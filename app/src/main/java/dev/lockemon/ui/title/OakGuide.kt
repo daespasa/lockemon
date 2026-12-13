@@ -16,7 +16,7 @@ import dev.lockemon.ui.theme.TrainerSprite
 
 enum class OakPath(val label: String, val action: String, val lessons: List<String>) {
     LOCAL("Jugar por mi cuenta", "ELEGIR AVENTURA", listOf(
-        "Elige el modo original para jugar sin cambios. No necesitas una cuenta.",
+        "Elige Clásica para jugar sin cambios. No necesitas una cuenta.",
         "Elige tu ROM, el archivo de tu juego. Guarda desde el menú del juego y vuelve con Continuar aventura."
     )),
     CREATE("Crear una sala", "CREAR SALA", listOf(

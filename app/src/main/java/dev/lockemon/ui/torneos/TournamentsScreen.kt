@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -42,15 +46,15 @@ internal fun TournamentsScreen(
 ) {
     val room = state.room.id
     var board by remember(room) { mutableStateOf<TournamentBoard?>(null) }
-    var name by remember(room) { mutableStateOf("") }
-    var format by remember(room) { mutableStateOf("libre") }
+    var name by rememberSaveable(room) { mutableStateOf("") }
+    var format by rememberSaveable(room) { mutableStateOf("libre") }
     var error by remember(room) { mutableStateOf<String?>(null) }
     var busy by remember(room) { mutableStateOf(false) }
     var arbitration by remember(room) { mutableStateOf<Pair<TournamentMatch, String>?>(null) }
     var playing by remember(room) { mutableStateOf<TournamentMatch?>(null) }
     val scope = rememberCoroutineScope()
     val color = Section.TORNEOS.color
-    var creating by remember(room) { mutableStateOf(false) }
+    var creating by rememberSaveable(room) { mutableStateOf(false) }
     var revision by remember(room) { mutableIntStateOf(0) }
     var loadError by remember(room) { mutableStateOf<String?>(null) }
     fun act(operation: suspend () -> Unit) {
@@ -147,20 +151,14 @@ internal fun TournamentsScreen(
         }
         if (onCopyTeam != null) TournamentAction("COPIAR EQUIPO SHOWDOWN", color, onCopyTeam)
         if (admin && !creating) TournamentAction("NUEVO TORNEO", color) { creating = true }
-        if (admin && creating) TabCard("NUEVO TORNEO", color, Modifier.fillMaxWidth()) {
-            GbaTextField(value = name, onValueChange = { name = it.take(80) }, placeholder = "Nombre", contentDescription = "Nombre del torneo")
-            RoomAction(formats.getValue(format), "format", {
-                val choices = formats.keys.toList()
-                format = choices[(choices.indexOf(format) + 1) % choices.size]
-            }, Modifier.fillMaxWidth(), detail = "Pulsa para cambiar las reglas")
-            RoomAction("CREAR TORNEO", "create", {
-                act {
-                    repository.create(room, name.trim(), format)
-                    name = ""
-                    creating = false
-                }
-            }, Modifier.fillMaxWidth(), tone = color, enabled = !busy && name.isNotBlank())
-            RoomAction("CANCELAR", "cancel", { creating = false }, Modifier.fillMaxWidth(), enabled = !busy)
+        if (admin && creating) TournamentSetup(name, { name = it }, format, { format = it },
+            busy, { creating = false }) {
+            act {
+                repository.create(room, name.trim(), format)
+                name = ""
+                format = "libre"
+                creating = false
+            }
         }
     }
 }
@@ -168,4 +166,47 @@ internal fun TournamentsScreen(
 @Composable
 private fun TournamentAction(label: String, color: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
     RoomAction(label, "tournament-$label", onClick, Modifier.fillMaxWidth(), tone = color)
+}
+
+@Composable
+internal fun TournamentSetup(
+    name: String, rename: (String) -> Unit, format: String, select: (String) -> Unit,
+    busy: Boolean, cancel: () -> Unit, create: () -> Unit,
+) {
+    var review by rememberSaveable { mutableStateOf(false) }
+    fun back() {
+        if (!busy) {
+            if (review) review = false else cancel()
+        }
+    }
+    BackHandler { back() }
+    val wide = Modifier.fillMaxWidth()
+    val color = Section.TORNEOS.color
+    TabCard(if (review) "2 DE 2 · CONFIRMAR" else "1 DE 2 · NUEVO TORNEO", color, wide) {
+        if (review) {
+            Text(name.trim(), style = gbaText())
+            Text(formats.getValue(format), style = gbaText())
+            Text("Al crear el torneo se abrirá la inscripción en tu sala. Después podrás sortear los cruces.", style = gbaText())
+            RoomAction("CREAR TORNEO", "create", create, wide, tone = color, enabled = !busy && name.isNotBlank())
+        } else {
+            GbaTextField(value = name, onValueChange = { rename(it.take(80)) },
+                placeholder = "Nombre", contentDescription = "Nombre del torneo")
+            formats.forEach { (id, label) ->
+                val active = format == id
+                val hint = when (id) {
+                    "level_cap" -> "Acordad el nivel máximo antes del primer combate"
+                    "no_legendaries" -> "Prepara un equipo sin legendarios"
+                    else -> "Empieza con las reglas de tu sala"
+                }
+                RoomAction(label, "format-$id", { select(id) }, wide.padding(vertical = 3.dp).semantics {
+                    selected = active
+                }, tone = if (active) Section.PREMIOS.color else androidx.compose.ui.graphics.Color.White,
+                    detail = if (active) "Elegido · $hint" else null, enabled = !busy)
+            }
+            RoomAction("REVISAR TORNEO", "review-cup", { review = true }, wide, tone = color,
+                enabled = !busy && name.isNotBlank())
+        }
+        RoomAction(if (review) "EDITAR" else "CANCELAR", "cancel", ::back,
+            wide.padding(top = 6.dp), enabled = !busy)
+    }
 }

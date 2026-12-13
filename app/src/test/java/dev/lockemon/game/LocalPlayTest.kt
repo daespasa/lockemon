@@ -224,7 +224,12 @@ class LocalPlayTest {
     @Test fun localModeOpensBothEditorsAndReturnsWithoutLogin() {
         var exited = false
         compose.setContent { LocalPlay({}, { exited = true }) }
-        compose.onNodeWithTag("menu-mode").performClick()
+        compose.onNodeWithTag("menu-gb").assertDoesNotExist()
+        compose.onNodeWithTag("style-NUZLOCKE").performScrollTo().performClick()
+        compose.onNodeWithText("Reglas manuales", substring = true).assertExists()
+        compose.onNodeWithTag("style-RANDOM").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Semilla").assertDoesNotExist()
+        compose.onNodeWithTag("advanced-local").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Semilla").assertExists()
         compose.onNodeWithTag("menu-preset").performScrollTo().performClick()
         compose.onNodeWithText("PERFIL · COMPLETO").assertExists()
