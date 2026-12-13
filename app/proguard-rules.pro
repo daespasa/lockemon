@@ -18,3 +18,5 @@
 -dontwarn com.google.errorprone.annotations.CheckReturnValue
 -dontwarn com.google.errorprone.annotations.Immutable
 -dontwarn com.google.errorprone.annotations.RestrictedApi
+-keep class dev.lockemon.game.SwitchService { native <methods>; }
+-keep class dev.lockemon.game.SwitchGraphics { native <methods>; }

@@ -23,7 +23,9 @@ internal data class ConsoleDocument(
 }
 
 // Inspect only public container metadata. Never allocate according to the payload size.
-internal fun inspectConsole(uri: String, name: String, size: Long?, source: InputStream): ConsoleDocument {
+internal fun inspectConsole(uri: String, name: String, size: Long?, source: InputStream,
+    allowNro: Boolean = false,
+): ConsoleDocument {
     val ext = name.substringAfterLast('.').lowercase()
     val input = DataInputStream(source)
     fun read(count: Int) = ByteBuffer.wrap(ByteArray(count).also { input.readFully(it) }).order(ByteOrder.LITTLE_ENDIAN)
@@ -46,6 +48,11 @@ internal fun inspectConsole(uri: String, name: String, size: Long?, source: Inpu
         }
     }
     when (ext) {
+        "nro" -> {
+            require(allowNro)
+            readNro(input, size)
+            return ConsoleDocument(uri, name, "Switch", "Homebrew", null)
+        }
         "cia" -> {
             val header = read(32)
             fun aligned(index: Int): Int {

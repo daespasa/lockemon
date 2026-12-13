@@ -27,6 +27,8 @@ import kotlinx.serialization.json.Json
 
 private const val READ = Intent.FLAG_GRANT_READ_URI_PERMISSION
 
+private val canRunNro get() = dev.lockemon.BuildConfig.SWITCH_PREVIEW && android.os.Build.SUPPORTED_ABIS.firstOrNull() == "arm64-v8a"
+
 internal fun Context.inspect(uri: Uri): ConsoleDocument {
     require(uri.scheme == "content" && !uri.authority.isNullOrBlank() && uri.authority != "$packageName.roms")
     val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
@@ -36,7 +38,7 @@ internal fun Context.inspect(uri: Uri): ConsoleDocument {
         require(name.length in 1..255 && name.none { c -> c.isISOControl() || c in '\u202a'..'\u202e' })
         name to if (it.isNull(1)) null else it.getLong(1).takeIf { n -> n >= 0 }
     }
-    return requireNotNull(contentResolver.openInputStream(uri)).use { inspectConsole(uri.toString(), name, size, it) }
+    return requireNotNull(contentResolver.openInputStream(uri)).use { inspectConsole(uri.toString(), name, size, it, allowNro = canRunNro) }
 }
 
 @Composable
@@ -58,6 +60,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val current = documents.find { it.uri == selected }
+    var output by remember(current) { mutableStateOf("") }
     val uri = current?.let { Uri.parse(it.uri) }
     var destination by remember(current) { mutableStateOf(current?.let { prefs.getString(it.platform, null) }) }
     fun save(items: List<ConsoleDocument>) {
@@ -127,6 +130,25 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
     key(current) {
         Column(Modifier.fillMaxSize().background(GbaMenuSky).safeDrawingPadding()
             .verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (canRunNro && (current == null || current.extension == "nro")) {
+                TabCard("SWITCH · LABORATORIO", Section.TORNEOS.color, Modifier.fillMaxWidth()) {
+                    Text("NRO de consola hasta 192 KiB, sin recursos adjuntos. Aún sin juegos comerciales ni gráficos.", style = gbaText())
+                    Text(current?.name ?: "Prueba de CPU · 3 + 2 + 1", style = gbaText())
+                    RoomAction(if (current == null) "PROBAR SWITCH" else "EJECUTAR NRO", "run-nro", {
+                        output = ""
+                        perform("No se pudo leer o ejecutar el NRO. Comprueba el archivo.") {
+                            val image = if (current == null) switchDemo() else withContext(Dispatchers.IO) {
+                                require(current.matchesLink(context.inspect(requireNotNull(uri))))
+                                requireNotNull(context.contentResolver.openInputStream(uri)).use { readNro(it, null) }
+                            }
+                            output = context.runSwitch(image, diagnostic = current == null)
+                        }
+                    }, Modifier.fillMaxWidth(), enabled = !busy)
+                    if (output.isNotEmpty()) Text(output, Modifier.semantics {
+                        liveRegion = LiveRegionMode.Polite
+                    }, style = gbaText())
+                }
+            }
             if (current == null || uri == null) {
                 TabCard("3DS Y SWITCH", Section.TORNEOS.color, Modifier.fillMaxWidth()) {
                     Text("3DS en Lockemon está en pruebas en ARM64 con OpenGL ES 3.2. También puedes usar otra app para 3DS y Switch.", style = gbaText())
@@ -179,7 +201,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                 TabCard("${current.platform} · ${current.kind}", Section.TORNEOS.color, Modifier.fillMaxWidth()) {
                     Text(current.name, style = gbaText())
                     if (current.extension == "cia") Text("Puede requerir instalación en el emulador.", style = gbaText())
-                    if (current.extension == "nsz") Text("Paquete comprimido. Comprueba si tu emulador admite NSZ.", style = gbaText())
+                    if (current.extension == "nsz") Text("NSZ comprimido. Lockemon no lo ejecuta. Comprueba si tu emulador admite NSZ.", style = gbaText())
                     if (pkg != null) Text(pkg, style = gbaText())
                     Text(when {
                         pkg == null -> "Para jugar fuera de Lockemon, elige una app instalada."
@@ -214,7 +236,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                     RoomAction("RANDOM SWITCH", "galar", { galar = true }, Modifier.fillMaxWidth(),
                         detail = "Solo Espada y Escudo", enabled = !busy)
                 }
-                if (current.kind !in listOf("Actualización", "DLC")) {
+                if (current.kind !in listOf("Actualización", "DLC", "Homebrew")) {
                     RoomAction("DIARIO Y SORTEO", "diary", { diary = true }, Modifier.fillMaxWidth(), enabled = !busy)
                 }
                 RoomAction("DESVINCULAR", "forget", {

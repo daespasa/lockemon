@@ -678,3 +678,41 @@ Siguiente paso. Probar en Android ARM64 la instalación en el emulador externo, 
 - La beta 7, código 18, seguía fallando. Al no leer la versión del archivo transferible, Citra invalidaba también el precompilado. La beta 8 de prueba mantiene el fichero que requiere el constructor y desactiva la reutilización en disco con `citra_use_hw_shader_cache=disabled`. Conserva la aceleración gráfica. Claude revisó el cambio final y se excluyeron los temporales de Kotlin. Con el código 19 el registro del proceso mostró dos arranques de cada programa sin los errores de caché. Se reabrió la partida de Zafiro Alfa de la beta 6 tras ambas actualizaciones. SurfaceFlinger registró unas 60 presentaciones por segundo en una muestra de 63 fotogramas en el camión, sin medir velocidad sostenida del juego.
 - `./gradlew --offline --max-workers=1 -Plockemon3dsPreview=true :app:lintRelease :app:assembleRelease :app:testDebugUnitTest` pasó en las dos compilaciones. En la final pasaron 342 de 348, seis opcionales omitidas, incluidas las nueve pruebas de 3DS entre las superadas. Lint dio cero errores y tres avisos previos. `bash tools/check-android-apk.sh app/build/outputs/apk/release/app-release.apk` pasó. APK experimental firmado 0.2.9-beta.8-3ds código 19, 57 958 908 bytes, SHA-256 `3341db90d3ca81fb304affce6550946a2347173beec11371bb76b77231c462ef`. Certificado igual al de beta 6. Instalado mediante `adb install -r` y verificado en Android.
 - La beta pública sigue en código 16. Para actualizar estos dispositivos usar código 20 o superior. Siguiente paso antes de ampliar la distribución, comprobar persistencia en Ultraluna, audio audible y otro móvil con GPU Adreno, preparar fuentes y actualizar la web al publicar.
+
+## Switch · laboratorio ARM64 del 13 de diciembre de 2026
+
+[Especificación](superpowers/specs/2026-12-13-switch-integrada.md) y
+[decisión de aislamiento](adr/2026-12-13-switch-nro.md). Beta 9 local, código 20, en
+`feat/editor-emulador-y-generaciones`. Compilación con `bash tools/switch/build.sh`
+y `-PlockemonSwitchPreview=true`. La beta 5 pública sigue intacta.
+
+El cargador NRO de consola usa Unicorn 2.1.4 con memoria e instrucciones acotadas.
+Solo implementa OutputDebugString y ExitProcess. Los NSZ locales de Espada (juego y
+actualización) tienen NCZ comprimido sin cabecera NCA en claro. Se inspeccionaron los
+contenedores, sin abrir tickets ni importar claves. No se arrancó Espada.
+
+Dos revisiones estáticas de Claude dieron seis hallazgos. Se sustituyó Messenger por
+Binder acotado sin hilos propios, se restringió NRO a la beta y a la ABI primaria ARM64,
+se corrigió el salto a cero y se separó la prueba de Vulkan de la ejecución de CPU.
+El límite de la espera de la señal es un segundo. La limpieza del controlador aún puede
+esperar si la GPU deja de responder.
+
+En CPH2797 con Android 17, instalación firmada mediante `adb install -r` sobre la
+beta anterior. La prueba integrada imprimió 6 y la cola gráfica de Vulkan 1.3 respondió
+en el proceso de Lockemon. El NRO compilado desde `tools/switch/sample.S` y vinculado
+desde Descargas imprimió «Hola desde ARM64» antes y después de actualizar. Los dos
+documentos 3DS seguían en la lista. No se repitió una sesión de juego 3DS.
+
+`bash tools/switch/build.sh --test` pasó siete comprobaciones. El APK pasó
+`bash tools/check-android-apk.sh`, se compararon las dos bibliotecas nuevas con
+la compilación y se verificó la alineación ELF a 16 KiB mediante `readelf -lW`.
+SHA-256 local `405bb012ca2973431ee7002a3a7427e5d67d4d0c3a5637f13dbab615e817c7fa`.
+
+Siguiente entrega: probar una aplicación homebrew gráfica con servicios de Horizon
+y transporte de imágenes al renderizador anfitrión. Faltan también entrada, audio
+y guardado para juegos de Switch. Antes de publicar, resolver licencias y fuentes
+del núcleo y verificar un título compatible en dispositivo. El laboratorio sigue local.
+
+Verificación final con `./gradlew --offline -PlockemonSwitchPreview=true :app:assembleRelease :app:testDebugUnitTest :app:lintRelease` y muestras locales de 3DS.
+Compilación correcta, 345 pruebas superadas, seis omitidas y cero fallos. Lint indicó
+cero errores y tres avisos previos. La prueba de Binder fue manual en el dispositivo.

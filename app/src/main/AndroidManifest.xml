@@ -28,6 +28,11 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="Lockemon"
         android:theme="@style/Theme.Lockemon">
+        <service android:name=".game.SwitchService"
+            android:enabled="${switchEnabled}"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":switch" />
         <activity
             android:name=".game.ThreeDsActivity"
             android:exported="false"

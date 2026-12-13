@@ -22,14 +22,25 @@ android {
     namespace = "dev.lockemon"
     compileSdk = 35
 
+    val switchPreview = providers.gradleProperty("lockemonSwitchPreview").orNull == "true"
+    if (switchPreview) {
+        val libs = layout.buildDirectory.dir("switchLibs").get().asFile
+        check(listOf("nro", "graphics").all { libs.resolve("arm64-v8a/liblockemon_${it}.so").isFile }) { "Run bash tools/switch/build.sh first" }
+        sourceSets["main"].jniLibs.srcDir(libs)
+    }
     defaultConfig {
+        buildConfigField("boolean", "SWITCH_PREVIEW", switchPreview.toString())
+        manifestPlaceholders["switchEnabled"] = switchPreview
         applicationId = "dev.lockemon"
         ndk.abiFilters += listOf("arm64-v8a", "x86_64")
         minSdk = 26
         targetSdk = 35
         versionCode = 16
         versionName = "0.2.9-beta.5"
-        if (providers.gradleProperty("lockemon3dsPreview").orNull == "true") {
+        if (switchPreview) {
+            versionCode = 20
+            versionName = "0.2.9-beta.9-switch"
+        } else if (providers.gradleProperty("lockemon3dsPreview").orNull == "true") {
             versionCode = 19
             versionName = "0.2.9-beta.8-3ds"
         }
@@ -54,7 +65,7 @@ android {
 
     testOptions.unitTests.isIncludeAndroidResources = true
 
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 
 // Both measurement targets exercise the same offline room. Production stays on the server-backed flow.
