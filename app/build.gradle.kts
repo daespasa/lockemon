@@ -29,6 +29,10 @@ android {
         targetSdk = 35
         versionCode = 16
         versionName = "0.2.9-beta.5"
+        if (providers.gradleProperty("lockemon3dsPreview").orNull == "true") {
+            versionCode = 17
+            versionName = "0.2.9-beta.6-3ds"
+        }
     }
 
     // Release key lives outside the repo; its LOCKEMON_* values come from ~/.gradle/gradle.properties.

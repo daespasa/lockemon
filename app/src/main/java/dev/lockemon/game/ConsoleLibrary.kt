@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import dev.lockemon.ui.ajustes.EmulatorPicker
+import dev.lockemon.data.LocalGameOptions
 import dev.lockemon.ui.gba.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.encodeToString
@@ -26,7 +27,7 @@ import kotlinx.serialization.json.Json
 
 private const val READ = Intent.FLAG_GRANT_READ_URI_PERMISSION
 
-private fun Context.inspect(uri: Uri): ConsoleDocument {
+internal fun Context.inspect(uri: Uri): ConsoleDocument {
     require(uri.scheme == "content" && !uri.authority.isNullOrBlank() && uri.authority != "$packageName.roms")
     val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
     val (name, size) = requireNotNull(contentResolver.query(uri, columns, null, null, null)).use {
@@ -41,6 +42,7 @@ private fun Context.inspect(uri: Uri): ConsoleDocument {
 @Composable
 internal fun ConsoleLibrary(exit: () -> Unit) {
     val context = LocalContext.current.applicationContext
+    val options = LocalGameOptions.current
     val prefs = remember { context.getSharedPreferences("console_documents", Context.MODE_PRIVATE) }
     val bridge = remember { ExternalEmulators(context) }
     val scope = rememberCoroutineScope()
@@ -75,6 +77,15 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                 error = message
             } finally {
                 busy = false
+            }
+        }
+    }
+    val player = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_CANCELED) {
+            error = if (clearCitraImage(context.cacheDir)) {
+                "3DS se cerró inesperadamente. Puedes probar con un emulador externo."
+            } else {
+                "3DS se cerró y no pudo borrar la copia temporal. Limpia solo la caché de Lockemon."
             }
         }
     }
@@ -118,7 +129,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
             .verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (current == null || uri == null) {
                 TabCard("3DS Y SWITCH", Section.TORNEOS.color, Modifier.fillMaxWidth()) {
-                    Text("Vincula sin copiar. Juega y guarda en tu emulador Android. El diario y sus sorteos se quedan aquí.", style = gbaText())
+                    Text("3DS en Lockemon está en pruebas en ARM64 con OpenGL ES 3.2. También puedes usar otra app para 3DS y Switch.", style = gbaText())
                     Text("3DS · CIA, 3DS, CCI, CXI\nSwitch · NSP, NSZ, XCI", style = gbaText())
                 }
                 RoomAction("VINCULAR ARCHIVO", "link", { picker.launch(arrayOf("*/*")) },
@@ -147,13 +158,31 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                         resolving = false
                     }
                 }
+                if (current.playable3ds) {
+                    val compatible = remember { context.canRunCitra() }
+                    TabCard("3DS · EN PRUEBAS", Section.TORNEOS.color, Modifier.fillMaxWidth()) {
+                        Text(if (compatible) "Usa tu copia sin cifrar. Se prepara una imagen temporal. Guarda dentro del juego antes de salir. La partida queda en este móvil."
+                            else "Para jugar dentro de Lockemon necesitas ARM64 y OpenGL ES 3.2. Puedes elegir otro emulador abajo.", style = gbaText())
+                        if (compatible) RoomAction("JUGAR EN LOCKEMON", "play-3ds", {
+                            perform("No se pudo abrir la copia. Vuelve a vincular el juego.") {
+                                require(current.matchesLink(withContext(Dispatchers.IO) { context.inspect(uri) }))
+                                player.launch(Intent(context, ThreeDsActivity::class.java).apply {
+                                    data = uri
+                                    putExtra("extension", current.extension)
+                                    putExtra("sound", options.sound)
+                                    putExtra("vibration", options.vibration)
+                                })
+                            }
+                        }, Modifier.fillMaxWidth(), enabled = !busy)
+                    }
+                }
                 TabCard("${current.platform} · ${current.kind}", Section.TORNEOS.color, Modifier.fillMaxWidth()) {
                     Text(current.name, style = gbaText())
                     if (current.extension == "cia") Text("Puede requerir instalación en el emulador.", style = gbaText())
                     if (current.extension == "nsz") Text("Paquete comprimido. Comprueba si tu emulador admite NSZ.", style = gbaText())
                     if (pkg != null) Text(pkg, style = gbaText())
                     Text(when {
-                        pkg == null -> "Elige un emulador instalado para ${current.platform}."
+                        pkg == null -> "Para jugar fuera de Lockemon, elige una app instalada."
                         resolving -> "Buscando emulador…"
                         target == null -> "Destino no disponible. Elige otra app."
                         target?.opensRom == true -> "Al abrir, esta app recibirá acceso de lectura al archivo."

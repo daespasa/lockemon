@@ -71,3 +71,15 @@ for abi in arm64-v8a x86_64; do
     done
 done
 echo "mGBA and melonDS DS cores verified and installed"
+
+# libretro/citra a0483e9abe8134ae6b290cdca7d49cb77689f05b, GLES 3.2.
+# The x86_64 nightly has 4 KiB LOAD alignment. Never ship it.
+citra="$destination/arm64-v8a/libcitra_libretro_android.so"
+pin=2ecbe27547014b8372577054adbb888a9aac07c7dbbb5e836678be2d7f55032b
+if ! verify arm64-v8a "$citra" "$pin"; then
+    curl -fsSL --retry 3 https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/citra_libretro_android.so.zip -o "$tmp/citra.zip"
+    unzip -p "$tmp/citra.zip" citra_libretro_android.so > "$tmp/citra.so"
+    verify arm64-v8a "$tmp/citra.so" "$pin" || { echo "Invalid Citra binary" >&2; exit 1; }
+    install -Dm755 "$tmp/citra.so" "$citra"
+fi
+echo "Citra verified for ARM64"

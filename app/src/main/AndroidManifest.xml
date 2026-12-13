@@ -28,6 +28,12 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="Lockemon"
         android:theme="@style/Theme.Lockemon">
+        <activity
+            android:name=".game.ThreeDsActivity"
+            android:exported="false"
+            android:process=":citra"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|uiMode|keyboard|navigation|screenLayout|density|fontScale|locale|layoutDirection" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.roms"

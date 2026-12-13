@@ -54,11 +54,11 @@ private val start = NdsControl("START", "Start", KeyEvent.KEYCODE_BUTTON_START)
 private val speed = NdsControl("▶▶", "Cambiar velocidad", -1)
 private val pause = NdsControl("Ⅱ", "Pausa", -2)
 
-internal fun ndsLayout(width: Float, height: Float): NdsLayout {
+internal fun ndsLayout(width: Float, height: Float, ratio: Float = 2f / 3): NdsLayout {
     val wide = width >= height && width >= 432
     val scale = minOf(1f, width / 272f, height / (if (wide) 176f else 250f))
-    if (scale <= 0f) return ndsLayoutAtSize(272f, 250f, false).scaled(0f)
-    val layout = ndsLayoutAtSize(width / scale, height / scale, wide)
+    if (scale <= 0f) return ndsLayoutAtSize(272f, 250f, false, ratio).scaled(0f)
+    val layout = ndsLayoutAtSize(width / scale, height / scale, wide, ratio)
     return if (scale == 1f) layout else layout.scaled(scale)
 }
 
@@ -67,12 +67,12 @@ private fun NdsLayout.scaled(scale: Float): NdsLayout {
     return NdsLayout(screen.scaled(), controls.mapValues { (_, rect) -> rect.scaled() })
 }
 
-private fun ndsLayoutAtSize(width: Float, height: Float, wide: Boolean): NdsLayout {
+private fun ndsLayoutAtSize(width: Float, height: Float, wide: Boolean, ratio: Float): NdsLayout {
     val target = 44f
     val availableWidth = (width - if (wide) 288 else 16).coerceAtLeast(0f)
     val availableHeight = (height - if (wide) 12 else 190).coerceAtLeast(0f)
-    val screenWidth = minOf(availableWidth, availableHeight * 2f / 3)
-    val screenHeight = screenWidth * 1.5f
+    val screenWidth = minOf(availableWidth, availableHeight * ratio)
+    val screenHeight = screenWidth / ratio
     val screenLeft = (width - screenWidth) / 2
     val screenTop = if (wide) (height - screenHeight) / 2 else maxOf(0f, (height - screenHeight - 190) / 2)
     val screen = Rect(screenLeft, screenTop, screenLeft + screenWidth, screenTop + screenHeight)
@@ -122,16 +122,16 @@ internal fun ndsKeysAt(layout: NdsLayout, point: Offset): Set<Int> {
 }
 
 // LibretroDroid 0.13.2 accepts [0,1] and converts to the signed libretro coordinates itself.
-internal fun ndsPointer(x: Float, y: Float, width: Float, height: Float): Offset? =
-    if (width > 0 && height > 0 && x in 0f..<width && y in height / 2..<height) Offset(x / width, y / height) else null
+internal fun ndsPointer(x: Float, y: Float, width: Float, height: Float, inset: Float = 0f): Offset? =
+    if (width > 0 && height > 0 && x in (width * inset)..<(width * (1f - inset)) && y in height / 2..<height) Offset(x / width, y / height) else null
 
-internal fun GLRetroView.installNdsTouch() {
+internal fun GLRetroView.installNdsTouch(inset: Float = 0f) {
     var pointer = -1
     setOnTouchListener { view, event ->
         if (event.actionMasked == MotionEvent.ACTION_DOWN ||
             (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && pointer == -1)) {
             val index = event.actionIndex
-            pointer = if (ndsPointer(event.getX(index), event.getY(index), view.width.toFloat(), view.height.toFloat()) != null)
+            pointer = if (ndsPointer(event.getX(index), event.getY(index), view.width.toFloat(), view.height.toFloat(), inset) != null)
                 event.getPointerId(index) else -1
         }
         val released = event.actionMasked == MotionEvent.ACTION_CANCEL || event.actionMasked == MotionEvent.ACTION_UP ||
@@ -139,7 +139,7 @@ internal fun GLRetroView.installNdsTouch() {
         if (released) pointer = -1
         if (event.actionMasked == MotionEvent.ACTION_UP) view.performClick()
         val index = event.findPointerIndex(pointer)
-        val p = if (index >= 0) ndsPointer(event.getX(index), event.getY(index), view.width.toFloat(), view.height.toFloat()) else null
+        val p = if (index >= 0) ndsPointer(event.getX(index), event.getY(index), view.width.toFloat(), view.height.toFloat(), inset) else null
         sendMotionEvent(GLRetroView.MOTION_SOURCE_POINTER, p?.x ?: -1f, p?.y ?: -1f)
         true
     }
@@ -147,7 +147,8 @@ internal fun GLRetroView.installNdsTouch() {
 
 @Composable
 internal fun NdsConsoleShell(
-    onKey: (Int, Boolean) -> Unit, onMenu: () -> Unit, onSpeed: () -> Unit, screen: @Composable () -> Unit,
+    onKey: (Int, Boolean) -> Unit, onMenu: () -> Unit, onSpeed: () -> Unit,
+    circlePad: Boolean? = null, screen: @Composable () -> Unit,
 ) {
     val send by rememberUpdatedState(onKey)
     val view = LocalView.current
@@ -157,7 +158,7 @@ internal fun NdsConsoleShell(
     var pressed by remember { mutableStateOf(emptySet<Int>()) }
     val density = LocalDensity.current.density
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF0C3B3A)).safeDrawingPadding()) {
-        val layout = ndsLayout(maxWidth.value, maxHeight.value)
+        val layout = ndsLayout(maxWidth.value, maxHeight.value, if (circlePad == null) 2f / 3 else 5f / 6)
         fun Modifier.place(rect: Rect) = offset(rect.left.dp, rect.top.dp).size(rect.width.dp, rect.height.dp)
         Canvas(Modifier.fillMaxSize().pointerInput(layout, density) {
             var held = emptySet<Int>()
@@ -189,8 +190,9 @@ internal fun NdsConsoleShell(
             val base = Modifier.place(rect).background(
                 if (control.key in pressed) Color(0xFF070D0C) else Color(0xFF1C2A28), RoundedCornerShape(8.dp),
             )
+            val mode = if (circlePad == true) "Circle Pad" else "Cruceta"
             val input = when (control) {
-                speed -> Modifier.clickable(role = Role.Button, onClickLabel = control.description, onClick = onSpeed)
+                speed -> Modifier.clickable(role = Role.Button, onClickLabel = if (circlePad == null) control.description else "Cambiar tipo de control", onClick = onSpeed)
                 pause -> Modifier.clickable(role = Role.Button, onClickLabel = control.description, onClick = onMenu)
                 else -> Modifier.semantics {
                     role = Role.Button
@@ -208,9 +210,15 @@ internal fun NdsConsoleShell(
                 }
             }
             Box(base.then(input).semantics {
-                contentDescription = if (control == speed) "Velocidad ${options.speed}×" else control.description
+                contentDescription = if (control == speed && circlePad != null) mode else if (control == speed) "Velocidad ${options.speed}×" else control.description
             }, contentAlignment = Alignment.Center) {
-                Text(if (control == speed && options.speed > 1) "${options.speed}×" else control.label, style = gbaText(), color = Color(0xFFF8F8F0))
+                val label = when {
+                    control != speed -> control.label
+                    circlePad != null -> if (circlePad) "◎" else "+"
+                    options.speed > 1 -> "${options.speed}×"
+                    else -> control.label
+                }
+                Text(label, style = gbaText(), color = Color(0xFFF8F8F0))
             }
         }
     }
