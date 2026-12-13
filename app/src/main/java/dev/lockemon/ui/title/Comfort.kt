@@ -12,12 +12,12 @@ import dev.lockemon.data.*
 import dev.lockemon.ui.gba.*
 
 @Composable
-internal fun Comfort(change: ((GameOptions) -> GameOptions) -> Unit, firstAction: Modifier) {
+internal fun Comfort(change: ((GameOptions) -> GameOptions) -> Unit, modifier: Modifier) {
     val options = LocalGameOptions.current
     val wide = Modifier.fillMaxWidth()
     TabCard("LECTURA Y CONTROLES", Section.TORNEOS.color, wide) {
         Text("Vista previa · Tu aventura empieza aquí.", style = gbaText())
-        ComfortSwitch("Letra grande", "large", options.largeText, firstAction) { change { it.copy(largeText = !it.largeText) } }
+        ComfortSwitch("Letra grande", "large", options.largeText, modifier) { change { it.copy(largeText = !it.largeText) } }
         ComfortSwitch("Letra sencilla", "plain", options.plainText) { change { it.copy(plainText = !it.plainText) } }
         ComfortSwitch("Alto contraste", "contrast", options.contrast) { change { it.copy(contrast = !it.contrast) } }
         ComfortSwitch("Reducir movimiento", "motion", options.reduceMotion) { change { it.copy(reduceMotion = !it.reduceMotion) } }
