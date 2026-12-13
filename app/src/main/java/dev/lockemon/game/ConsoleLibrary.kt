@@ -27,6 +27,7 @@ import kotlinx.serialization.json.Json
 
 private const val READ = Intent.FLAG_GRANT_READ_URI_PERMISSION
 
+private const val threeDsPreview = dev.lockemon.BuildConfig.THREE_DS_PREVIEW
 private val canRunNro get() = dev.lockemon.BuildConfig.SWITCH_PREVIEW && android.os.Build.SUPPORTED_ABIS.firstOrNull() == "arm64-v8a"
 
 internal fun Context.inspect(uri: Uri): ConsoleDocument {
@@ -151,7 +152,8 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
             }
             if (current == null || uri == null) {
                 TabCard("3DS Y SWITCH", Section.TORNEOS.color, Modifier.fillMaxWidth()) {
-                    Text("3DS en Lockemon está en pruebas en ARM64 con OpenGL ES 3.2. También puedes usar otra app para 3DS y Switch.", style = gbaText())
+                    Text(if (threeDsPreview) "3DS en Lockemon está en pruebas en ARM64 con OpenGL ES 3.2. También puedes usar otra app para 3DS y Switch."
+                        else "Para jugar a 3DS o Switch, vincula tu archivo y elige un emulador externo.", style = gbaText())
                     Text("3DS · CIA, 3DS, CCI, CXI\nSwitch · NSP, NSZ, XCI", style = gbaText())
                 }
                 RoomAction("VINCULAR ARCHIVO", "link", { picker.launch(arrayOf("*/*")) },
@@ -181,7 +183,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                         resolving = false
                     }
                 }
-                if (current.playable3ds) {
+                if (threeDsPreview && current.playable3ds) {
                     val compatible = remember { context.canRunCitra() }
                     TabCard("3DS · EN PRUEBAS", Section.TORNEOS.color, Modifier.fillMaxWidth()) {
                         Text(if (compatible) "Usa tu copia sin cifrar. Se prepara una imagen temporal. Guarda dentro del juego antes de salir. La partida queda en este móvil."
@@ -264,5 +266,6 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
 @Composable
 private fun ConsoleHelp() {
     dev.lockemon.ui.title.OakHelp("consoles", "¿PUEDO JUGAR AQUÍ?",
-        "Para 3DS necesitas un móvil ARM64 compatible y una copia sin cifrar. Para los juegos comerciales de Switch elige un emulador externo.")
+        if (threeDsPreview) "Para 3DS necesitas un móvil ARM64 compatible y una copia sin cifrar. Para los juegos comerciales de Switch elige un emulador externo."
+        else "Para 3DS y Switch necesitas un emulador externo compatible. Puedes seleccionarlo al vincular el archivo.")
 }

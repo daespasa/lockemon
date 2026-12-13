@@ -7,6 +7,10 @@
 # on purpose. To update the pins: download each zip, unzip the .so, inspect it, run
 # `sha256sum` on it, replace the hashes below and the date above, and re-run this script.
 set -euo pipefail
+case ${LOCKEMON_PREVIEW:-public} in
+    public|3ds|switch) ;;
+    *) echo "Unknown LOCKEMON_PREVIEW. Use public, 3ds or switch." >&2; exit 2 ;;
+esac
 
 declare -A SHA256=(
     [arm64-v8a]=a1ff030b245016dea59a8cb56d56d7810491af07bc11a1b20ac4dce2908194be
@@ -71,6 +75,8 @@ for abi in arm64-v8a x86_64; do
     done
 done
 echo "mGBA and melonDS DS cores verified and installed"
+
+[[ ${LOCKEMON_PREVIEW:-public} != public ]] || exit 0
 
 # libretro/citra a0483e9abe8134ae6b290cdca7d49cb77689f05b, GLES 3.2.
 # The x86_64 nightly has 4 KiB LOAD alignment. Never ship it.

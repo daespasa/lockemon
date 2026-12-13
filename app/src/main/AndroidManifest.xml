@@ -35,6 +35,7 @@
             android:process=":switch" />
         <activity
             android:name=".game.ThreeDsActivity"
+            android:enabled="${threeDsEnabled}"
             android:exported="false"
             android:process=":citra"
             android:launchMode="singleTop"

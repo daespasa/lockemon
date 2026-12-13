@@ -14,6 +14,7 @@ test("home, app schema and downloads match the Android release", async ({ page }
     "@type": "SoftwareApplication", softwareVersion: version,
     releaseNotes: release, installUrl: origin + "/#beta", operatingSystem: "Android",
   }));
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /profesor Oak/);
   await expect(page.locator(".release-link")).toContainText(version);
   await expect(page.locator("#beta .build")).toContainText(version);
   await expect(page.locator("a.beta-source[download]")).toHaveAttribute("href", source);
@@ -73,9 +74,11 @@ test("console and randomizer guides are reachable from the phone menu", async ({
   await page.locator(".nav-menu summary").click();
   await page.locator(".nav-menu").getByRole("link", { name: "Juegos" }).click();
   await expect(page.locator("#switch")).toContainText("Emulador externo");
+  await expect(page.locator("main")).toContainText("Nueva aventura → Opciones avanzadas → BIOS DS");
   await page.getByRole("link", { name: "encuentros de Escarlata y Púrpura" }).click();
   await expect(page.locator("#paldea")).toBeInViewport();
   await expect(page.locator("#paldea")).toContainText("pokedata_array.bin");
+  await expect(page.locator("#local")).toContainText("Nueva aventura, elige Randomlocke");
   await expect(page.locator("#galar")).toContainText("add_poke.bin");
   await expect(page.locator('[id="3ds"]')).toContainText("Falta validar");
 });

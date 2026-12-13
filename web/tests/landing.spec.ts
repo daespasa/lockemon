@@ -68,9 +68,9 @@ test("roadmap features are not advertised as available", async ({ page }) => {
     await expect(roadmap.getByRole("heading", { name: feature })).toBeVisible();
   }
   await expect(roadmap.locator(".roadmap")).not.toContainText("Torneos");
-  for (const text of ["profesor Oak", "modo zurdo", "aún no están en el APK público"]) {
-    await expect(roadmap.locator(".roadmap")).toContainText(text);
-    await expect(roadmap.locator(".beta-highlights")).not.toContainText(text);
+  for (const text of ["profesor Oak", "modo zurdo", "Randomlocke", "Tutorial de Oak"]) {
+    await expect(roadmap.locator(".roadmap")).not.toContainText(text);
+    await expect(roadmap.locator(".beta-highlights")).toContainText(text);
   }
   await expect(roadmap.getByText("Tienda y retos", { exact: true })).toBeVisible();
   await expect(roadmap.getByText("Reglamento avanzado", { exact: true })).toBeVisible();

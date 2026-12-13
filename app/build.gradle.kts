@@ -23,6 +23,8 @@ android {
     compileSdk = 35
 
     val switchPreview = providers.gradleProperty("lockemonSwitchPreview").orNull == "true"
+    val threeDsPreview = switchPreview || providers.gradleProperty("lockemon3dsPreview").orNull == "true"
+    if (!threeDsPreview) packaging.jniLibs.excludes += "**/libcitra_libretro_android.so"
     if (switchPreview) {
         val libs = layout.buildDirectory.dir("switchLibs").get().asFile
         check(listOf("nro", "graphics").all { libs.resolve("arm64-v8a/liblockemon_${it}.so").isFile }) { "Run bash tools/switch/build.sh first" }
@@ -30,19 +32,21 @@ android {
     }
     defaultConfig {
         buildConfigField("boolean", "SWITCH_PREVIEW", switchPreview.toString())
+        buildConfigField("boolean", "THREE_DS_PREVIEW", threeDsPreview.toString())
+        manifestPlaceholders["threeDsEnabled"] = threeDsPreview
         manifestPlaceholders["switchEnabled"] = switchPreview
         applicationId = "dev.lockemon"
         ndk.abiFilters += listOf("arm64-v8a", "x86_64")
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "0.2.9-beta.5"
+        versionCode = 25
+        versionName = "0.2.9-beta.14"
         if (switchPreview) {
-            versionCode = 24
-            versionName = "0.2.9-beta.13-ux"
+            versionCode = 27
+            versionName = "0.2.9-beta.14-switch"
         } else if (providers.gradleProperty("lockemon3dsPreview").orNull == "true") {
-            versionCode = 19
-            versionName = "0.2.9-beta.8-3ds"
+            versionCode = 26
+            versionName = "0.2.9-beta.14-3ds"
         }
     }
 

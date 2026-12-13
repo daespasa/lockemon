@@ -2,6 +2,13 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.2.9-beta.14] - 2026-12-13
+
+- Inicio simplificado, continuación de partida local y tutorial opcional del profesor Oak.
+- Cuatro modos de aventura, opciones avanzadas y revisión antes de crear un torneo.
+- Letra ampliada o sencilla, contraste, movimiento reducido y mandos para zurdos.
+- 3DS y Switch conservan los emuladores externos. Las versiones 6 a 13 fueron internas.
+
 ## [0.2.9-beta.5] - 2026-12-12
 
 - Mezcla experimental por semilla de la tabla de encuentros principal de Paldea, con exportación para empaquetado externo.

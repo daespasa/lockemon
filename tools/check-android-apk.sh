@@ -10,7 +10,8 @@ apk=$1
 [[ -f $apk ]] || { echo "APK not found: $apk" >&2; exit 1; }
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-python3 - "$apk" "$root" <<'PY_CHECK'
+preview=${LOCKEMON_PREVIEW:-public}
+python3 - "$apk" "$root" "$preview" <<'PY_CHECK'
 from collections import Counter
 from pathlib import Path
 import hashlib
@@ -25,11 +26,18 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     libraries = [f"lib/{abi}/lib{core}_libretro_android.so"
                  for abi in ("arm64-v8a", "x86_64") for core in ("mgba", "melondsds")]
     citra = "lib/arm64-v8a/libcitra_libretro_android.so"
-    libraries.append(citra)
-    if paths[citra] != 1 or hashlib.sha256(apk.read(citra)).hexdigest() != "2ecbe27547014b8372577054adbb888a9aac07c7dbbb5e836678be2d7f55032b":
-        sys.exit("Missing or unexpected ARM64 Citra binary")
-    if paths["lib/x86_64/libcitra_libretro_android.so"]:
-        sys.exit("Unverified x86_64 Citra binary")
+    preview = sys.argv[3]
+    if preview not in ("public", "3ds", "switch"):
+        sys.exit("Unknown LOCKEMON_PREVIEW")
+    if preview != "public":
+        libraries.append(citra)
+        if paths[citra] != 1 or hashlib.sha256(apk.read(citra)).hexdigest() != "2ecbe27547014b8372577054adbb888a9aac07c7dbbb5e836678be2d7f55032b":
+            sys.exit("Missing or unexpected ARM64 Citra binary")
+    if preview == "switch":
+        libraries.extend(f"lib/arm64-v8a/liblockemon_{name}.so" for name in ("nro", "graphics"))
+    for entry in apk.namelist():
+        if entry.endswith(".so") and any(name in entry.lower() for name in ("citra", "unicorn", "lockemon_nro", "lockemon_graphics")) and entry not in libraries:
+            sys.exit(f"Unexpected preview library: {entry}")
     zx = [f"com/dabomstew/pkrandom/config/gen{gen}_offsets.ini" for gen in range(1, 6)]
     for path in assets + data + libraries + zx:
         if paths[path] != 1:
@@ -45,7 +53,7 @@ declare -A machines=([arm64-v8a]=AArch64 [x86_64]="X86-64")
 
 for abi in arm64-v8a x86_64; do
     cores=(mgba melondsds)
-    if [[ $abi == arm64-v8a ]]; then cores+=(citra); fi
+    if [[ $abi == arm64-v8a && $preview != public ]]; then cores+=(citra); fi
     for core in "${cores[@]}"; do
         entry="lib/$abi/lib${core}_libretro_android.so"
         unzip -p "$apk" "$entry" > "$work/core.so"
