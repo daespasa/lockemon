@@ -296,7 +296,7 @@ class AppNavTest {
     fun inviteJoinsWhenLoggedIn() {
         PendingInvite.code.value = "XYZ789"
         compose.setContent(content())
-        compose.onNodeWithTag("title").performClick()
+        compose.onNodeWithTag("home-friends").performClick()
         waitFor(hasTestTag("menu-join-invite"))
         compose.onNodeWithTag("menu-join-invite").performClick()
         waitFor(hasTestTag("tag-code"))
@@ -309,7 +309,7 @@ class AppNavTest {
         joinOk = false
         PendingInvite.code.value = "XYZ789"
         compose.setContent(content())
-        compose.onNodeWithTag("title").performClick()
+        compose.onNodeWithTag("home-friends").performClick()
         waitFor(hasTestTag("menu-join-invite"))
         compose.onNodeWithTag("menu-join-invite").performClick()
         waitFor(hasText("La sala o el código no existe."))
@@ -320,7 +320,7 @@ class AppNavTest {
         sessions.edit().clear().commit()
         PendingInvite.code.value = "XYZ789"
         compose.setContent(content())
-        compose.onNodeWithTag("title").performClick()
+        compose.onNodeWithTag("home-friends").performClick()
         compose.waitForIdle()
         assertEquals("XYZ789", PendingInvite.code.value)
         compose.onNodeWithTag("menu-join-invite").assertDoesNotExist()
@@ -330,7 +330,7 @@ class AppNavTest {
     fun inviteCanBeDeclined() {
         PendingInvite.code.value = "XYZ789"
         compose.setContent(content())
-        compose.onNodeWithTag("title").performClick()
+        compose.onNodeWithTag("home-friends").performClick()
         waitFor(hasTestTag("menu-skip-invite"))
         compose.onNodeWithTag("menu-skip-invite").performClick()
         compose.waitForIdle()
@@ -474,7 +474,7 @@ class AppNavTest {
         worldOnly = true
         roomMode = "public"
         compose.setContent(content())
-        compose.onNodeWithTag("title").performClick()
+        compose.onNodeWithTag("home-friends").performClick()
         waitFor(hasText("EXPLORAR EL MUNDO"))
         compose.onNodeWithText("EXPLORAR EL MUNDO").performScrollTo().performClick()
         waitFor(hasTestTag("world-room-room1"))
@@ -497,7 +497,7 @@ class AppNavTest {
     fun pilotUserWithoutTermsSeesGate() {
         userTerms = ""
         compose.setContent(content())
-        compose.onNodeWithTag("title").performClick()
+        compose.onNodeWithTag("home-friends").performClick()
         waitFor(hasTestTag("terms-accept"))
         compose.onNodeWithTag("room-room1").assertDoesNotExist()
     }
@@ -506,7 +506,7 @@ class AppNavTest {
     fun acceptingGateCallsServerAndContinues() {
         userTerms = ""
         compose.setContent(content())
-        compose.onNodeWithTag("title").performClick()
+        compose.onNodeWithTag("home-friends").performClick()
         waitFor(hasTestTag("terms-accept"))
         compose.onNodeWithTag("terms-accept").performClick()
         waitFor(hasTestTag("room-room1"))
@@ -515,7 +515,7 @@ class AppNavTest {
 
     private fun openRoom(expectedTag: String = "tag-code") {
         compose.setContent(content())
-        compose.onNodeWithTag("title").performClick()
+        compose.onNodeWithTag("home-friends").performClick()
         waitFor(hasTestTag("room-room1"))
         compose.onNodeWithTag("room-room1").performClick()
         waitFor(hasTestTag(expectedTag))
@@ -545,7 +545,7 @@ class AppNavTest {
     }
 
     private fun openGame() {
-        compose.onNodeWithTag("title").performClick()
+        compose.onNodeWithTag("home-friends").performClick()
         waitFor(hasTestTag("room-room1"))
         compose.onNodeWithTag("room-room1").performClick()
         waitFor(hasTestTag("tag-code"))
@@ -578,7 +578,7 @@ class AppNavTest {
     fun recreatingKeepsRoomsAndGame() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent(content())
-        compose.onNodeWithTag("title").performClick()
+        compose.onNodeWithTag("home-friends").performClick()
         waitFor(hasTestTag("room-room1"))
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithTag("title").assertDoesNotExist()
@@ -624,7 +624,7 @@ class AppNavTest {
             android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         sessions.edit().clear().commit()
         compose.setContent(content())
-        compose.onNodeWithTag("title").performClick()
+        compose.onNodeWithTag("home-friends").performClick()
         waitFor(hasTestTag("dialogBox"))
         compose.onNodeWithTag("dialogBox").performClick() // Intro -> AskAccount
         compose.onNodeWithTag("dialogBox").performClick() // AskAccount -> SÍ / NO

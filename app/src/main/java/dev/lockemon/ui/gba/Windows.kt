@@ -98,7 +98,7 @@ internal fun RoomAction(
         else -> GbaInk
     }
     Row(
-        modifier.heightIn(min = 44.dp)
+        modifier.heightIn(min = 48.dp)
             .background(bg)
             .border(if (focused && enabled) 3.dp else 2.dp, borderColor)
             .testTag(tag)
@@ -119,8 +119,8 @@ internal fun RoomAction(
     ) {
         icon?.invoke()
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = gbaText().copy(color = ink))
-            detail?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall.copy(color = ink)) }
+            Text(label, style = gbaText().copy(color = ink), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(color = ink), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
         }
     }
 }
@@ -133,7 +133,7 @@ fun InfoTag(
 ) {
     val shape = RoundedCornerShape(50)
     Row(
-        modifier.heightIn(min = 44.dp).background(Color(0xFFF8D030), shape).border(2.dp, GbaInk, shape)
+        modifier.heightIn(min = 48.dp).background(Color(0xFFF8D030), shape).border(2.dp, GbaInk, shape)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -16,6 +16,15 @@ import org.robolectric.annotation.Config
 @OptIn(ExperimentalTestApi::class)
 class TitleScreenTest {
     @get:Rule val compose = createComposeRule()
+    @Test fun homeReachesOfflinePlayAndTrainerWithoutAnAccount() {
+        var entry: LocalEntry? = null
+        compose.setContent { AdventureHome("boy", { entry = it }, {}, {}) }
+        compose.onNodeWithTag("home-trainer").performScrollTo().performClick()
+        compose.onNodeWithTag("home-sound").assertExists()
+        compose.onNodeWithTag("home-back").performScrollTo().performClick()
+        compose.onNodeWithTag("home-new").performScrollTo().performClick()
+        org.junit.Assert.assertEquals(LocalEntry.NEW, entry)
+    }
 
     private fun gate(signedIn: Boolean?) = compose.setContent {
         TitleGate(signedIn, welcome = { Text("bienvenida") }, rooms = { Text("mis salas") })

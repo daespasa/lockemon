@@ -123,7 +123,7 @@ private suspend fun openLocal(context: Context, uri: Uri, preset: RandomPreset, 
 }
 
 @Composable
-internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () -> Unit) {
+internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () -> Unit, resume: Boolean = false, openLibrary: Boolean = false) {
     val context = LocalContext.current.applicationContext
     val prefs = remember { context.getSharedPreferences("local_play", Context.MODE_PRIVATE) }
     val options = LocalGameOptions.current
@@ -132,9 +132,9 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
     LaunchedEffect(prefs) {
         recent = withContext(Dispatchers.IO) { recentGames(context.filesDir, prefs) }
     }
-    var library by rememberSaveable { mutableStateOf(false) }
+    var library by rememberSaveable { mutableStateOf(openLibrary) }
     var preset by rememberSaveable { mutableStateOf(RandomPreset.ROUTES) }
-    var playing by rememberSaveable { mutableStateOf(false) }
+    var playing by rememberSaveable { mutableStateOf(resume) }
     var controls by remember { mutableStateOf<String?>(null) }
     var settings by remember { mutableStateOf(false) }
     var consoles by rememberSaveable { mutableStateOf(false) }

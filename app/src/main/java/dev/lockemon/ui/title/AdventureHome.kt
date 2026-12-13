@@ -1,0 +1,87 @@
+package dev.lockemon.ui.title
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import dev.lockemon.data.GameOptions
+import dev.lockemon.data.LocalGameOptions
+import dev.lockemon.game.RecentGame
+import dev.lockemon.game.recentGames
+import dev.lockemon.ui.gba.*
+import dev.lockemon.ui.theme.TrainerSprite
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+internal enum class LocalEntry { NEW, RESUME, LIBRARY }
+
+@Composable
+internal fun AdventureHome(
+    avatar: String, local: (LocalEntry) -> Unit, friends: () -> Unit,
+    change: ((GameOptions) -> GameOptions) -> Unit,
+) {
+    val context = LocalContext.current.applicationContext
+    val entries by produceState<List<RecentGame>?>(null) {
+        value = withContext(Dispatchers.IO) {
+            recentGames(context.filesDir, context.getSharedPreferences("local_play", 0))
+        }
+    }
+    val options = LocalGameOptions.current
+    var trainer by rememberSaveable { mutableStateOf(false) }
+    BackHandler(trainer) { trainer = false }
+    val wide = Modifier.fillMaxWidth()
+    Column(Modifier.fillMaxSize().testTag("title").drawBehind {
+        val unit = 3.dp.roundToPx().coerceAtLeast(1)
+        drawSky(unit)
+        drawClouds(unit, 0f)
+    }.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+        Image(rememberVectorPainter(LockemonLogo), "Lockemon",
+            Modifier.widthIn(max = 300.dp).fillMaxWidth(.9f).aspectRatio(5.2f))
+        val last = entries?.firstOrNull()
+        if (trainer) {
+            TabCard("MI ENTRENADOR", Section.TORNEOS.color, wide) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TrainerSprite(avatar, 72)
+                    Text("Partidas locales recientes · ${entries?.size ?: 0}", style = gbaText())
+                }
+            }
+            if (last != null) RoomAction("MIS PARTIDAS", "home-library", { local(LocalEntry.LIBRARY) }, wide)
+            RoomAction("SONIDO · ${if (options.sound) "SÍ" else "NO"}", "home-sound",
+                { change { it.copy(sound = !it.sound) } }, wide)
+            RoomAction("VIBRACIÓN · ${if (options.vibration) "SÍ" else "NO"}", "home-vibration",
+                { change { it.copy(vibration = !it.vibration) } }, wide)
+            RoomAction("VOLVER", "home-back", { trainer = false }, wide)
+        } else {
+            GbaWindow {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("¿Qué quieres hacer?", Modifier.semantics { heading() }, style = gbaText())
+                    if (last != null) RoomAction("CONTINUAR AVENTURA", "home-resume",
+                        { local(LocalEntry.RESUME) }, wide, tone = Section.PREMIOS.color,
+                        detail = "${last.game.file.extension.uppercase()} · ${last.variant}")
+                    RoomAction("NUEVA AVENTURA", "home-new", { local(LocalEntry.NEW) }, wide,
+                        tone = if (last == null) Section.PREMIOS.color else androidx.compose.ui.graphics.Color.White,
+                        detail = "Juega en este móvil sin cuenta")
+                    RoomAction("JUGAR CON AMIGOS", "home-friends", friends, wide,
+                        detail = "Salas, invitaciones y torneos")
+                    RoomAction("MI ENTRENADOR", "home-trainer", { trainer = true }, wide,
+                        detail = "Partidas y preferencias")
+                }
+            }
+        }
+    }
+}

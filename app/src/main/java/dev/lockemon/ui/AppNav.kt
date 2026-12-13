@@ -90,6 +90,8 @@ import dev.lockemon.ui.sala.WorldScreen
 import dev.lockemon.ui.sala.SalaPickerScreen
 import dev.lockemon.ui.theme.*
 import dev.lockemon.ui.title.TitleGate
+import dev.lockemon.ui.title.AdventureHome
+import dev.lockemon.ui.title.LocalEntry
 import dev.lockemon.ui.welcome.WelcomeScreen
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
@@ -508,12 +510,23 @@ private fun AppBody(
     }
     val current = state
     val gameData = data
-    var local by rememberSaveable { mutableStateOf(false) }
-    if (local) {
-        AppPage(false, ConsoleBody) { dev.lockemon.game.LocalPlay(::saveOptions) { local = false } }
+    var local by rememberSaveable { mutableStateOf<LocalEntry?>(null) }
+    var online by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(pushRoom) { if (pushRoom != null) online = true }
+    val entry = local
+    if (entry != null) {
+        AppPage(false, ConsoleBody) {
+            LocalPlay(::saveOptions, { local = null }, entry == LocalEntry.RESUME, entry == LocalEntry.LIBRARY)
+        }
         return
     }
-    TitleGate(if (initialized) session != null else null, welcome = { exit ->
+    if (!online) {
+        AdventureHome(accountAvatar, { local = it }, { online = true }, ::saveOptions)
+        return
+    }
+    BackHandler(session != null && playing == null && roomId == null && !settings && !credits &&
+        !worldOpen && !legal && !versionOpen && !busy) { online = false }
+    TitleGate(if (initialized) session != null else null, welcome = {
         // Cliente para la dirección elegida en la bienvenida; uno nuevo si no es la actual.
         suspend fun <T> withServer(url: String, block: suspend (PocketBaseClient, AuthRepository) -> T): T {
             val client = if (url == pb.endpoint) pb else PocketBaseClient(url, engine())
@@ -538,9 +551,9 @@ private fun AppBody(
                 withServer(url) { client, _ -> client.requestPasswordReset(email) }
             },
             onDone = { session = welcomed; roomId = null; playing = null },
-            onExit = exit,
+            onExit = { online = false },
         )
-    }, startImmediately = pushRoom != null, onLocal = { local = true }) { if (session != null && terms != null && terms != Legal.TERMS_VERSION) {
+    }, startImmediately = true) { if (session != null && terms != null && terms != Legal.TERMS_VERSION) {
         AppPage(busy, GbaMenuSky) {
             TermsGate(onAccept = { act { pb.acceptTerms(); terms = Legal.TERMS_VERSION } }, onLogout = { leave(pb.endpoint) })
         }

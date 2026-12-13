@@ -215,7 +215,7 @@ private fun pixelText(px: Int, density: Density) = TextStyle(
     shadow = Shadow(TextShade, Offset(px.toFloat(), px.toFloat()), 0f),
 )
 
-private fun DrawScope.drawSky(unit: Int) {
+internal fun DrawScope.drawSky(unit: Int) {
     val band = (size.height / Sky.size / unit).toInt().coerceAtLeast(1) * unit
     Sky.forEachIndexed { i, color ->
         val top = i * band.toFloat()
@@ -225,7 +225,7 @@ private fun DrawScope.drawSky(unit: Int) {
 }
 
 /** Nubes de píxeles que avanzan hacia la izquierda; [progress] va de 0 a 1 en un ciclo y vuelve a empezar. */
-private fun DrawScope.drawClouds(unit: Int, progress: Float) {
+internal fun DrawScope.drawClouds(unit: Int, progress: Float) {
     CloudLayers.forEach { layer ->
         val cell = unit * layer.scale
         layer.clouds.forEach { cloud ->
