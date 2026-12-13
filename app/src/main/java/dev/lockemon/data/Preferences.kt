@@ -27,12 +27,12 @@ data class GameOptions(
     val routeAssist: Boolean = false,
     val encounterSpoilers: Boolean = false,
     val consoles: Consoles = Consoles(),
+    val doubleAudio: Boolean = false,
     val largeText: Boolean = false,
     val plainText: Boolean = false,
     val contrast: Boolean = false,
     val reduceMotion: Boolean = false,
     val leftHanded: Boolean = false,
-    val doubleAudio: Boolean = false,
 )
 
 /** 1× → 2× → 4× → 1×. */

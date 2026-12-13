@@ -157,8 +157,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                 RoomAction("VINCULAR ARCHIVO", "link", { picker.launch(arrayOf("*/*")) },
                     Modifier.fillMaxWidth(), enabled = !busy && documents.size < 32)
                 if (documents.size >= 32) Text("Desvincula un archivo para añadir otro.", style = gbaText())
-                dev.lockemon.ui.title.OakHelp("consoles", "¿PUEDO JUGAR AQUÍ?",
-                    "Para 3DS necesitas un móvil ARM64 compatible y una copia sin cifrar. Para los juegos comerciales de Switch elige un emulador externo.")
+                ConsoleHelp()
                 RoomAction("RANDOM SWITCH", "galar", { galar = true }, Modifier.fillMaxWidth(),
                     detail = "Espada y Escudo · iniciales", enabled = !busy)
                 RoomAction("ENCUENTROS DE PALDEA", "paldea", { paldea = true }, Modifier.fillMaxWidth(),
@@ -202,7 +201,8 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                 }
                 TabCard("${current.platform} · ${current.kind}", Section.TORNEOS.color, Modifier.fillMaxWidth()) {
                     Text(current.name, style = gbaText())
-                    if (current.extension == "cia") Text("Puede requerir instalación en el emulador.", style = gbaText())
+                    ConsoleHelp()
+                if (current.extension == "cia") Text("Puede requerir instalación en el emulador.", style = gbaText())
                     if (current.extension == "nsz") Text("NSZ comprimido. Lockemon no lo ejecuta. Comprueba si tu emulador admite NSZ.", style = gbaText())
                     if (pkg != null) Text(pkg, style = gbaText())
                     Text(when {
@@ -235,9 +235,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                         detail = "Tabla externa", enabled = !busy)
                 }
                 if (current.galar != null) {
-                    dev.lockemon.ui.title.OakHelp("consoles", "¿PUEDO JUGAR AQUÍ?",
-                    "Para 3DS necesitas un móvil ARM64 compatible y una copia sin cifrar. Para los juegos comerciales de Switch elige un emulador externo.")
-                RoomAction("RANDOM SWITCH", "galar", { galar = true }, Modifier.fillMaxWidth(),
+                    RoomAction("RANDOM SWITCH", "galar", { galar = true }, Modifier.fillMaxWidth(),
                         detail = "Solo Espada y Escudo", enabled = !busy)
                 }
                 if (current.kind !in listOf("Actualización", "DLC", "Homebrew")) {
@@ -261,4 +259,10 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
             RoomAction("VOLVER", "back", ::back, Modifier.fillMaxWidth(), enabled = !busy)
         }
     }
+}
+
+@Composable
+private fun ConsoleHelp() {
+    dev.lockemon.ui.title.OakHelp("consoles", "¿PUEDO JUGAR AQUÍ?",
+        "Para 3DS necesitas un móvil ARM64 compatible y una copia sin cifrar. Para los juegos comerciales de Switch elige un emulador externo.")
 }

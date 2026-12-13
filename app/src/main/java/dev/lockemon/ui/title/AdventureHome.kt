@@ -52,12 +52,23 @@ internal fun AdventureHome(
         guidePrefs.edit().putBoolean("seen", true).apply()
     }
     var comfort by rememberSaveable { mutableStateOf(false) }
-    BackHandler(comfort) { comfort = false }
+    var restoreComfort by remember { mutableStateOf(false) }
+    fun closeComfort() {
+        restoreComfort = true
+        comfort = false
+    }
+    BackHandler(comfort) { closeComfort() }
     BackHandler(trainer && !guide && !comfort) { trainer = false }
     val wide = Modifier.fillMaxWidth()
     val focus = remember { FocusRequester() }
+    val comfortFocus = remember { FocusRequester() }
     val firstAction = wide.focusRequester(focus)
-    LaunchedEffect(trainer, entries != null, guide, comfort) { if (!guide && !comfort) focus.requestFocus() }
+    LaunchedEffect(trainer, entries != null, guide, comfort) {
+        if (restoreComfort && trainer && !comfort) {
+            comfortFocus.requestFocus()
+            restoreComfort = false
+        } else if (!guide) focus.requestFocus()
+    }
     Column(Modifier.fillMaxSize().testTag("title").drawBehind {
         val unit = 3.dp.roundToPx().coerceAtLeast(1)
         drawSky(unit)
@@ -69,8 +80,8 @@ internal fun AdventureHome(
             Modifier.widthIn(max = 300.dp).fillMaxWidth(.9f).aspectRatio(5.2f))
         val last = entries?.firstOrNull()
         if (comfort) {
-            Comfort(change)
-            RoomAction("VOLVER", "comfort-back", { comfort = false }, wide)
+            Comfort(change, firstAction)
+            RoomAction("VOLVER", "comfort-back", { closeComfort() }, wide)
         } else if (guide) {
             OakGuide { path ->
                 seen()
@@ -94,7 +105,7 @@ internal fun AdventureHome(
                 { change { it.copy(sound = !it.sound) } }, if (last == null) firstAction else wide, checked = options.sound)
             RoomAction("VIBRACIÓN · ${if (options.vibration) "SÍ" else "NO"}", "home-vibration",
                 { change { it.copy(vibration = !it.vibration) } }, wide, checked = options.vibration)
-            RoomAction("ACCESIBILIDAD", "home-comfort", { comfort = true }, wide,
+            RoomAction("ACCESIBILIDAD", "home-comfort", { comfort = true }, wide.focusRequester(comfortFocus),
                 detail = "Lectura, contraste y modo zurdo")
             RoomAction("TUTORIAL DE OAK", "oak-replay", { guide = true }, wide)
             RoomAction("VOLVER", "home-back", { trainer = false }, wide)

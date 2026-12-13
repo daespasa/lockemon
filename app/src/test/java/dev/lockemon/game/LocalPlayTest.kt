@@ -230,7 +230,11 @@ class LocalPlayTest {
         for (ds in listOf(false, true)) {
             val base = classicParts(ds, 390f, 840f, 1f, ButtonSize.M)
             val left = base.leftHanded(390f)
-            assertEquals(base.getValue(Part.SCREEN), left.getValue(Part.SCREEN))
+            for (fixed in listOf(Part.SCREEN, Part.L, Part.R, Part.SELECT, Part.START, Part.PAUSE, Part.SPEED)) {
+                assertEquals(base.getValue(fixed), left.getValue(fixed))
+            }
+            assertTrue(left.getValue(Part.A).center.x > left.getValue(Part.B).center.x)
+            if (ds) assertTrue(left.getValue(Part.A).center.x > left.getValue(Part.Y).center.x)
             assertTrue(left.getValue(Part.PAD).center.x > left.getValue(Part.A).center.x)
             assertEquals(Part.A, left.hit(left.getValue(Part.A).center, dev.lockemon.data.ConsoleDesign(), false))
         }

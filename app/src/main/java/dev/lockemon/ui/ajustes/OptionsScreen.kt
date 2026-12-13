@@ -13,6 +13,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,6 +37,7 @@ import dev.lockemon.data.nextSpeed
 import dev.lockemon.data.LocalGameOptions
 import dev.lockemon.ui.gba.*
 import dev.lockemon.ui.gba.EmeraldFont
+import dev.lockemon.ui.theme.menuTypography
 import dev.lockemon.ui.welcome.validServer
 
 /** Aplica las opciones al instante a todo lo que lee los CompositionLocal de juego. */
@@ -43,8 +45,13 @@ import dev.lockemon.ui.welcome.validServer
 fun ProvideGameOptions(options: GameOptions, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalGameOptions provides options, LocalFrameStyle provides options.frame,
-        LocalTextSpeed provides options.textSpeed, content = content,
-    )
+        LocalTextSpeed provides options.textSpeed,
+    ) {
+        val typography = remember(options.plainText, options.largeText) {
+            menuTypography(options.plainText, options.largeText)
+        }
+        MaterialTheme(typography = typography, content = content)
+    }
 }
 
 private val Ink = Color(0xFF383838)

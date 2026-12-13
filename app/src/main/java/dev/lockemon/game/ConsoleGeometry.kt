@@ -111,7 +111,16 @@ internal fun Display.stylus(point: Offset, screen: Rect): Offset? {
     }
 }
 
-/** Mirror default buttons only. The guest video and stylus coordinates never flip. */
-internal fun Map<Part, Rect>.leftHanded(width: Float): Map<Part, Rect> = mapValues { (id, rect) ->
-    if (id == Part.SCREEN) rect else Rect(width - rect.right, rect.top, width - rect.left, rect.bottom)
+/** Swap sides without reversing the action diamond or moving the shoulder buttons. */
+internal fun Map<Part, Rect>.leftHanded(width: Float): Map<Part, Rect> {
+    val actions = setOf(Part.A, Part.B, Part.X, Part.Y)
+    val buttons = filterKeys { it in actions }.values
+    val shift = width - buttons.minOf { it.left } - buttons.maxOf { it.right }
+    return mapValues { (id, rect) ->
+        when (id) {
+            Part.PAD -> rect.translate(Offset(width - rect.right - rect.left, 0f))
+            in actions -> rect.translate(Offset(shift, 0f))
+            else -> rect
+        }
+    }
 }
