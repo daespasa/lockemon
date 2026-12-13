@@ -41,6 +41,18 @@ class LocalPlayTest {
         assertTrue(prefs.getLong("duration:game", 0L) >= 120000L)
     }
 
+    @Test fun lockeTrackingSurvivesRelabelingAndIsScopedToTheGame() {
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("locke_history", 0)
+        val roms = folder.newFolder("roms")
+        val games = listOf("c", "d").map {
+            val file = File(roms, it.repeat(40) + ".gb").apply { createNewFile() }
+            RecentGame(LocalGame(file, "gb"), "Original", nuzlocke = it == "c")
+        }
+        val first = rememberGame(prefs, emptyList(), games.first())
+        rememberGame(prefs, first, games.last())
+        assertEquals(games.reversed(), recentGames(folder.root, prefs))
+    }
+
     @Test fun recentGamesMigrateAndKeepTheLastTwelveDistinctFiles() {
         val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("history", 0)
         val roms = folder.newFolder("roms")
@@ -50,11 +62,13 @@ class LocalPlayTest {
         }
         prefs.edit().putString("last", games.first().game.record).apply()
         assertEquals(games.first().game, recentGames(folder.root, prefs).single().game)
+        prefs.edit().putInt("losses:${games.first().game.record}", 3).apply()
         var recent = emptyList<RecentGame>()
         for (game in games + games.last()) recent = rememberGame(prefs, recent, game)
         assertEquals(games.reversed().take(12), recentGames(folder.root, prefs))
         assertTrue(games.first().game.file.isFile)
         assertFalse(prefs.contains("variant:${games.first().game.record}"))
+        assertFalse(prefs.contains("losses:${games.first().game.record}"))
         games.last().game.file.delete()
         assertEquals(games[11], recentGames(folder.root, prefs).first())
     }
@@ -224,6 +238,8 @@ class LocalPlayTest {
     @Test fun localModeOpensBothEditorsAndReturnsWithoutLogin() {
         var exited = false
         compose.setContent { LocalPlay({}, { exited = true }) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("style-CLASSIC").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("style-CLASSIC").assertIsFocused()
         compose.onNodeWithTag("menu-gb").assertDoesNotExist()
         compose.onNodeWithTag("style-NUZLOCKE").performScrollTo().performClick()
         compose.onNodeWithText("Reglas manuales", substring = true).assertExists()
@@ -231,6 +247,9 @@ class LocalPlayTest {
         compose.onNodeWithContentDescription("Semilla").assertDoesNotExist()
         compose.onNodeWithTag("advanced-local").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Semilla").assertExists()
+        compose.onNodeWithTag("style-CLASSIC").performScrollTo().performClick()
+        compose.onNodeWithTag("menu-gb").assertExists()
+        compose.onNodeWithTag("style-RANDOM").performScrollTo().performClick()
         compose.onNodeWithTag("menu-preset").performScrollTo().performClick()
         compose.onNodeWithText("PERFIL · COMPLETO").assertExists()
         for (id in listOf("gb", "nds")) {

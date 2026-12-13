@@ -735,3 +735,13 @@ cruzada, incluidas dos correcciones de texto, foco, retorno y pruebas de la aper
 de cada teclado aunque exista una sala anterior. En Android 10 virtual de 320 × 640
 se recorrió la guía local con texto de sistema al 200 %. La prueba de reintento de
 notificaciones superó una vez el tiempo límite y se repitió sin relajar la aserción.
+
+## Beta 12 · Aventuras y torneos
+
+[Especificación](superpowers/specs/2026-12-13-beta12-aventuras.md). Elección de
+modalidad local, perfiles y semilla bajo demanda, Nuzlocke manual con bajas en
+Pausa → Opciones. La misma ROM mantiene su guardado. El torneo se revisa antes de
+enviarlo. En el CPH2797 se recorrieron Clásica, Randomlocke y Personalizada.
+La revisión de Claude señaló el foco, textos antiguos, pérdida del despliegue avanzado
+y contadores huérfanos. Se corrigieron y se añadió cobertura. El texto web distinguirá
+el recorrido de la beta pública en la próxima entrega. No se creó un torneo real.

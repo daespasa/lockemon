@@ -15,6 +15,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.platform.LocalContext
@@ -75,7 +77,7 @@ internal fun classicSettings(preset: RandomPreset) = ZxSettings.blank().apply {
     }
 }
 
-internal data class RecentGame(val game: LocalGame, val variant: String) {
+internal data class RecentGame(val game: LocalGame, val variant: String, val nuzlocke: Boolean = false) {
     val label get() = "${game.code.uppercase()} · ${game.file.name.take(6)}"
 }
 
@@ -95,16 +97,19 @@ internal fun toggleFavorite(prefs: SharedPreferences, items: List<RecentGame>, r
 internal fun recentGames(root: File, prefs: SharedPreferences): List<RecentGame> =
     (listOfNotNull(prefs.getString("last", null)) + prefs.getString("recent", "").orEmpty().split('|'))
         .distinct().mapNotNull { record ->
-            LocalGame.restore(root, record)?.let { RecentGame(it, prefs.getString("variant:$record", "").orEmpty()) }
+            LocalGame.restore(root, record)?.let {
+                RecentGame(it, prefs.getString("variant:$record", "").orEmpty(), prefs.getBoolean("locke:$record", false))
+            }
         }
 
 internal fun rememberGame(prefs: SharedPreferences, items: List<RecentGame>, new: RecentGame): List<RecentGame> {
     val pinned = favorites(prefs).intersect(items.map { it.game.record }.toSet())
     val next = retained(listOf(new) + items, pinned)
     prefs.edit().putStringSet("favorites", pinned).putString("last", new.game.record).putString("recent", next.joinToString("|") { it.game.record })
+        .putBoolean("locke:${new.game.record}", new.nuzlocke)
         .putString("variant:${new.game.record}", new.variant).also { editor ->
             items.filterNot { old -> next.any { it.game.record == old.game.record } }
-                .forEach { editor.remove("variant:${it.game.record}").remove("duration:${it.game.record}") }
+                .forEach { editor.remove("variant:${it.game.record}").remove("duration:${it.game.record}").remove("locke:${it.game.record}").remove("losses:${it.game.record}") }
         }.apply()
     return next
 }
@@ -117,7 +122,7 @@ private suspend fun openLocal(context: Context, uri: Uri, preset: RandomPreset, 
         else -> throw IllegalArgumentException("Elige un volcado original compatible de GB, GBC, GBA o DS.")
     }
     if (preset == RandomPreset.OFF) return source
-    require(source.code != "boundless-b2") { "Para Boundless Black 2 elige Original." }
+    require(source.code != "boundless-b2") { "Para Boundless Black 2 elige Clásica." }
     val output = if (source.classic) {
         val settings = classicSettings(preset)
         importer.randomizeClassic(source.file, seed, settings.toString())
@@ -167,7 +172,7 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                 val game = openLocal(context, uri, selected, number)
                 val base = if (random) "${selected.title} $number" else "Original"
                 val variant = if (rules) "Nuzlocke · $base" else base
-                recent = rememberGame(prefs, recent.orEmpty(), RecentGame(game, variant))
+                recent = rememberGame(prefs, recent.orEmpty(), RecentGame(game, variant, rules))
                 playing = true
             } catch (e: CancellationException) {
                 throw e
@@ -176,7 +181,7 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
             } catch (e: IllegalArgumentException) {
                 error = e.message ?: "Edición incompatible."
             } catch (_: RuntimeException) {
-                error = "No se pudo preparar esta edición. Prueba el modo Original."
+                error = "No se pudo preparar esta edición. Prueba el modo Clásica."
             } finally {
                 busy = false
             }
@@ -212,6 +217,7 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                             val elapsed = prefs.getLong("duration:$record", 0) / 60000
                             if (elapsed > 0) Text("Sesiones · ${elapsed / 60} h ${elapsed % 60} min", style = gbaText())
                             if (entry.variant.isNotBlank()) Text(entry.variant, style = gbaText())
+                            if (entry.nuzlocke) Text("Bajas · ${prefs.getInt("losses:$record", 0)}", style = gbaText())
                             RoomAction(if (favorite) "QUITAR DE FAVORITOS" else "AÑADIR A FAVORITOS",
                                 "favorite-$record", {
                                     recent = toggleFavorite(prefs, entries, record)
@@ -242,7 +248,7 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
             if (settings) {
                 BackHandler { settings = false }
                 Box(Modifier.fillMaxSize().background(ConsoleBody), contentAlignment = Alignment.Center) {
-                    val locke = recent?.firstOrNull()?.variant?.startsWith("Nuzlocke · ") == true
+                    val locke = recent?.firstOrNull()?.nuzlocke == true
                     var losses by remember(game.record) { mutableIntStateOf(prefs.getInt("losses:${game.record}", 0)) }
                     fun recordLoss(delta: Int) {
                         losses = (losses + delta).coerceIn(0, 9999)
@@ -270,15 +276,18 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                 .verticalScroll(rememberScrollState()).padding(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val wide = Modifier.fillMaxWidth()
+                val focus = remember { FocusRequester() }
+                LaunchedEffect(busy) { if (!busy) focus.requestFocus() }
                 TabCard("NUEVA AVENTURA", Section.TORNEOS.color, wide) {
                     Text("GB, GBC, GBA o DS. La misma ROM conserva su partida local.", style = gbaText())
                     AdventureStyle.entries.forEach { option ->
                         val active = option == style
                         RoomAction(option.label, "style-${option.name}", {
                             style = option
-                            advanced = option == AdventureStyle.CUSTOM
+                            if (option == AdventureStyle.CUSTOM) advanced = true
                             error = ""
-                        }, wide.padding(top = 5.dp).semantics { selected = active },
+                        }, wide.padding(top = 5.dp).then(if (active) Modifier.focusRequester(focus) else Modifier)
+                            .semantics { selected = active },
                             tone = if (active) Section.PREMIOS.color else androidx.compose.ui.graphics.Color.White,
                             detail = if (active) "Elegida · ${option.summary}" else null, enabled = !busy)
                     }
@@ -288,6 +297,7 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                         RoomAction("NUZLOCKE · ${if (rules) "SÍ" else "NO"}", "custom-rules",
                             { rulesChoice = !rulesChoice }, wide, checked = rules, enabled = !busy)
                     }
+                    if (random) Text("${preset.title} · Semilla ${seed.ifEmpty { "pendiente" }}", style = gbaText())
                     if (rules) Text("Primer encuentro por zona. Retira a los debilitados. Anota las bajas en Pausa → Opciones. Reglas manuales.", style = gbaText())
                     if (!busy) RoomAction("ELEGIR ROM", "menu-rom", {
                         if (random && seed.isBlank()) {
