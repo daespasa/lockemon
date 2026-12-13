@@ -786,3 +786,11 @@ y se abrió Tutorial de Oak.
 Siguiente comprobación manual pendiente de aceptación. Recorrer la guía con
 TalkBack y mando físico, comprobar una partida DS con lápiz en modo zurdo
 y completar un torneo de prueba con dos clientes.
+
+### Segunda revisión de la beta 13
+
+Antigravity con Gemini 4 Neon High revisó los nueve archivos Android modificados
+entre `e5770c6` y `963fa9a` junto con su contexto. Neon Medium revisó el diff
+por separado. Ambos pases estáticos terminaron sin hallazgos nuevos. Se cubrieron
+el foco, la ayuda de Oak, la tipografía, la geometría zurda y las preferencias.
+Siguen pendientes las comprobaciones manuales indicadas arriba.
