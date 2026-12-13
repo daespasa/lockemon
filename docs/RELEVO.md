@@ -794,3 +794,34 @@ entre `e5770c6` y `963fa9a` junto con su contexto. Neon Medium revisó el diff
 por separado. Ambos pases estáticos terminaron sin hallazgos nuevos. Se cubrieron
 el foco, la ayuda de Oak, la tipografía, la geometría zurda y las preferencias.
 Siguen pendientes las comprobaciones manuales indicadas arriba.
+
+## 13 de diciembre de 2026 · Beta pública 0.2.9-beta.14
+
+[Especificación](superpowers/specs/2026-12-13-beta14-publica.md) y
+[publicación preliminar](https://github.com/daespasa/lockemon/releases/tag/v0.2.9-beta.14)
+desde `9507c68`. La estable sigue en 0.2.8. [Web](https://lockemon.es/#beta)
+y API de actualización en código 25. APK de 26 468 836 bytes con SHA-256
+`f24632a351f90217abf1b5db291f16b2ef63e41b54a84e3617528722afb31b87`.
+[Fuentes](https://lockemon.es/fuentes/lockemon-0.2.9-beta.14-fuentes.tar.gz)
+con SHA-256 `594d59ed5c33054e122e881026934c8a69d2a8170098a5edacb5612cc749cbd9`.
+Se compararon los ficheros de GitHub, los del servidor y el manifiesto público.
+Copia verificada de release y web anteriores en Contabo en
+`/var/backups/lockemon/beta-0.2.9-beta.14.QmMkQFlz`. Sin cambios de PocketBase.
+
+- Gradle sin flags de prueba, assembleRelease, testDebugUnitTest, lintRelease
+  y tests de core-gen3 y core-nds. 437 superadas de 447, diez omitidas,
+  cero errores y tres avisos de lint. Firma coincidente con betas 5 y 13.
+  El verificador público rechazó la 13 experimental y aceptó la 14. Manifiesto
+  con servicio de Switch y actividad 3DS desactivados, sin sus binarios.
+- En Android virtual 10 se instaló sobre la beta 5 de GitHub y sobre la
+  13 experimental en sesiones separadas. Se conservó la fecha de instalación
+  y se abrió el inicio con Oak. No se verificaron guardados reales en este paso.
+  Se mantuvo la 13 en el teléfono para conservar el acceso a la prueba 3DS.
+- Neon High confirmó dos problemas, ambos corregidos. Un perfil desconocido
+  al descargar núcleos ahora sale con código 2. Se reservan los códigos 26 y 27
+  para compilaciones internas de 3DS y Switch. Próxima pública con código ≥28.
+- Web con siete páginas y 30 pruebas Playwright superadas, una de integración
+  omitida. Sin desbordamiento en 360, 1024 y 1440 px. Chromium en producción
+  confirmó versión estructurada, descripción SEO, botón habilitado y acceso a
+  Randomlocke. Salud 200. No se canjeó ninguna plaza. Siguiente paso manual
+  con TalkBack y mando físico, lápiz de DS en modo zurdo y torneo con dos clientes.
