@@ -745,3 +745,44 @@ enviarlo. En el CPH2797 se recorrieron Clásica, Randomlocke y Personalizada.
 La revisión de Claude señaló el foco, textos antiguos, pérdida del despliegue avanzado
 y contadores huérfanos. Se corrigieron y se añadió cobertura. El texto web distinguirá
 el recorrido de la beta pública en la próxima entrega. No se creó un torneo real.
+
+## Beta 13 · Accesibilidad y ayuda de Oak
+
+[Especificación](superpowers/specs/2026-12-13-beta13-accesibilidad.md).
+Mi entrenador → Accesibilidad reúne letra ampliada y sencilla, contraste,
+reducción de movimiento, modo zurdo y tamaño de botones. La ayuda de Oak explica
+archivos, semillas, BIOS, consolas y torneos. La lateralidad desplaza la cruceta
+y el grupo de acciones predeterminados en GB, GBA y DS. Las posiciones manuales
+siguen teniendo prioridad. El vídeo y las coordenadas del lápiz se conservan.
+
+Se atendieron los cuatro hallazgos de la revisión de Claude sobre la beta 13.
+Se mantienen el orden de los botones y los gatillos, el tema y el estado de
+la ayuda, el foco de ida y vuelta y la ayuda de consola al elegir emulador.
+El segundo pase externo sobre los ajustes se quedó sin cuota. En un Android 10
+virtual de 320 × 640 se activaron las cinco opciones, se cambió el tamaño de los
+botones y se volvió a Mi entrenador con la letra del sistema al 200 %. Al observar
+que las leyendas seguían en Esmeralda se extendió la preferencia a la tipografía
+de Material y se añadió una prueba. Lint detectó una sangría errónea en la ficha
+de consola y se movió la ayuda fuera de la tarjeta de metadatos.
+
+Las betas 11 y 12 pasaron 348 de 355 y 350 de 357 pruebas respectivamente,
+con siete omitidas por versión. En la web local, `npm run build` generó siete
+páginas y `npm test -- --workers=1` pasó 30 pruebas con una omitida de integración.
+La portada se comprobó en Chromium a 360, 1024 y 1440 px. La web distingue estas
+pruebas locales de la beta 5 pública. No hay despliegue. Antes de redistribuir
+los núcleos experimentales sigue pendiente la revisión de licencias y fuentes
+del [ADR de Switch](adr/2026-12-13-switch-nro.md).
+
+Verificación final de la beta 13 con `-PlockemonSwitchPreview=true` y las tareas
+`:app:assembleRelease :app:testDebugUnitTest :app:lintRelease`. Compilación correcta,
+356 de 362 pruebas superadas, seis omitidas y cero errores de lint con tres avisos
+previos. `tools/check-android-apk.sh` pasó en las cuatro versiones. Se verificó
+la continuidad de firma con la beta 9. Los cuatro APK quedan fuera del repositorio.
+La instalación con `adb install -r` en el CPH2797 confirmó la versión 0.2.9-beta.13-ux.
+Se comprobó la letra sencilla también en la leyenda de tamaño de botones,
+se restauró el ajuste original, se observó el foco de regreso en Accesibilidad
+y se abrió Tutorial de Oak.
+
+Siguiente comprobación manual pendiente de aceptación. Recorrer la guía con
+TalkBack y mando físico, comprobar una partida DS con lápiz en modo zurdo
+y completar un torneo de prueba con dos clientes.

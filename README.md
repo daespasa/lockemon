@@ -133,14 +133,25 @@ El código de Lockemon se distribuye bajo la [GNU General Public License v3.0](L
 
 Los datos, sprites, fuentes y bibliotecas de terceros conservan sus propias licencias. La lista completa, con sus autores, está en [`CREDITS.md`](app/src/main/assets/gamedata/CREDITS.md) y en la pantalla de créditos de la app. Entre ellos están PokeAPI, pret/pokeemerald, Pixelarticons, mGBA (MPL 2.0), LibretroDroid (GPL-3.0) y PocketBase (MIT).
 
-### Núcleo Nintendo DS
+### Betas locales de Android
+
+La compilación con `-PlockemonSwitchPreview=true` genera la **0.2.9-beta.13-ux**. Esta versión experimental reúne los cambios de las betas 10 a 13. La descarga pública sigue en la beta 5.
+
+- **Nueva aventura** permite jugar sin cuenta. Elige Clásica, Nuzlocke, Randomlocke o Personalizada. Cambiar de modalidad conserva el guardado de la misma ROM. En Nuzlocke registra las bajas en Pausa → Opciones.
+- **Continuar aventura** aparece cuando hay una partida local disponible.
+- **Jugar con amigos** abre las salas. Al organizar un torneo, puedes revisar las reglas y volver a editarlas antes de confirmar.
+- **Mi entrenador → Tutorial de Oak** repite la guía. **Mi entrenador → Accesibilidad** permite cambiar la lectura, el contraste, el movimiento y los controles. El modo zurdo intercambia los grupos de botones y la cruceta de GB, GBA y DS y respeta las posiciones manuales.
+
+### Pruebas de Switch y 3DS
 
 La beta local de **Switch** incluye una prueba de consola ARM64 con [Unicorn 2.1.4](https://github.com/unicorn-engine/unicorn/tree/2.1.4) (GPLv2). En Linux x86_64 usa CMake 3.31.6, Ninja 1.11.1 y NDK r28c en `ANDROID_NDK_HOME`. Con los núcleos anteriores preparados, ejecuta `bash tools/switch/build.sh` y `./gradlew -PlockemonSwitchPreview=true :app:assembleRelease`. Para probar el núcleo en Linux usa `bash tools/switch/build.sh --test` con `JAVA_HOME` definido.
 
-En Juego local → 3DS y Switch → Probar Switch, el NRO debe imprimir 6 y el diagnóstico indica si responde la cola gráfica de Vulkan. Para probar el selector, genera un NRO independiente con las dos órdenes de [sample.S](tools/switch/sample.S). Puedes vincular un NRO de consola de hasta 192 KiB con segmentos contiguos alineados a 4 KiB, sin ASET, y hasta 192 KiB de BSS. Solo se admiten las llamadas de salida de texto y fin de proceso, con 100 000 instrucciones, 250 ms y 1024 bytes de salida. No hay traducción de gráficos, audio, mando ni soporte de juegos comerciales en el núcleo de prueba.
+En Nueva aventura → 3DS y Switch → Probar Switch, el NRO debe imprimir 6 y el diagnóstico indica si responde la cola gráfica de Vulkan. Para probar el selector, genera un NRO independiente con las dos órdenes de [sample.S](tools/switch/sample.S). Puedes vincular un NRO de consola de hasta 192 KiB con segmentos contiguos alineados a 4 KiB, sin ASET, y hasta 192 KiB de BSS. Solo se admiten las llamadas de salida de texto y fin de proceso, con 100 000 instrucciones, 250 ms y 1024 bytes de salida. No hay traducción de gráficos, audio, mando ni soporte de juegos comerciales en el núcleo de prueba.
 
 La prueba de **3DS** utiliza [Citra de libretro](https://github.com/libretro/citra/tree/a0483e9abe8134ae6b290cdca7d49cb77689f05b) bajo GPL-2.0-or-later. Tras `bash tools/fetch-core.sh`, compila con `./gradlew -Plockemon3dsPreview=true :app:assembleRelease`. En Juego local → 3DS y Switch, vincula un juego base sin cifrar y pulsa **Jugar en Lockemon**. Necesitas espacio temporal para la imagen y 256 MiB de margen. El botón ◎ cambia entre Circle Pad y cruceta. Guarda en el propio juego antes de salir. La partida se almacena en el espacio privado de la app, separada del emulador externo. Borrar los datos de Lockemon la elimina. No se aplican los mods ZIP automáticamente.
 En Android 17 ARM64 con Mali-G1-Ultra MC12 se probaron el arranque de Zafiro Alfa y Ultraluna y los controles en pantalla. En Zafiro Alfa también se comprobó el teclado táctil, la pausa y la carga de una partida después de actualizar el APK. El guardado de Ultraluna y los mandos físicos quedan pendientes. [Resultados de la prueba](docs/RELEVO.md).
+
+### Núcleo Nintendo DS
 
 Lockemon integra **melonDS**, de Arisotura y colaboradores, y el núcleo libretro **melonDS DS**, de Jesse Talavera y colaboradores. Ambos se distribuyen bajo GPL-3.0. El núcleo Android usa melonDS DS v1.4.0, revisión f394adbacb5722ee97c1b37c8064da9a25818310, y melonDS 16f127dbb587a73371827ce79689c5d237c4b59b. [Fuentes y licencia de melonDS DS](https://github.com/JesseTG/melonds-ds/tree/f394adbacb5722ee97c1b37c8064da9a25818310), [fuentes de melonDS](https://github.com/JesseTG/melonDS/tree/16f127dbb587a73371827ce79689c5d237c4b59b).
 
