@@ -11,6 +11,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -43,6 +45,9 @@ internal fun AdventureHome(
     var trainer by rememberSaveable { mutableStateOf(false) }
     BackHandler(trainer) { trainer = false }
     val wide = Modifier.fillMaxWidth()
+    val focus = remember { FocusRequester() }
+    val firstAction = wide.focusRequester(focus)
+    LaunchedEffect(trainer, entries != null) { focus.requestFocus() }
     Column(Modifier.fillMaxSize().testTag("title").drawBehind {
         val unit = 3.dp.roundToPx().coerceAtLeast(1)
         drawSky(unit)
@@ -60,20 +65,20 @@ internal fun AdventureHome(
                     Text("Partidas locales recientes · ${entries?.size ?: 0}", style = gbaText())
                 }
             }
-            if (last != null) RoomAction("MIS PARTIDAS", "home-library", { local(LocalEntry.LIBRARY) }, wide)
+            if (last != null) RoomAction("MIS PARTIDAS", "home-library", { local(LocalEntry.LIBRARY) }, firstAction)
             RoomAction("SONIDO · ${if (options.sound) "SÍ" else "NO"}", "home-sound",
-                { change { it.copy(sound = !it.sound) } }, wide)
+                { change { it.copy(sound = !it.sound) } }, if (last == null) firstAction else wide, checked = options.sound)
             RoomAction("VIBRACIÓN · ${if (options.vibration) "SÍ" else "NO"}", "home-vibration",
-                { change { it.copy(vibration = !it.vibration) } }, wide)
+                { change { it.copy(vibration = !it.vibration) } }, wide, checked = options.vibration)
             RoomAction("VOLVER", "home-back", { trainer = false }, wide)
         } else {
             GbaWindow {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("¿Qué quieres hacer?", Modifier.semantics { heading() }, style = gbaText())
                     if (last != null) RoomAction("CONTINUAR AVENTURA", "home-resume",
-                        { local(LocalEntry.RESUME) }, wide, tone = Section.PREMIOS.color,
-                        detail = "${last.game.file.extension.uppercase()} · ${last.variant}")
-                    RoomAction("NUEVA AVENTURA", "home-new", { local(LocalEntry.NEW) }, wide,
+                        { local(LocalEntry.RESUME) }, firstAction, tone = Section.PREMIOS.color,
+                        detail = listOf(last.game.file.extension.uppercase(), last.variant).filter { it.isNotBlank() }.joinToString(" · "))
+                    RoomAction("NUEVA AVENTURA", "home-new", { local(LocalEntry.NEW) }, if (last == null) firstAction else wide,
                         tone = if (last == null) Section.PREMIOS.color else androidx.compose.ui.graphics.Color.White,
                         detail = "Juega en este móvil sin cuenta")
                     RoomAction("JUGAR CON AMIGOS", "home-friends", friends, wide,

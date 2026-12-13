@@ -716,3 +716,13 @@ del núcleo y verificar un título compatible en dispositivo. El laboratorio sig
 Verificación final con `./gradlew --offline -PlockemonSwitchPreview=true :app:assembleRelease :app:testDebugUnitTest :app:lintRelease` y muestras locales de 3DS.
 Compilación correcta, 345 pruebas superadas, seis omitidas y cero fallos. Lint indicó
 cero errores y tres avisos previos. La prueba de Binder fue manual en el dispositivo.
+
+## Beta 10 · Inicio del 13 de diciembre de 2026
+
+[Especificación](superpowers/specs/2026-12-13-beta10-inicio.md). Inicio sin cuenta,
+Continuar según archivo disponible, acceso a salas y Mi entrenador. Cuatro hallazgos
+únicos de revisión corregidos (invitaciones y diálogos, retorno, etiqueta antigua,
+foco y estado de interruptores). Se desplazó la prueba de administración hasta el
+miembro de la lista. Compilación experimental con Switch, lint y pruebas locales
+correctas, 345 superadas de 352. APK firmado instalado sobre beta 9 en CPH2797.
+Verificados inicio vacío, acceso local, Mi entrenador y regreso.

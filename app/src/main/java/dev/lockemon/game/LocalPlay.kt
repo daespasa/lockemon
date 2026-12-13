@@ -175,13 +175,14 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
             GbaWindow { Text("Leyendo partidas…", style = gbaText()) }
         }
         library -> {
-            BackHandler { library = false }
+            fun closeLibrary() { if (openLibrary) exit() else library = false }
+            BackHandler { closeLibrary() }
             val entries = recent.orEmpty()
             var pinned by remember { mutableStateOf(favorites(prefs)) }
             Column(Modifier.fillMaxSize().background(GbaMenuSky).safeDrawingPadding()
                 .verticalScroll(rememberScrollState()).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                RoomAction("VOLVER", "library-back", { library = false }, Modifier.fillMaxWidth())
+                RoomAction("VOLVER", "library-back", ::closeLibrary, Modifier.fillMaxWidth())
                 for (entry in entries.sortedByDescending { it.game.record in pinned }) {
                     val record = entry.game.record
                     val favorite = record in pinned
@@ -216,7 +217,12 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
         }
         playing && game != null -> Box(Modifier.fillMaxSize()) {
             if (!settings) SessionDuration(prefs, game.record)
-            EmulatorScreen(game.file, game.save(context.filesDir), { playing = false },
+            EmulatorScreen(game.file, game.save(context.filesDir), {
+                if (resume) exit() else {
+                    playing = false
+                    library = openLibrary
+                }
+            },
                 onSettings = { settings = true }, covered = settings, edition = ndsEdition(game.code),
                 onSpeed = { change { it.copy(speed = nextSpeed(it.speed)) } }, onAssistOptions = change)
             if (settings) {

@@ -296,7 +296,6 @@ class AppNavTest {
     fun inviteJoinsWhenLoggedIn() {
         PendingInvite.code.value = "XYZ789"
         compose.setContent(content())
-        compose.onNodeWithTag("home-friends").performClick()
         waitFor(hasTestTag("menu-join-invite"))
         compose.onNodeWithTag("menu-join-invite").performClick()
         waitFor(hasTestTag("tag-code"))
@@ -309,7 +308,6 @@ class AppNavTest {
         joinOk = false
         PendingInvite.code.value = "XYZ789"
         compose.setContent(content())
-        compose.onNodeWithTag("home-friends").performClick()
         waitFor(hasTestTag("menu-join-invite"))
         compose.onNodeWithTag("menu-join-invite").performClick()
         waitFor(hasText("La sala o el código no existe."))
@@ -320,7 +318,6 @@ class AppNavTest {
         sessions.edit().clear().commit()
         PendingInvite.code.value = "XYZ789"
         compose.setContent(content())
-        compose.onNodeWithTag("home-friends").performClick()
         compose.waitForIdle()
         assertEquals("XYZ789", PendingInvite.code.value)
         compose.onNodeWithTag("menu-join-invite").assertDoesNotExist()
@@ -330,7 +327,6 @@ class AppNavTest {
     fun inviteCanBeDeclined() {
         PendingInvite.code.value = "XYZ789"
         compose.setContent(content())
-        compose.onNodeWithTag("home-friends").performClick()
         waitFor(hasTestTag("menu-skip-invite"))
         compose.onNodeWithTag("menu-skip-invite").performClick()
         compose.waitForIdle()
@@ -412,6 +408,7 @@ class AppNavTest {
         compose.onNodeWithTag("tab-ADMIN").performClick()
         compose.onNodeWithTag("admin-rules").assertExists()
         compose.onNodeWithTag("admin-close").assertExists()
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("member1")
         compose.onNodeWithTag("admin-member-member1").performClick()
         compose.onNodeWithTag("menu-admin-gift-member1").assertExists()
         compose.onNodeWithTag("menu-admin-reset").assertExists()

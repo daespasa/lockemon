@@ -512,7 +512,9 @@ private fun AppBody(
     val gameData = data
     var local by rememberSaveable { mutableStateOf<LocalEntry?>(null) }
     var online by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(pushRoom) { if (pushRoom != null) online = true }
+    LaunchedEffect(pushRoom, invite) {
+        if (pushRoom != null || invite != null) online = true
+    }
     val entry = local
     if (entry != null) {
         AppPage(false, ConsoleBody) {
@@ -520,13 +522,11 @@ private fun AppBody(
         }
         return
     }
+    BackHandler(online && session != null && playing == null && roomId == null && !settings && !credits &&
+        !worldOpen && !legal && !versionOpen && !busy && profileId == null) { online = false }
     if (!online) {
         AdventureHome(accountAvatar, { local = it }, { online = true }, ::saveOptions)
-        return
-    }
-    BackHandler(session != null && playing == null && roomId == null && !settings && !credits &&
-        !worldOpen && !legal && !versionOpen && !busy) { online = false }
-    TitleGate(if (initialized) session != null else null, welcome = {
+    } else TitleGate(if (initialized) session != null else null, welcome = {
         // Cliente para la dirección elegida en la bienvenida; uno nuevo si no es la actual.
         suspend fun <T> withServer(url: String, block: suspend (PocketBaseClient, AuthRepository) -> T): T {
             val client = if (url == pb.endpoint) pb else PocketBaseClient(url, engine())
@@ -959,7 +959,7 @@ private fun AppBody(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TextBox(Modifier.fillMaxWidth()) { Text("¿Quieres unirte a la sala con el código $asking?", style = gbaText()) }
             MenuWindow(listOf(
-                MenuOption("UNIRME", "join-invite") { PendingInvite.code.value = null; act { roomId = repo.join(asking) } },
+                MenuOption("UNIRME", "join-invite") { PendingInvite.code.value = null; online = true; act { roomId = repo.join(asking) } },
                 MenuOption("AHORA NO", "skip-invite") { PendingInvite.code.value = null },
             ), requestFocusOnStart = true)
         }

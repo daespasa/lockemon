@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,7 +83,7 @@ fun TabCard(title: String, color: Color, modifier: Modifier = Modifier, content:
 internal fun RoomAction(
     label: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     tone: Color = Color.White, description: String? = null, detail: String? = null,
-    enabled: Boolean = true, icon: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true, checked: Boolean? = null, icon: (@Composable () -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -111,7 +113,8 @@ internal fun RoomAction(
                 }
             }
             .focusable(enabled)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = if (checked == null) Role.Button else Role.Switch, onClick = onClick)
+            .semantics { if (checked != null) toggleableState = ToggleableState(checked) }
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
