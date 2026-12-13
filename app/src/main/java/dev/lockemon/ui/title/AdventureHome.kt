@@ -70,7 +70,7 @@ internal fun AdventureHome(
             OakGuide { path ->
                 seen()
                 guide = false
-                trainer = false
+                if (path != null) trainer = false
                 when (path) {
                     OakPath.LOCAL -> local(LocalEntry.NEW)
                     OakPath.CREATE, OakPath.JOIN -> startRoom(path)
@@ -109,7 +109,7 @@ internal fun AdventureHome(
                     if (last != null) RoomAction("CONTINUAR AVENTURA", "home-resume",
                         { local(LocalEntry.RESUME) }, firstAction, tone = Section.PREMIOS.color,
                         detail = listOf(last.game.file.extension.uppercase(), last.variant).filter { it.isNotBlank() }.joinToString(" · "))
-                    RoomAction("NUEVA AVENTURA", "home-new", { local(LocalEntry.NEW) }, if (last == null) firstAction else wide,
+                    RoomAction("NUEVA AVENTURA", "home-new", { seen(); local(LocalEntry.NEW) }, if (last == null) firstAction else wide,
                         tone = if (last == null) Section.PREMIOS.color else androidx.compose.ui.graphics.Color.White,
                         detail = "Juega en este móvil sin cuenta")
                     RoomAction("JUGAR CON AMIGOS", "home-friends", { seen(); friends() }, wide,

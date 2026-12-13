@@ -726,3 +726,12 @@ foco y estado de interruptores). Se desplazó la prueba de administración hasta
 miembro de la lista. Compilación experimental con Switch, lint y pruebas locales
 correctas, 345 superadas de 352. APK firmado instalado sobre beta 9 en CPH2797.
 Verificados inicio vacío, acceso local, Mi entrenador y regreso.
+
+## Beta 11 · Guía de Oak
+
+[Especificación](superpowers/specs/2026-12-13-beta11-oak.md). Tutorial opcional y
+repetible con cuatro recorridos. Cinco observaciones únicas atendidas en revisión
+cruzada, incluidas dos correcciones de texto, foco, retorno y pruebas de la apertura
+de cada teclado aunque exista una sala anterior. En Android 10 virtual de 320 × 640
+se recorrió la guía local con texto de sistema al 200 %. La prueba de reintento de
+notificaciones superó una vez el tiempo límite y se repitió sin relajar la aserción.

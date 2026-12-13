@@ -31,6 +31,7 @@ class OakGuideTest {
         tap("home-trainer")
         tap("oak-replay")
         tap("oak-skip")
+        tap("home-back")
         compose.onNodeWithTag("home-new").assertExists()
     }
 }

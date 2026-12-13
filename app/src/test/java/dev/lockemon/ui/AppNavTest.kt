@@ -292,6 +292,25 @@ class AppNavTest {
         compose.onNodeWithTag("menu-push-settings").assertIsDisplayed()
     }
 
+    private fun followOak(path: String) {
+        context.getSharedPreferences("connection", 0).edit().putString("last/$server/user1", "room1").commit()
+        compose.setContent(content())
+        for (tag in listOf("home-trainer", "oak-replay", "oak-$path", "oak-next", "oak-next")) {
+            compose.onNodeWithTag(tag).performScrollTo().performClick()
+        }
+    }
+
+    @Test fun oakCreateOverridesPreviousRoom() {
+        followOak("CREATE")
+        waitFor(hasText("Pon nombre a tu partida"))
+        compose.onNodeWithTag("tag-code").assertDoesNotExist()
+    }
+
+    @Test fun oakJoinOpensCodeEntry() {
+        followOak("JOIN")
+        waitFor(hasText("Introduce el código de invitación"))
+    }
+
     @Test
     fun inviteJoinsWhenLoggedIn() {
         PendingInvite.code.value = "XYZ789"
