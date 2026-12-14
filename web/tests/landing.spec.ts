@@ -71,6 +71,9 @@ test("roadmap features are not advertised as available", async ({ page }) => {
   await expect(roadmap.locator(".beta-release")).toContainText("21 pasos sin ROM ni cuenta");
   await expect(roadmap.locator(".beta-release")).toContainText("música y efectos de menú");
   await expect(roadmap.locator(".beta-release")).toContainText("Brisa de abril");
+  for (const track of ["Sendero del sur", "Plaza del reloj", "Última ronda"]) {
+    await expect(roadmap.locator(".beta-release")).toContainText(track);
+  }
   for (const text of ["profesor Oak", "Hablar con Oak", "modo zurdo", "Randomlocke", "Mi entrenador → Tutorial de Oak → Partida demo"]) {
     await expect(roadmap.locator(".roadmap")).not.toContainText(text);
     await expect(roadmap.locator(".beta-highlights")).toContainText(text);

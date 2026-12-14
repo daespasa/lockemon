@@ -29,14 +29,15 @@ Para ensayar desde la raíz con `menu_plaza`, define `partitura` con la ruta al 
 )
 ```
 
-Conserva las fuentes editables. Antes de integrar una propuesta confirma la licencia de los timbres y actualiza la generación reproducible del tema elegido para que no se pierda al regenerar. Si solo se pide una maqueta, entrega la toma temporal. Si falta la skill general, el sintetizador propio permite seguir componiendo.
+Conserva las fuentes editables. Antes de integrar una propuesta confirma la licencia de los timbres y actualiza la generación reproducible del tema elegido para que no se pierda al regenerar. Si solo se pide una maqueta, entrega la toma temporal. El sintetizador propio sigue generando los efectos.
 
 ## Regenerar el repertorio existente
 
-Edita la partitura y las envolventes de tools/lockemon-audio/scripts/render.py en el repositorio. Usa motivos originales. Conserva los nombres de recursos usados por MenuAudio y las señales visuales equivalentes.
+Edita las partituras en `tools/lockemon-audio/scripts/score.py` y los doce efectos en `scripts/render.py`. Conserva los nombres de los recursos y sus señales visuales.
 
-Ejecuta `python3 tools/lockemon-audio/scripts/render.py app/src/main/res/raw` desde la raíz con Python 3 y FFmpeg con libvorbis. El destino se crea si falta y se sustituyen los dieciséis OGG. Para experimentar usa un directorio temporal.
+Desde la raíz, ejecuta `python3 tools/lockemon-audio/scripts/render.py app/src/main/res/raw`. Primero genera y verifica los dieciséis OGG en una carpeta temporal. Con crear-musica instalada, para conservar también las partituras JSON, MIDI y WAV previas a la mezcla, usa `python3 tools/lockemon-audio/scripts/score.py /ruta/nueva/tomas /ruta/pruebas/raw`. La primera carpeta debe ser nueva.
 
-Comprueba duración y picos con `ffmpeg -i fichero.ogg -af volumedetect -f null -`. Revisa dos vueltas del bucle, cada efecto aislado y los controles en Mi entrenador. Prueba silencio, segundo plano y entrada al emulador.
+La música utiliza Python 3.10+, FluidSynth 2.2.5 y FFmpeg 4.4.2 con libvorbis. Se usa el banco TimGM6mb.sf2 de Tim Brechbill y David Bolton, GPL-2, paquete Debian timgm6mb-soundfont, instalado en /usr/share/sounds/sf2. No se distribuye el banco. Su SHA-256 es c5378b62028c920cb11e4803327983fee2f2cdff5dc89c708e39da417e51c854.
+Si está instalada, se usa crear-musica. En su ausencia se genera la vuelta central de tres pasadas MIDI con portable.py. Para probar esa vía usa `LOCKEMON_PORTABLE=1`. Si el banco está en otro directorio indica el archivo con `LOCKEMON_SF2`. Se verifica su SHA-256 antes de sintetizar.
 
-Para verificar la mezcla, ejecuta `python3 tools/lockemon-audio/scripts/check.py app/src/main/res/raw`. Comprueba los dieciséis recursos Vorbis estéreo a 32 kHz, su duración, sus picos y la unión de los cuatro temas.
+Ejecuta `python3 tools/lockemon-audio/scripts/check.py app/src/main/res/raw`. Verifica duración, picos, estéreo, fase, silencios y unión del bucle. Prueba dos vueltas y el cambio de pantalla en Android. Comprueba los controles de Mi entrenador, silencio, segundo plano y entrada al emulador.

@@ -2,6 +2,10 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.2.9-beta.19] - 2026-12-14
+
+- Cuatro composiciones originales con arreglos de ocho pistas, selección automática o fija y niveles ajustados para móvil. Se conservan las preferencias y los doce efectos.
+
 ## [0.2.9-beta.18] - 2026-12-14
 
 - Recorrido guiado de 16 pasos sobre las pantallas de la app. Hablar con Oak abre el control o la pestaña correspondiente.

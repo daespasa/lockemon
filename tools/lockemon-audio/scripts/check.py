@@ -29,7 +29,20 @@ def check(directory):
             # Algunos decodificadores devuelven relleno después de la última muestra útil.
             frame = round(duration * 32000) * 2
             if len(samples) < frame or max(abs(samples[i] - samples[frame - 2 + i]) for i in (0, 1)) > 2500:
-                raise ValueError("Salto al repetir el tema")
+                raise ValueError(f"{name}: salto al repetir el tema")
+            boundary = samples[frame - 640:frame] + samples[:640]
+            quiet = 0
+            for i in range(0, len(boundary), 2):
+                quiet = quiet + 1 if max(abs(boundary[i]), abs(boundary[i+1])) < 32 else 0
+                if quiet > 64:
+                    raise ValueError(f"{name}: más de 2 ms de silencio al repetir")
+            # Una mezcla con canales en oposición pierde la melodía en altavoces mono.
+            left, right = samples[:frame:2], samples[1:frame:2]
+            if sum(l * r for l, r in zip(left, right)) <= 0:
+                raise ValueError(f"{name}: comprueba la fase en mono")
+            for start in range(0, frame - 32000 + 1, 32000):
+                if max(map(abs, samples[start:start + 32000])) < 100:
+                    raise ValueError(f"{name}: silencio de medio segundo")
         signals.add(samples.tobytes())
         print(name, duration, peak)
     if len(signals) != len(tracks) + len(cues):
