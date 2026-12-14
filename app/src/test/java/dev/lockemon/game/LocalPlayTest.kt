@@ -121,6 +121,7 @@ class LocalPlayTest {
                 LocalPlay({}, {})
             }
         }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("style-CLASSIC").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("menu-recent").performScrollTo().performClick()
         compose.onNodeWithTag("favorite-${games.last().game.record}").performScrollTo().performClick()
         compose.onNodeWithText("GB · FAVORITA").assertExists()
