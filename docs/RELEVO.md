@@ -863,3 +863,30 @@ Gradle con `-PlockemonSwitchPreview=true`, `:app:assembleRelease`,
 errores y con cuatro avisos. Firma verificada contra la beta 13 y comprobación
 con `LOCKEMON_PREVIEW=switch bash tools/check-android-apk.sh`. SHA-256 del APK
 `202a80fea215cde5a8861243bd113e958c8181f951ca65c36c248997d3f2e4f5`.
+
+## 14 de diciembre · Beta pública 0.2.9-beta.15
+
+[Versión preliminar](https://github.com/daespasa/lockemon/releases/tag/v0.2.9-beta.15)
+desde `d98b547` con código 29 y la demo de Oak, sin núcleos experimentales.
+Estable 0.2.8. Código 30 reservado a 3DS y 31 a Switch. Usar al menos 32 en
+la siguiente pública. APK de 26 485 220 bytes con SHA-256
+`891207da6cfb58ff8de46c9d7b5c1695091506b375d85988964bd035420f52a1`.
+[Fuentes](https://lockemon.es/fuentes/lockemon-0.2.9-beta.15-fuentes.tar.gz)
+con SHA-256 `9e92c5d0b6d0958994ab689e4f0b362b18b286c3e1b347ecdec4ca77675605f7`.
+Copia verificada de web y release de la beta 14 en Contabo en
+`/var/backups/lockemon/beta-0.2.9-beta.15.fu8zPHwm`.
+
+- Tras interrupciones de Gradle y un fallo de la prueba de recientes, se esperó
+  a la carga asíncrona en la prueba, sin cambiar aserciones. Neon revisó la
+  publicación y ese cambio sin hallazgos. Gradle con un trabajador para
+  assembleRelease, testDebugUnitTest, lintRelease y tests de core-gen3 y core-nds.
+  441 superadas de 451. Lint sin errores y cuatro avisos. Firma contrastada
+  con beta 14 y beta interna de Oak, comprobación pública del APK correcta.
+- En Android virtual 10 ADB perdió la conexión durante la actualización de la
+  beta 14. Tras reconectar se verificaron la fecha inicial, versión, SHA-256
+  del APK instalado y arranque de la demo hasta la elección de compañero.
+- Siete páginas, 30 pruebas web superadas y una omitida. Sin desbordamiento en
+  360, 1024 y 1440 px. Chromium en producción verificó la guía, el SEO, la
+  versión estructurada y el botón habilitado. Salud 200, manifiesto y hashes
+  de los archivos verificados en GitHub y servidor. Sin canjear plazas.
+  Pendiente la prueba en móvil físico con TalkBack y mando.
