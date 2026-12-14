@@ -2,6 +2,12 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.2.9-beta.15] - 2026-12-14
+
+- Partida demo de 21 pasos con el profesor Oak, sin ROM ni cuenta.
+- Práctica de capturas, bajas, guardado, Diario, premios y creación de torneos.
+- Foco guiado al alternar pantalla táctil y teclado, pistas y vista previa de la letra.
+
 ## [0.2.9-beta.14] - 2026-12-13
 
 - Inicio simplificado, continuación de partida local y tutorial opcional del profesor Oak.

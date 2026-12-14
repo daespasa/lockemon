@@ -6,7 +6,7 @@ Lockemon es una app Android para jugar un Nuzlocke en grupo. Cada jugador juega 
 
 [![Licencia: GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-3E7A34)](LICENSE)
 ![Android 8.0 o posterior](https://img.shields.io/badge/Android-8.0%2B-2F2A22)
-![Beta 0.2.9-beta.14](https://img.shields.io/badge/beta-0.2.9--beta.14-F6E27A)
+![Beta 0.2.9-beta.15](https://img.shields.io/badge/beta-0.2.9--beta.15-F6E27A)
 
 > [!IMPORTANT]
 > Lockemon es un proyecto de fans sin ánimo de lucro, sin anuncios ni pagos. No incluye ni descarga ROMs: cada jugador usa su propia copia del juego. Pokémon y todos sus nombres y gráficos pertenecen a Nintendo, Game Freak y The Pokémon Company. Este proyecto no tiene relación con ellos.
@@ -23,7 +23,7 @@ La primera versión cubre la sala en directo con **Pokémon Esmeralda en españo
 - **Partida a salvo.** La SRAM se escribe de forma atómica. Si una partida ilegible fuese a sustituir a una legible, se conserva una copia `.sav.prev`.
 - **Rendimiento medido.** Arranque en frío de 254 ms y desplazamiento del Diario sin fotogramas tardíos (P90 de `frameOverrunMs` de −6,1 ms) en un móvil de gama media. Ver [rendimiento](docs/perf/fase-1.md).
 
-## Beta 0.2.9-beta.14
+## Beta 0.2.9-beta.15
 
 Funciones en pruebas de la [beta para Android](https://lockemon.es/#beta).
 
@@ -33,7 +33,7 @@ Funciones en pruebas de la [beta para Android](https://lockemon.es/#beta).
 | Nueva aventura → Opciones avanzadas → Diseño o Pausa → Personalizar | Mueve controles y pantalla, ajusta escala y transparencia, elige cruceta o palanca y guarda perfiles por consola y orientación. DS añade seis disposiciones. |
 | Salas | Random de GBA y DS con ROM de origen verificada, semilla común o individual. Requiere servidor compatible. Las generaciones I y II siguen fuera de las salas. |
 | Nueva aventura → Opciones avanzadas → Diario externo | Registro manual para generaciones I a IX. Introduce nombres separados por comas para sortear un encuentro. El sorteo no cambia la ROM. |
-| Nueva aventura → 3DS y Switch | Vincula hasta 32 documentos CIA, 3DS, CCI, CXI, NSP, NSZ o XCI sin copiarlos. La compilación experimental ofrece Citra integrado para 3DS en ARM64 con OpenGL ES 3.2. La beta 14 pública sigue usando emulador externo. Los juegos comerciales de Switch requieren otra app. En 3DS puedes generar un mod en dos revisiones compatibles. |
+| Nueva aventura → 3DS y Switch | Vincula hasta 32 documentos CIA, 3DS, CCI, CXI, NSP, NSZ o XCI sin copiarlos. La compilación experimental ofrece Citra integrado para 3DS en ARM64 con OpenGL ES 3.2. La beta 15 pública sigue usando emulador externo. Los juegos comerciales de Switch requieren otra app. En 3DS puedes generar un mod en dos revisiones compatibles. |
 | Salas → Torneos | Abre primero tu duelo. Recorre las rondas con las flechas y consulta las propuestas y victorias. Solo los administradores pueden arbitrar un combate nativo. |
 
 En la biblioteca externa, **Abrir archivo** concede al destino lectura temporal del documento individual. **Abrir emulador** inicia la aplicación sin enviar el archivo. Verifica la compatibilidad con tu emulador, en especial para instalar CIA o preparar NSZ. **Desvincular** retira el acceso de Lockemon y conserva el original. Si el tipo de juego no se puede deducir, selecciona la generación al crear el diario.
@@ -135,7 +135,9 @@ Los datos, sprites, fuentes y bibliotecas de terceros conservan sus propias lice
 
 ### Accesibilidad y pruebas locales de Android
 
-La compilación con `-PlockemonSwitchPreview=true` genera la **0.2.9-beta.15-oak**. Esta versión interna incluye la partida de práctica. En Mi entrenador → Tutorial de Oak → Partida demo puedes ensayar una captura, registrar una baja y organizar un torneo sin usar tu ROM, tus ajustes ni una sala real. La descarga pública está en la beta 14. Para verificar un APK experimental, antepón `LOCKEMON_PREVIEW=3ds` o `LOCKEMON_PREVIEW=switch` a `bash tools/check-android-apk.sh`. La verificación pública rechaza los núcleos experimentales.
+La beta pública 15 incluye una partida de práctica de 21 pasos. En **Mi entrenador → Tutorial de Oak → Partida demo** puedes ensayar una captura, registrar una baja y organizar un torneo sin ROM ni cuenta. Al salir se descartan los datos de práctica.
+
+La compilación interna con `-PlockemonSwitchPreview=true` genera la **0.2.9-beta.15-switch**. Para verificar un APK experimental, antepón `LOCKEMON_PREVIEW=3ds` o `LOCKEMON_PREVIEW=switch` a `bash tools/check-android-apk.sh`. La verificación pública rechaza los núcleos experimentales.
 
 - **Nueva aventura** permite jugar sin cuenta. Elige Clásica, Nuzlocke, Randomlocke o Personalizada. Cambiar de modalidad conserva el guardado de la misma ROM. En Nuzlocke registra las bajas en Pausa → Opciones.
 - **Continuar aventura** aparece cuando hay una partida local disponible.
