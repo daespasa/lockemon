@@ -86,6 +86,12 @@ fun OptionsScreen(
     onLeaveRoom: (() -> Unit)? = null,
     onEnableNotifications: () -> Unit = {},
 ) {
+    var soundPanel by rememberSaveable { mutableStateOf(false) }
+    if (soundPanel) {
+        SoundOptions(options, onChange) { soundPanel = false }
+        return
+    }
+    val audio = LocalMenuAudio.current
     var mode by rememberSaveable { mutableIntStateOf(LIST) }
     var bios by rememberSaveable { mutableStateOf(false) }
     var cursor by rememberSaveable { mutableIntStateOf(0) }
@@ -111,7 +117,8 @@ fun OptionsScreen(
             step = { d -> onChange { o -> o.copy(frame = enumValues<FrameStyle>().cycle(o.frame, d)) } }, act = {}),
         OptionRow("gamespeed", "VELOCIDAD JUEGO", "${options.speed}×",
             step = { onChange { o -> o.copy(speed = nextSpeed(o.speed)) } }, act = {}),
-        OptionRow("sound", "SONIDO", yesNo(options.sound), toggle = options.sound, step = { onChange { o -> o.copy(sound = !o.sound) } }, act = {}),
+        OptionRow("sound", "AUDIO GENERAL", yesNo(options.sound), toggle = options.sound, step = { onChange { o -> o.copy(sound = !o.sound) } }, act = {}),
+        OptionRow("audio", "SONIDO") { soundPanel = true },
         OptionRow("doubleaudio", "SONIDO A 2×", yesNo(options.doubleAudio), toggle = options.doubleAudio,
             step = { onChange { o -> o.copy(doubleAudio = !o.doubleAudio) } }, act = {}),
         OptionRow("buttons", "BOTONES", when (options.buttons) {
@@ -145,7 +152,10 @@ fun OptionsScreen(
     val focus = remember { FocusRequester() }
     LaunchedEffect(mode) { if (mode == LIST) focus.requestFocus() }
     BackHandler(enabled = mode != LIST) { mode = LIST }
-    fun activate(row: OptionRow) { if (row.value != null) row.step(1) else row.act() }
+    fun activate(row: OptionRow) {
+        if (row.tag != "sound") audio?.play(menuCue(row.tag, row.toggle))
+        if (row.value != null) row.step(1) else row.act()
+    }
 
     Column(Modifier.fillMaxSize().background(GbaMenuSky).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GbaWindow(modifier = Modifier.fillMaxWidth()) { Text("OPCIONES", style = gbaText()) }

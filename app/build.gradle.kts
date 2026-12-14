@@ -39,14 +39,14 @@ android {
         ndk.abiFilters += listOf("arm64-v8a", "x86_64")
         minSdk = 26
         targetSdk = 35
-        versionCode = 35
-        versionName = "0.2.9-beta.17"
+        versionCode = 38
+        versionName = "0.2.9-beta.18"
         if (switchPreview) {
-            versionCode = 37
-            versionName = "0.2.9-beta.17-switch"
+            versionCode = 40
+            versionName = "0.2.9-beta.18-switch"
         } else if (providers.gradleProperty("lockemon3dsPreview").orNull == "true") {
-            versionCode = 36
-            versionName = "0.2.9-beta.17-3ds"
+            versionCode = 39
+            versionName = "0.2.9-beta.18-3ds"
         }
     }
 

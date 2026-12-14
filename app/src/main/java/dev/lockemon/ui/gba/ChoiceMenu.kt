@@ -34,16 +34,18 @@ fun ChoiceMenu(
     tags: List<String>? = null, followCursor: Boolean = false,
 ) {
     val audio = LocalMenuAudio.current
+    val oak = dev.lockemon.ui.title.LocalOak.current
     fun choose(index: Int) {
-        audio?.play()
+        oak?.leave?.invoke()
+        audio?.play(menuCue(tags?.getOrNull(index).orEmpty()))
         onChoose(index)
     }
     var cursor by remember { mutableIntStateOf(initial.coerceIn(0, (options.size - 1).coerceAtLeast(0))) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(requestFocusOnStart) { if (requestFocusOnStart) focus.requestFocus() }
     GbaWindow(modifier = modifier.width(IntrinsicSize.Max).focusRequester(focus).focusable().gbaKeys(
-        onUp = { cursor = (cursor - 1).coerceAtLeast(0) },
-        onDown = { cursor = (cursor + 1).coerceAtMost((options.size - 1).coerceAtLeast(0)) },
+        onUp = { if (cursor > 0) audio?.play(Cue.TAB); cursor = (cursor - 1).coerceAtLeast(0) },
+        onDown = { if (cursor < options.lastIndex) audio?.play(Cue.TAB); cursor = (cursor + 1).coerceAtMost((options.size - 1).coerceAtLeast(0)) },
         onA = { if (cursor in options.indices) choose(cursor) }, onB = { audio?.play(Cue.BACK); onB() },
     )) {
         Column {

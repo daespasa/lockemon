@@ -10,6 +10,16 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
+enum class MusicChoice(val label: String) {
+    AUTO("Según la pantalla"), HOME("Brisa de abril"), TRAIL("Sendero del sur"),
+    PLAZA("Plaza del reloj"), ARENA("Última ronda"),
+}
+
+enum class EffectGroup(val label: String) {
+    NAV("Navegación y pestañas"), SETTINGS("Cambios de ajustes"), GUIDE("Oak y tutorial"),
+    ADVENTURE("Aventura y guardado"), SOCIAL("Salas y torneos"), PRIZES("Capturas y premios"),
+}
+
 enum class ButtonSize { S, M, L }
 
 /** Ajustes de OPCIONES. Sonido, botones y vibración los leerán el emulador y los efectos. */
@@ -35,6 +45,9 @@ data class GameOptions(
     val leftHanded: Boolean = false,
     val menuEffects: Boolean = true,
     val menuMusic: Boolean = true,
+    val gameSound: Boolean = true,
+    val musicChoice: MusicChoice = MusicChoice.AUTO,
+    val mutedEffects: Set<EffectGroup> = emptySet(),
 )
 
 /** 1× → 2× → 4× → 1×. */
@@ -60,6 +73,9 @@ class OptionsStore(private val store: DataStore<Preferences>) {
     private val reduceMotion = booleanPreferencesKey("comfort_reduceMotion")
     private val leftHanded = booleanPreferencesKey("comfort_leftHanded")
     private val menuEffects = booleanPreferencesKey("audio_menu_effects")
+    private val gameSound = booleanPreferencesKey("audio_game")
+    private val musicChoice = stringPreferencesKey("audio_music_choice")
+    private val mutedEffects = stringSetPreferencesKey("audio_muted_groups")
     private val menuMusic = booleanPreferencesKey("audio_menu_music")
     private val doubleAudio = booleanPreferencesKey("audio_2x")
     private val gameSpeed = intPreferencesKey("game_speed")
@@ -95,6 +111,9 @@ class OptionsStore(private val store: DataStore<Preferences>) {
             p[leftHanded] = o.leftHanded
             p[menuEffects] = o.menuEffects
             p[menuMusic] = o.menuMusic
+            p[gameSound] = o.gameSound
+            p[musicChoice] = o.musicChoice.name
+            p[mutedEffects] = o.mutedEffects.map { it.name }.toSet()
             p[doubleAudio] = o.doubleAudio
             p[notifications] = o.notifications
             p[battleAssist] = o.battleAssist
@@ -126,6 +145,9 @@ class OptionsStore(private val store: DataStore<Preferences>) {
             leftHanded = p[leftHanded] ?: false,
             menuEffects = p[menuEffects] ?: d.menuEffects,
             menuMusic = p[menuMusic] ?: d.menuMusic,
+            gameSound = p[gameSound] ?: d.gameSound,
+            musicChoice = MusicChoice.entries.find { it.name == p[musicChoice] } ?: d.musicChoice,
+            mutedEffects = EffectGroup.entries.filter { it.name in p[mutedEffects].orEmpty() }.toSet(),
             doubleAudio = p[doubleAudio] ?: false,
         )
     }

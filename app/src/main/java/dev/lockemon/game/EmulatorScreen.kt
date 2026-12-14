@@ -414,7 +414,7 @@ internal fun EmulatorScreen(
     }
     // Cerrar sesión o cambiar de servidor desde OPCIONES en partida: guardar primero, como «Salir».
     LaunchedEffect(leaveNow) { if (leaveNow) leave("OPCIONES en partida") }
-    val sound = LocalGameOptions.current.sound
+    val sound = LocalGameOptions.current.sound && options.gameSound
     val speed = LocalGameOptions.current.speed
     LaunchedEffect(game, sound, speed, options.doubleAudio) {
         game?.view?.apply {

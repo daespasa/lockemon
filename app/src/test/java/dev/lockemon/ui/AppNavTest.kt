@@ -300,6 +300,19 @@ class AppNavTest {
         }
     }
 
+    @Test fun oakOpensTheSelectedRoomOnTheRequestedTab() {
+        compose.setContent(content())
+        for (tag in listOf("home-trainer", "oak-talk", "oak-room-TEAM")) {
+            compose.onNodeWithTag(tag).performScrollTo().performClick()
+        }
+        waitFor(hasTestTag("room-room1"))
+        compose.onNodeWithTag("room-room1").performScrollTo().performClick()
+        waitFor(hasTestTag("oak-room-done"))
+        compose.onNodeWithTag("tab-PARTIDA").assertIsSelected()
+        compose.onNodeWithTag("oak-room-done").performClick()
+        compose.onNodeWithTag("oak-room-done").assertDoesNotExist()
+    }
+
     @Test fun oakCreateOverridesPreviousRoom() {
         followOak("CREATE")
         waitFor(hasText("Pon nombre a tu partida"))

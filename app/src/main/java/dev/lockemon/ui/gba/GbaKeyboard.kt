@@ -39,6 +39,7 @@ fun GbaKeyboard(
     requestFocusOnStart: Boolean = true, alphabet: String? = null, label: String = "Nombre",
     inlineDigits: Boolean = false,
 ) {
+    val audio = LocalMenuAudio.current
     var page by remember { mutableIntStateOf(0) }
     var row by remember { mutableIntStateOf(0) }
     var col by remember { mutableIntStateOf(0) }
@@ -57,10 +58,10 @@ fun GbaKeyboard(
             val curCol = col.coerceIn(0, rowSize(curRow) - 1)
 
             fun move(r: Int, c: Int) { row = r.coerceIn(0, lastRow); col = c.coerceIn(0, rowSize(row) - 1) }
-            fun type(ch: Char) { if (value.length < maxLength) onChange(value + ch) }
-            fun delete() { if (value.isNotEmpty()) onChange(value.dropLast(1)) }
+            fun type(ch: Char) { if (value.length < maxLength) { audio?.play(); onChange(value + ch) } }
+            fun delete() { if (value.isNotEmpty()) { audio?.play(Cue.BACK); onChange(value.dropLast(1)) } }
             fun nextPage() { if (alphabet == null) page = (page + 1) % PAGES.size }
-            fun command(c: Int) = when (commands[c]) { "BORRA" -> delete(); "FIN" -> onDone(); else -> nextPage() }
+            fun command(c: Int) = when (commands[c]) { "BORRA" -> delete(); "FIN" -> { audio?.play(Cue.SAVE); onDone() }; else -> nextPage() }
             fun activate(r: Int, c: Int) { if (r == lastRow) command(c) else type(letterRows[r][c]) }
 
             LaunchedEffect(requestFocusOnStart) { if (requestFocusOnStart) focus.requestFocus() }

@@ -61,14 +61,20 @@ internal fun OakGuide(finish: (OakPath?) -> Unit) {
         }
     }
     BackHandler { previous() }
+    val oak = LocalOak.current
     val route = path
     val wide = Modifier.fillMaxWidth()
     val focus = remember { FocusRequester() }
     LaunchedEffect(route, step) { focus.requestFocus() }
     Column(wide.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (route == null) {
-            OakMessage("¡Hola! Soy Oak. ¿Practicamos juntos? No necesitas una ROM ni una cuenta.")
-            RoomAction("PARTIDA DEMO", "oak-TOUR", { practice = true }, wide.focusRequester(focus),
+            OakMessage("Te enseñaré cada botón en su pantalla. Puedes salir en cualquier momento.")
+            if (oak != null) {
+                RoomAction("RECORRER LA APP", "oak-live", oak.start, wide.focusRequester(focus),
+                    tone = Section.PREMIOS.color, detail = "Sigue el marco amarillo")
+                RoomAction("HABLAR CON OAK", "oak-ask", oak.ask, wide, detail = "Elige una pregunta")
+            }
+            RoomAction("PARTIDA DEMO", "oak-TOUR", { practice = true }, if (oak == null) wide.focusRequester(focus) else wide,
                 tone = Section.PREMIOS.color, detail = "Aprende jugando · Sin tocar tus partidas")
             for (choice in OakPath.entries) {
                 RoomAction(choice.label, "oak-${choice.name}", { path = choice },

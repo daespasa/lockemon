@@ -20,7 +20,8 @@ class PreferencesTest {
     fun comfortPersistsWithoutResettingOtherSettings() = runBlocking {
         val scope = CoroutineScope(Job())
         val store = open(scope)
-        val expected = GameOptions(menuMusic = false, menuEffects = false, plainText = true, largeText = true, contrast = true, reduceMotion = true, leftHanded = true, doubleAudio = true)
+        val expected = GameOptions(gameSound = false, musicChoice = MusicChoice.PLAZA,
+            mutedEffects = setOf(EffectGroup.NAV, EffectGroup.GUIDE), menuMusic = false, menuEffects = false, plainText = true, largeText = true, contrast = true, reduceMotion = true, leftHanded = true, doubleAudio = true)
         store.update { expected }
         store.update { it.copy(sound = false) }
         assertEquals(expected.copy(sound = false), store.options.first())

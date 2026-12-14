@@ -51,11 +51,27 @@ internal fun AdventureHome(
         first = false
         guidePrefs.edit().putBoolean("seen", true).apply()
     }
+    var soundPanel by rememberSaveable { mutableStateOf(false) }
     var comfort by rememberSaveable { mutableStateOf(false) }
     var restoreComfort by remember { mutableStateOf(false) }
     fun closeComfort() {
         restoreComfort = true
         comfort = false
+    }
+    val oak = LocalOak.current
+    val stop = oak?.stop
+    LaunchedEffect(stop) {
+        if (stop != null) {
+            guide = false
+            trainer = stop.page != OakPage.HOME
+            comfort = stop.page == OakPage.COMFORT
+            soundPanel = stop.page == OakPage.AUDIO
+            restoreComfort = false
+        }
+    }
+    if (soundPanel) {
+        dev.lockemon.ui.ajustes.SoundOptions(options, change) { soundPanel = false }
+        return
     }
     BackHandler(comfort) { closeComfort() }
     BackHandler(trainer && !guide && !comfort) { trainer = false }
@@ -67,7 +83,7 @@ internal fun AdventureHome(
         if (restoreComfort && trainer && !comfort) {
             comfortFocus.requestFocus()
             restoreComfort = false
-        } else if (!guide) focus.requestFocus()
+        } else if (!guide && stop == null) focus.requestFocus()
     }
     Column(Modifier.fillMaxSize().testTag("title").drawBehind {
         val unit = 3.dp.roundToPx().coerceAtLeast(1)
@@ -103,6 +119,8 @@ internal fun AdventureHome(
             if (last != null) RoomAction("MIS PARTIDAS", "home-library", { local(LocalEntry.LIBRARY) }, firstAction)
             RoomAction("SONIDO · ${if (options.sound) "SÍ" else "NO"}", "home-sound",
                 { change { it.copy(sound = !it.sound) } }, if (last == null) firstAction else wide, checked = options.sound)
+            RoomAction("OPCIONES DE SONIDO", "home-audio", { soundPanel = true }, wide,
+                detail = "Temas, juego y efectos")
             RoomAction("MÚSICA DE MENÚ · ${if (options.menuMusic) "SÍ" else "NO"}", "home-music",
                 { change { it.copy(menuMusic = !it.menuMusic) } }, wide, enabled = options.sound, checked = options.menuMusic)
             RoomAction("EFECTOS DE MENÚ · ${if (options.menuEffects) "SÍ" else "NO"}", "home-effects",
@@ -111,16 +129,21 @@ internal fun AdventureHome(
                 { change { it.copy(vibration = !it.vibration) } }, wide, checked = options.vibration)
             RoomAction("ACCESIBILIDAD", "home-comfort", { comfort = true }, wide.focusRequester(comfortFocus),
                 detail = "Lectura, contraste y modo zurdo")
+            if (oak != null) RoomAction("HABLAR CON OAK", "oak-talk", { seen(); oak.ask() }, wide,
+                detail = "Preguntas y ayuda en cada pantalla")
             RoomAction("TUTORIAL DE OAK", "oak-replay", { guide = true }, wide)
             RoomAction("VOLVER", "home-back", { trainer = false }, wide)
         } else {
-            if (first && entries?.isEmpty() == true) {
+            if (stop == null && first && entries?.isEmpty() == true) {
                 TextBox(wide) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TrainerSprite("oak", 72)
                         Column {
                             Text("¡Hola! Soy Oak.", style = gbaText())
-                            RoomAction("GUÍAME", "oak-open", { guide = true }, wide)
+                            RoomAction("GUÍAME", "oak-open", {
+                                seen()
+                                if (oak == null) guide = true else oak.start()
+                            }, wide)
                         }
                     }
                 }

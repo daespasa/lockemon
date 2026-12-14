@@ -64,7 +64,7 @@ fun SectionTabs(sections: List<Section>, selected: Section, onSelect: (Section) 
                             .background(fill)
                             .border(2.dp, GbaInk, Folder)
                             .then(if (s == practice) Modifier.padding(2.dp).border(3.dp, Color(0xFFFFDA42), Folder) else Modifier)
-                            .selectable(active, role = Role.Tab, onClick = { if (!active) audio?.play(); onSelect(s) })
+                            .selectable(active, role = Role.Tab, onClick = { if (!active) audio?.play(when (s) { Section.TORNEOS -> Cue.BATTLE; Section.PREMIOS -> Cue.REWARD; else -> Cue.TAB }); onSelect(s) })
                             .heightIn(min = if (active) 64.dp else 52.dp).padding(vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
@@ -114,7 +114,7 @@ fun SmallTabs(
                     .heightIn(min = 44.dp).testTag(tag(i))
                     .background(if (active) color else lerp(color, Color.White, 0.6f), SmallTab)
                     .border(2.dp, GbaInk, SmallTab)
-                    .selectable(active, role = Role.Tab, onClick = { if (!active) audio?.play(); onSelect(i) })
+                    .selectable(active, role = Role.Tab, onClick = { if (!active) audio?.play(Cue.TAB); onSelect(i) })
                     .padding(horizontal = if (fillWidth) 4.dp else 10.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {

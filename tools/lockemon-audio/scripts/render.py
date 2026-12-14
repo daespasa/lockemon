@@ -142,9 +142,69 @@ def theme():
     return mix
 
 
+# Dos frases de cuatro compases por tema. La segunda vuelta cambia la respuesta.
+SONGS = {
+    "trail": (112, "pluck", [
+        (38, (53,57,62), (74, 69, 77, 76)), (46, (53,58,62), (74, 70, 65, 69)),
+        (41, (53,57,60), (72, 77, 81, 79)), (36, (55,60,64), (76, 72, 67, 0)),
+        (43, (55,58,62), (70, 74, 79, 77)), (38, (53,57,62), (76, 74, 69, 0)),
+        (46, (53,58,62), (70, 77, 74, 70)), (45, (52,57,61), (69, 73, 76, 81)),
+    ]),
+    "plaza": (120, "piano", [
+        (43, (55,59,62), (71, 74, 76, 79)), (47, (54,59,62), (78, 74, 71, 0)),
+        (36, (55,60,64), (76, 79, 83, 81)), (38, (54,57,62), (78, 76, 74, 0)),
+        (40, (55,59,64), (67, 71, 76, 74)), (45, (57,60,64), (72, 76, 81, 79)),
+        (36, (55,60,64), (76, 72, 67, 69)), (38, (54,57,62), (74, 78, 81, 0)),
+    ]),
+    "arena": (144, "reed", [
+        (40, (52,55,59), (76, 83, 79, 78)), (36, (55,60,64), (76, 72, 79, 76)),
+        (38, (54,57,62), (74, 81, 78, 74)), (35, (54,59,63), (75, 78, 83, 0)),
+        (40, (55,59,64), (83, 79, 76, 71)), (43, (55,59,62), (74, 79, 83, 86)),
+        (45, (57,60,64), (84, 81, 79, 76)), (35, (54,59,63), (75, 71, 78, 83)),
+    ]),
+}
+
+
+def arrange(bpm, lead, bars):
+    beat = 128 / bpm
+    mix = Mix(64 * beat)
+    for bar, (root, chord, melody) in enumerate(bars * 2):
+        base = 4 * bar
+        for i, pitch in enumerate(chord):
+            mix.note("strings", base * beat, 4.1 * beat, pitch, .085, (i - 1) * .5)
+        for t in (0, 2):
+            mix.note("bass", (base + t) * beat, 1.65 * beat, root + (7 if t else 0), .37)
+            mix.add(drum("kick"), (base + t) * beat, .27)
+            mix.add(drum("brush"), (base + t + 1) * beat, .13)
+        for i in range(8):
+            t = (base + i / 2) * beat
+            mix.note("piano" if lead == "pluck" else "pluck", t, .85 * beat,
+                     chord[(i + bar) % 3], .16, -.35)
+            if lead == "reed" or i % 2:
+                mix.add(drum("hat"), t, .045, .32)
+        rhythm = {"reed": (0, .5, 1.5, 2.5), "piano": (0, 1, 1.75, 3),
+                  "pluck": (0, .75, 2, 2.75)}[lead]
+        for i, pitch in enumerate(melody):
+            if pitch:
+                t = (base + rhythm[i]) * beat
+                mix.note(lead, t, ((rhythm + (4,))[i+1] - rhythm[i]) * beat, pitch, .44, .1)
+                if bar >= 8:
+                    mix.note("bell", t + .5 * beat, .9, pitch + (12 if pitch < 78 else 0), .12, .4)
+        if bar % 2:
+            mix.note("reed", (base + 3.25) * beat, .7 * beat, chord[1] + 12, .16, -.42)
+    return mix
+
+
 def effects():
     # Instrumento, inicio y duración en pulsos, nota MIDI, nivel, panorama y barrido.
     return {
+        "tab": [("pluck", 0, .2, 71, .4, -.25, -.18), ("pluck", .08, .18, 78, .3, .25, 0)],
+        "enable": [("bell", 0, .32, 81, .4, .11, -.3)],
+        "disable": [("pluck", 0, .27, 62, .5, -.11, .5)],
+        "oak": [("piano", 0, .34, 67, .4, -.1, 0), ("reed", .13, .32, 72, .3, .1, 0)],
+        "battle": [("bass", 0, .46, 47, .6, 0, .6), ("reed", .12, .34, 71, .4, .15, -.24)],
+        "room": [("piano", i * .12, .38, pitch, .5, (i - 1) * .17, 0) for i, pitch in enumerate((62, 69, 74))],
+        "save": [("bell", 0, .45, 76, .35, -.15, 0), ("bell", .16, .45, 79, .35, .15, 0)],
         "select": [("pluck", 0, .14, 76, .6, 0, -.25), ("bell", .065, .22, 83, .4, .1, 0)],
         "back": [("reed", 0, .22, 67, .5, 0, .55), ("pluck", .13, .22, 60, .4, -.1, 0)],
         "step": [("pluck", 0, .18, 57, .6, -.2, .6), ("pluck", .2, .17, 64, .5, .2, .4)],
@@ -164,4 +224,6 @@ if __name__ == "__main__":
         for note in notes:
             effect.note(*note)
         effect.save(dest / f"menu_{name}.ogg")
+    for name, song in SONGS.items():
+        arrange(*song).save(dest / f"menu_{name}.ogg")
     theme().save(dest / "menu_theme.ogg")

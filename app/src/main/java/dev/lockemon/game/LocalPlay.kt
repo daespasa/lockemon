@@ -28,6 +28,7 @@ import dev.lockemon.ui.ajustes.NdsBiosDialog
 import dev.lockemon.ui.gba.*
 import dev.lockemon.ui.sala.RandomPreset
 import dev.lockemon.ui.title.OakHelp
+import dev.lockemon.ui.title.OakStop
 import kotlinx.coroutines.*
 import java.io.File
 import java.io.IOException
@@ -150,12 +151,20 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
     var preset by rememberSaveable { mutableStateOf(RandomPreset.ROUTES) }
     var playing by rememberSaveable { mutableStateOf(resume) }
     var controls by remember { mutableStateOf<String?>(null) }
-    var settings by remember { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    var soundPanel by rememberSaveable { mutableStateOf(false) }
     var consoles by rememberSaveable { mutableStateOf(false) }
     var diary by rememberSaveable { mutableStateOf(false) }
     var bios by remember { mutableStateOf(false) }
     var style by rememberSaveable { mutableStateOf(AdventureStyle.CLASSIC) }
     var advanced by rememberSaveable { mutableStateOf(false) }
+    val stop = dev.lockemon.ui.title.LocalOak.current?.stop
+    LaunchedEffect(stop) {
+        if (stop != null) {
+            if (stop == OakStop.SEED || stop == OakStop.ADVANCED) style = AdventureStyle.RANDOM
+            advanced = stop == OakStop.SEED
+        }
+    }
     var randomChoice by rememberSaveable { mutableStateOf(true) }
     var rulesChoice by rememberSaveable { mutableStateOf(false) }
     val random = style == AdventureStyle.RANDOM || style == AdventureStyle.CUSTOM && randomChoice
@@ -246,7 +255,9 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
             },
                 onSettings = { settings = true }, covered = settings, edition = ndsEdition(game.code),
                 onSpeed = { change { it.copy(speed = nextSpeed(it.speed)) } }, onAssistOptions = change)
-            if (settings) {
+            if (settings && soundPanel) {
+                dev.lockemon.ui.ajustes.SoundOptions(options, change) { soundPanel = false }
+            } else if (settings) {
                 BackHandler { settings = false }
                 Box(Modifier.fillMaxSize().background(ConsoleBody), contentAlignment = Alignment.Center) {
                     val locke = recent?.firstOrNull()?.nuzlocke == true
@@ -261,7 +272,7 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                     ) else emptyList()
                     Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState())) {
                         MenuWindow(tracking + listOf(
-                            MenuOption("SONIDO · ${if (options.sound) "SÍ" else "NO"}", "sound") { change { it.copy(sound = !it.sound) } },
+                            MenuOption("SONIDO", "sound") { soundPanel = true },
                             MenuOption("VIBRACIÓN · ${if (options.vibration) "SÍ" else "NO"}", "vibration") { change { it.copy(vibration = !it.vibration) } },
                             MenuOption("VELOCIDAD · ${options.speed}×", "speed") { change { it.copy(speed = nextSpeed(it.speed)) } },
                             MenuOption("VOLVER", "back") { settings = false },
@@ -278,7 +289,7 @@ internal fun LocalPlay(change: ((GameOptions) -> GameOptions) -> Unit, exit: () 
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val wide = Modifier.fillMaxWidth()
                 val focus = remember { FocusRequester() }
-                LaunchedEffect(busy) { if (!busy) focus.requestFocus() }
+                LaunchedEffect(busy) { if (!busy && stop == null) focus.requestFocus() }
                 TabCard("NUEVA AVENTURA", Section.TORNEOS.color, wide) {
                     Text("GB, GBC, GBA o DS. La misma ROM conserva su partida local.", style = gbaText())
                     AdventureStyle.entries.forEach { option ->

@@ -93,6 +93,7 @@ import dev.lockemon.ui.title.TitleGate
 import dev.lockemon.ui.title.AdventureHome
 import dev.lockemon.ui.title.LocalEntry
 import dev.lockemon.ui.title.OakPath
+import dev.lockemon.data.MusicChoice
 import dev.lockemon.ui.welcome.WelcomeScreen
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
@@ -144,6 +145,7 @@ private fun AppBody(
     var profileId by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var roomHelp by rememberSaveable { mutableStateOf<dev.lockemon.ui.title.OakRoom?>(null) }
     var guidedRoom by rememberSaveable { mutableStateOf<OakPath?>(null) }
     var roomId by rememberSaveable { mutableStateOf<String?>(null) }
     var worldOpen by remember(pb, session) { mutableStateOf(false) }
@@ -292,7 +294,7 @@ private fun AppBody(
         // La sesión guardada basta para entrar; se renueva después sin hacer esperar a la pantalla.
         try {
             session = auth.stored()
-            if (session != null && roomId == null && guidedRoom == null) roomId = prefs.getString("last/${pb.endpoint}/${session!!.userId}", null)
+            if (session != null && roomId == null && guidedRoom == null && roomHelp == null) roomId = prefs.getString("last/${pb.endpoint}/${session!!.userId}", null)
         } catch (e: Exception) { fail(e) } finally { initialized = true }
         if (session != null) try { auth.refresh(); terms = auth.termsVersion.value } catch (e: Exception) { fail(e) }
     }
@@ -325,6 +327,7 @@ private fun AppBody(
             legal = false
             versionOpen = false
             worldOpen = false
+            roomHelp = null
             guidedRoom = null
             roomId = requested
             tab = Section.DIARIO.ordinal
@@ -520,23 +523,44 @@ private fun AppBody(
     LaunchedEffect(pushRoom, invite) {
         if (pushRoom != null || invite != null) online = true
     }
-    val entry = local
-    if (entry != null) {
-        AppPage(false, ConsoleBody) {
-            LocalPlay(::saveOptions, { local = null }, entry == LocalEntry.RESUME, entry == LocalEntry.LIBRARY)
-        }
-        return
+    val menuAudio = dev.lockemon.ui.gba.LocalMenuAudio.current
+    val area = when {
+        local != null -> MusicChoice.TRAIL
+        !online -> MusicChoice.HOME
+        roomId != null && tab == Section.TORNEOS.ordinal -> MusicChoice.ARENA
+        else -> MusicChoice.PLAZA
     }
-    BackHandler(online && session != null && playing == null && roomId == null && !settings && !credits &&
+    LaunchedEffect(menuAudio, area) { menuAudio?.area(area) }
+    LaunchedEffect(roomId, roomHelp) {
+        if (roomId != null) roomHelp?.let { tab = it.section.ordinal }
+    }
+    val entry = local
+    BackHandler(entry == null && online && session != null && playing == null && roomId == null && !settings && !credits &&
         !worldOpen && !legal && !versionOpen && !busy && profileId == null) { online = false }
-    if (!online) {
-        AdventureHome(accountAvatar, { local = it }, {
-            guidedRoom = null
-            online = true
-        }, ::saveOptions) {
+    if (!online || entry != null) {
+        val startRoom: (OakPath) -> Unit = {
+            roomHelp = null
             guidedRoom = it
             roomId = null
             online = true
+        }
+        dev.lockemon.ui.title.OakHost({ local = it }, startRoom, { topic ->
+            roomHelp = topic
+            guidedRoom = null
+            roomId = null
+            online = true
+        }) {
+            if (entry != null) {
+                AppPage(false, ConsoleBody) {
+                    LocalPlay(::saveOptions, { local = null }, entry == LocalEntry.RESUME, entry == LocalEntry.LIBRARY)
+                }
+            } else {
+                AdventureHome(accountAvatar, { local = it }, {
+                    roomHelp = null
+                    guidedRoom = null
+                    online = true
+                }, ::saveOptions, startRoom)
+            }
         }
     } else TitleGate(if (initialized) session != null else null, welcome = {
         // Cliente para la dirección elegida en la bienvenida; uno nuevo si no es la actual.
@@ -563,7 +587,7 @@ private fun AppBody(
                 withServer(url) { client, _ -> client.requestPasswordReset(email) }
             },
             onDone = { session = welcomed; roomId = null; playing = null },
-            onExit = { guidedRoom = null; online = false },
+            onExit = { roomHelp = null; guidedRoom = null; online = false },
         )
     }, startImmediately = true) { if (session != null && terms != null && terms != Legal.TERMS_VERSION) {
         AppPage(busy, GbaMenuSky) {
@@ -763,6 +787,7 @@ private fun AppBody(
                                 roomId = repo.create(setup, romHash, rules.copy(randomizer = options), if (code == "BPES") "emerald-es" else code)
                             } },
                             { settings = true },
+                            helpSection = roomHelp?.section?.label, closeHelp = { roomHelp = null },
                             guidedRoom = guidedRoom, onGuidanceUsed = { guidedRoom = null },
                             onRetry = if (listFailed) ({ reload++ }) else null,
                             onProfile = { profileId = session?.userId },
@@ -897,13 +922,17 @@ private fun AppBody(
                                         onKick = { member -> act { repo.kick(current.room.id, member); reload++ } })
                                 }
                             }
-                            SectionTabs(sections, section, { tab = it.ordinal })
+                            roomHelp?.let { topic ->
+                                dev.lockemon.ui.title.OakRoomTip(topic) { roomHelp = null }
+                            }
+                            SectionTabs(sections, section, { roomHelp = null; tab = it.ordinal }, practice = roomHelp?.section)
                         }
                     } }
                 }
             }
         }
     } }
+    if (entry != null) return
     if (askPush && session != null && (playing == null || settings)) Dialog(onDismissRequest = { askPush = false }) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TextBox(Modifier.fillMaxWidth()) {

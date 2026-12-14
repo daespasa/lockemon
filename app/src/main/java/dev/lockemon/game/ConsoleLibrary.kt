@@ -194,7 +194,7 @@ internal fun ConsoleLibrary(exit: () -> Unit) {
                                 player.launch(Intent(context, ThreeDsActivity::class.java).apply {
                                     data = uri
                                     putExtra("extension", current.extension)
-                                    putExtra("sound", options.sound)
+                                    putExtra("sound", options.sound && options.gameSound)
                                     putExtra("vibration", options.vibration)
                                 })
                             }

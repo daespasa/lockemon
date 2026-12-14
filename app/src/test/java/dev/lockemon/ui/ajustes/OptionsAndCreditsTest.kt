@@ -59,6 +59,19 @@ class OptionsAndCreditsTest {
     }
 
     @Test
+    fun soundPanelReturnsToOptionsWithGameAndMenuIndependent() {
+        var options by mutableStateOf(GameOptions())
+        compose.setContent { OptionsScreen(options, { options = it(options) }, "http://x", {}, {}, {}, {}) }
+        for (tag in listOf("option-audio", "audio-game", "audio-track-TRAIL", "audio-done")) {
+            compose.onNodeWithTag(tag).performScrollTo().performClick()
+        }
+        compose.onNodeWithTag("option-audio").assertExists()
+        assertEquals(false, options.gameSound)
+        assertEquals(true, options.menuMusic && options.menuEffects)
+        assertEquals(dev.lockemon.data.MusicChoice.TRAIL, options.musicChoice)
+    }
+
+    @Test
     fun quickChangesComposeInsteadOfOverwriting() {
         val changes = mutableListOf<(GameOptions) -> GameOptions>()
         compose.setContent { OptionsScreen(GameOptions(), { changes += it }, "http://x", {}, {}, {}, {}) }

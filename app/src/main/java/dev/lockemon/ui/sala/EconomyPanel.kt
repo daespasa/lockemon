@@ -168,7 +168,7 @@ private fun Objective(
     Text(title, style = gbaText(), modifier = Modifier.padding(top = 8.dp))
     Text(if (claimed) "Recompensa cobrada" else description, style = gbaText())
     if (ready && !claimed && allow) RoomAction("COBRAR RECOMPENSA", id.ifEmpty { action },
-        { onClaim(action, id, "") }, Modifier.fillMaxWidth())
+        { onClaim(action, id, "") }, Modifier.fillMaxWidth(), cue = dev.lockemon.ui.gba.Cue.REWARD)
 }
 
 @Composable

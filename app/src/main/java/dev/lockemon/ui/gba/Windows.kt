@@ -11,6 +11,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +31,7 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -84,13 +88,21 @@ fun TabCard(title: String, color: Color, modifier: Modifier = Modifier, content:
 internal fun RoomAction(
     label: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     tone: Color = Color.White, description: String? = null, detail: String? = null,
-    enabled: Boolean = true, checked: Boolean? = null, icon: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true, checked: Boolean? = null, cue: Cue? = null, icon: (@Composable () -> Unit)? = null,
 ) {
     val audio = LocalMenuAudio.current
+    val oak = dev.lockemon.ui.title.LocalOak.current
+    val marked = oak?.target == tag
+    val returnFocus = remember { FocusRequester() }
+    if (oak?.restore == tag && enabled) LaunchedEffect(tag) {
+        returnFocus.requestFocus()
+        oak.restored()
+    }
     val activate = {
         if (enabled) {
-            if (tag != "home-sound" && tag != "home-effects" && tag != "home-music") audio?.play(menuCue(tag))
+            if (tag !in listOf("home-sound", "home-effects", "home-music", "audio-sound", "audio-effects")) audio?.play(cue ?: menuCue(tag, checked))
             onClick()
+            if (oak?.stop != null) oak.touch(tag)
         }
     }
     val interaction = remember { MutableInteractionSource() }
@@ -115,7 +127,15 @@ internal fun RoomAction(
         else -> GbaInk
     }
     Row(
-        modifier.heightIn(min = 48.dp)
+        modifier.focusRequester(returnFocus).practiceFocus(marked)
+            .then(if (marked) Modifier.semantics {
+                stateDescription = when (checked) {
+                    true -> "Señalado por Oak · Activado"
+                    false -> "Señalado por Oak · Desactivado"
+                    null -> "Señalado por Oak"
+                }
+            } else Modifier)
+            .heightIn(min = 48.dp)
             .background(bg)
             .border(if (focused && enabled) 3.dp else 2.dp, borderColor)
             .testTag(tag)
@@ -149,10 +169,11 @@ fun InfoTag(
     text: String, modifier: Modifier = Modifier,
     icon: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null,
 ) {
+    val audio = LocalMenuAudio.current
     val shape = RoundedCornerShape(50)
     Row(
         modifier.heightIn(min = 48.dp).background(Color(0xFFF8D030), shape).border(2.dp, GbaInk, shape)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button) { audio?.play(Cue.ROOM); onClick() } else Modifier)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

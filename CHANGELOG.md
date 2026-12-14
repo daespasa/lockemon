@@ -2,6 +2,11 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.2.9-beta.18] - 2026-12-14
+
+- Recorrido guiado de 16 pasos sobre las pantallas de la app. Hablar con Oak abre el control o la pestaña correspondiente.
+- Cuatro temas automáticos o fijos y doce efectos. Opciones de sonido separa juego, música y seis grupos de efectos.
+
 ## [0.2.9-beta.17] - 2026-12-14
 
 - Nueva música de menú en estéreo, Brisa de abril, con piano, viento, cuerdas, bajo y percusión.

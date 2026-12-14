@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -106,10 +107,14 @@ fun SalaPickerScreen(
     avatar: String = "boy",
     onWorld: (() -> Unit)? = null,
     guidedRoom: OakPath? = null, onGuidanceUsed: () -> Unit = {},
+    helpSection: String? = null, closeHelp: () -> Unit = {},
 ) {
     var mode by rememberSaveable { mutableIntStateOf(NONE) }
+    val audio = LocalMenuAudio.current
+    var explanation by rememberSaveable { mutableStateOf<OakPath?>(null) }
     LaunchedEffect(guidedRoom) {
         if (guidedRoom != null) {
+            explanation = guidedRoom
             mode = when (guidedRoom) {
                 OakPath.CREATE -> NAME
                 OakPath.JOIN -> JOIN
@@ -170,6 +175,8 @@ fun SalaPickerScreen(
     if (cursor >= total) cursor = total - 1
     fun activate(i: Int) {
         if (busy) return
+        explanation = null
+        audio?.play(Cue.ROOM)
         when {
             i < rooms.size -> onRoom(rooms[i].room.id)
             i == profileIndex -> onProfile?.invoke()
@@ -190,6 +197,12 @@ fun SalaPickerScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (helpSection != null) {
+                val hint = if (rooms.isEmpty()) "Necesitas una sala. Crea una o usa un código."
+                    else "Elige una sala para que te enseñe $helpSection."
+                RoomAction("OAK · $helpSection", "oak-picker", closeHelp, Modifier.fillMaxWidth(),
+                    detail = "$hint Toca aquí para cerrar la ayuda.")
+            }
             SignWindow(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("MIS SALAS", style = gbaText(), modifier = Modifier.weight(1f))
@@ -233,12 +246,14 @@ fun SalaPickerScreen(
             JOIN -> Entering(
                 { GbaKeyboard(code, 6, { code = it }, { if (code.length == 6 && !busy) { onJoin(code); mode = NONE } },
                     alphabet = INVITE_ALPHABET, label = "Código") },
-                "Introduce el código de invitación") { mode = NONE }
+                "Introduce el código de invitación",
+                oak = if (explanation == OakPath.JOIN) "Oak · Escribe los seis caracteres y pulsa FIN para entrar." else null) { mode = NONE }
             NAME -> Entering(
                 { GbaKeyboard(name, 40, { name = it }, { if (name.isNotBlank()) mode = IDENTITY },
                     label = "Nombre de la sala", inlineDigits = true) },
                 "Pon nombre a tu partida",
-                step = "PASO 1/3 · NOMBRE DE LA SALA") { mode = NONE }
+                step = "PASO 1/3 · NOMBRE DE LA SALA",
+                oak = if (explanation == OakPath.CREATE) "Oak · Escribe el nombre y pulsa FIN. Luego elegirás la privacidad." else null) { mode = NONE }
         }
     }
 }
@@ -269,12 +284,14 @@ private fun Entry(
 }
 
 @Composable
-private fun ColumnScope.Entering(keyboard: @Composable () -> Unit, hint: String, step: String? = null, onCancel: () -> Unit) {
+private fun ColumnScope.Entering(keyboard: @Composable () -> Unit, hint: String, step: String? = null, oak: String? = null, onCancel: () -> Unit) {
     Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         if (step != null) Text(step, style = gbaText().copy(color = Color.Black))
         Text(hint, style = gbaText().copy(color = Color.Black))
-        Box(Modifier.weight(1f, fill = false)) { keyboard() }
+        if (oak != null) Text(oak, style = gbaText().copy(color = Color.Black))
+        Box(Modifier.weight(1f, fill = false).then(if (oak != null)
+            Modifier.border(3.dp, Color(0xFFFFDA42)).padding(3.dp) else Modifier)) { keyboard() }
         Text("CANCELAR", style = gbaText().copy(color = Color.Black),
             modifier = Modifier.heightIn(min = 44.dp).wrapContentHeight(Alignment.CenterVertically)
                 .clickable(role = Role.Button, onClick = onCancel).padding(horizontal = 8.dp))
