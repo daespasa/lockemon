@@ -2,6 +2,11 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.2.9-beta.17] - 2026-12-14
+
+- Nueva música de menú en estéreo, Brisa de abril, con piano, viento, cuerdas, bajo y percusión.
+- Cinco efectos rediseñados para seleccionar, volver, avanzar, capturar y recibir premios.
+
 ## [0.2.9-beta.16] - 2026-12-14
 
 - Tema original de menú y cinco efectos de navegación y práctica con Oak.
