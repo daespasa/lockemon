@@ -73,10 +73,10 @@ internal fun AdventureHome(
         val unit = 3.dp.roundToPx().coerceAtLeast(1)
         drawSky(unit)
         drawClouds(unit, 0f)
-    }.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+    }.safeDrawingPadding().then(if (guide) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(if (guide) 12.dp else 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
-        Image(rememberVectorPainter(LockemonLogo), "Lockemon",
+        if (!guide) Image(rememberVectorPainter(LockemonLogo), "Lockemon",
             Modifier.widthIn(max = 300.dp).fillMaxWidth(.9f).aspectRatio(5.2f))
         val last = entries?.firstOrNull()
         if (comfort) {

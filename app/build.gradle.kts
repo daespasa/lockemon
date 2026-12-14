@@ -42,8 +42,8 @@ android {
         versionCode = 25
         versionName = "0.2.9-beta.14"
         if (switchPreview) {
-            versionCode = 27
-            versionName = "0.2.9-beta.14-switch"
+            versionCode = 28
+            versionName = "0.2.9-beta.15-oak"
         } else if (providers.gradleProperty("lockemon3dsPreview").orNull == "true") {
             versionCode = 26
             versionName = "0.2.9-beta.14-3ds"

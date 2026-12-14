@@ -2,6 +2,8 @@ package dev.lockemon.ui.title
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,20 +29,15 @@ enum class OakPath(val label: String, val action: String, val lessons: List<Stri
         "Pide el código de seis caracteres a quien creó la sala. Si tienes un enlace, también puedes abrirlo directamente.",
         "Después de iniciar sesión, escribe el código. Cuando entres, revisa las reglas en el Diario antes de jugar."
     )),
-    TOUR("Conocer Lockemon", "VOLVER AL INICIO", listOf(
-        "En una aventura local, tu partida se guarda en el móvil. En Mi entrenador puedes consultar tus partidas y ajustar el sonido.",
-        "En una sala, el Diario reúne el progreso de tus amigos. Un administrador puede organizar combates en Torneos.",
-        "En un Nuzlocke solo capturas el primer encuentro de cada zona. Si un compañero se debilita, retíralo del equipo."
-    )),
 }
 
 @Composable
-internal fun OakMessage(text: String) {
+internal fun OakMessage(text: String, headingText: String = "PROFESOR OAK") {
     TextBox(Modifier.fillMaxWidth()) {
         Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TrainerSprite("oak", 64)
-                Text("PROFESOR OAK", Modifier.semantics { heading() }, style = gbaText())
+                Text(headingText, Modifier.semantics { heading() }, style = gbaText())
             }
             Text(text, style = gbaText())
         }
@@ -49,6 +46,11 @@ internal fun OakMessage(text: String) {
 
 @Composable
 internal fun OakGuide(finish: (OakPath?) -> Unit) {
+    var practice by rememberSaveable { mutableStateOf(false) }
+    if (practice) {
+        OakPractice({ practice = false }, finish)
+        return
+    }
     var path by rememberSaveable { mutableStateOf<OakPath?>(null) }
     var step by rememberSaveable { mutableIntStateOf(0) }
     fun previous() {
@@ -63,19 +65,23 @@ internal fun OakGuide(finish: (OakPath?) -> Unit) {
     val wide = Modifier.fillMaxWidth()
     val focus = remember { FocusRequester() }
     LaunchedEffect(route, step) { focus.requestFocus() }
-    if (route == null) {
-        OakMessage("¡Hola! Soy Oak. ¿Qué quieres aprender hoy?")
-        for (choice in OakPath.entries) {
-            RoomAction(choice.label, "oak-${choice.name}", { path = choice },
-                if (choice == OakPath.LOCAL) wide.focusRequester(focus) else wide)
+    Column(wide.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (route == null) {
+            OakMessage("¡Hola! Soy Oak. ¿Practicamos juntos? No necesitas una ROM ni una cuenta.")
+            RoomAction("PARTIDA DEMO", "oak-TOUR", { practice = true }, wide.focusRequester(focus),
+                tone = Section.PREMIOS.color, detail = "Aprende jugando · Sin tocar tus partidas")
+            for (choice in OakPath.entries) {
+                RoomAction(choice.label, "oak-${choice.name}", { path = choice },
+                    wide)
+            }
+        } else {
+            OakMessage("${step + 1} de ${route.lessons.size} · ${route.lessons[step]}")
+            val last = step == route.lessons.lastIndex
+            RoomAction(if (last) route.action else "SIGUIENTE", "oak-next", {
+                if (last) finish(route) else step++
+            }, wide.focusRequester(focus), tone = Section.PREMIOS.color)
+            RoomAction("ATRÁS", "oak-prev", ::previous, wide)
         }
-    } else {
-        OakMessage("${step + 1} de ${route.lessons.size} · ${route.lessons[step]}")
-        val last = step == route.lessons.lastIndex
-        RoomAction(if (last) route.action else "SIGUIENTE", "oak-next", {
-            if (last) finish(route) else step++
-        }, wide.focusRequester(focus), tone = Section.PREMIOS.color)
-        RoomAction("ATRÁS", "oak-prev", ::previous, wide)
+        RoomAction("SALTAR TUTORIAL", "oak-skip", { finish(null) }, wide)
     }
-    RoomAction("SALTAR TUTORIAL", "oak-skip", { finish(null) }, wide)
 }

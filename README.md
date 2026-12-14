@@ -135,7 +135,7 @@ Los datos, sprites, fuentes y bibliotecas de terceros conservan sus propias lice
 
 ### Accesibilidad y pruebas locales de Android
 
-La compilación con `-PlockemonSwitchPreview=true` genera la **0.2.9-beta.14-switch**. Esta versión experimental reúne los cambios de las betas 10 a 13. La descarga pública está en la beta 14. Para verificar un APK experimental, antepón `LOCKEMON_PREVIEW=3ds` o `LOCKEMON_PREVIEW=switch` a `bash tools/check-android-apk.sh`. La verificación pública rechaza los núcleos experimentales.
+La compilación con `-PlockemonSwitchPreview=true` genera la **0.2.9-beta.15-oak**. Esta versión interna incluye la partida de práctica. En Mi entrenador → Tutorial de Oak → Partida demo puedes ensayar una captura, registrar una baja y organizar un torneo sin usar tu ROM, tus ajustes ni una sala real. La descarga pública está en la beta 14. Para verificar un APK experimental, antepón `LOCKEMON_PREVIEW=3ds` o `LOCKEMON_PREVIEW=switch` a `bash tools/check-android-apk.sh`. La verificación pública rechaza los núcleos experimentales.
 
 - **Nueva aventura** permite jugar sin cuenta. Elige Clásica, Nuzlocke, Randomlocke o Personalizada. Cambiar de modalidad conserva el guardado de la misma ROM. En Nuzlocke registra las bajas en Pausa → Opciones.
 - **Continuar aventura** aparece cuando hay una partida local disponible.

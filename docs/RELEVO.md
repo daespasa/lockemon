@@ -825,3 +825,41 @@ Copia verificada de release y web anteriores en Contabo en
   confirmó versión estructurada, descripción SEO, botón habilitado y acceso a
   Randomlocke. Salud 200. No se canjeó ninguna plaza. Siguiente paso manual
   con TalkBack y mando físico, lápiz de DS en modo zurdo y torneo con dos clientes.
+
+## 14 de diciembre · Partida demo de Oak
+
+[Especificación](superpowers/specs/2026-12-14-demo-oak.md). Beta interna
+0.2.9-beta.15-oak, código 28, con los núcleos de prueba. Se mantiene la beta 14
+pública. Reservar un código superior a 28 para la siguiente versión pública.
+
+Mi entrenador → Tutorial de Oak → Partida demo. En una instalación sin partidas
+también se entra desde Guíame. Sustituye Conocer Lockemon y conserva los tres
+atajos. Son 21 pasos de práctica con datos ficticios. El perfil de la demo
+relaciona dos semillas con dos encuentros de ejemplo. No ejecuta la ROM ni el
+randomizador real. Se usan las pestañas de sala, el formulario de torneos y una
+previsualización aislada de las opciones de lectura. Solo las acciones finales
+pueden abrir los recorridos reales. Salir descarta el ensayo.
+
+Neon señaló el foco al editar, el desplazamiento del mensaje, la semántica y
+el contador de pasos, las pistas en elecciones libres y la cobertura al restaurar.
+Se ajustaron los cinco grupos. Se descartó la hipótesis posterior de alternar
+una misma fila entre práctica y sala. AppNav omite el parámetro y DemoTabs
+siempre recibe un destino. El modificador compartido solo fija el ancho.
+En Android se detectó además la pérdida del foco al cambiar de tamaño de texto
+o volver al teclado tras desplazar el mensaje. Se reconstruye el grupo cuando
+cambia la disposición de pestañas y se recupera el objetivo al volver al teclado.
+
+En Android 10 virtual (320 × 640) se completaron los 21 pasos combinando toques,
+desplazamiento, teclado y escala de letra del sistema al 200 %. Al volver de la
+entrada táctil, la primera pulsación de Intro activa el foco y la segunda abre
+Torneos. Tras crear el torneo ficticio y probar otra letra, Nueva aventura abrió
+el selector local. No se inició un juego real. El teléfono dejó de aparecer en
+ADB antes de la instalación. Pendientes la prueba con TalkBack y mando físico
+y comprobar el recorrido en el CPH2797. La web y la publicación no se han tocado.
+
+Gradle con `-PlockemonSwitchPreview=true`, `:app:assembleRelease`,
+`:app:testDebugUnitTest`, `:app:lintRelease`, `:core-gen3:test` y `:core-nds:test`.
+441 pruebas superadas y diez omitidas, ocho pruebas de Oak incluidas. Lint sin
+errores y con cuatro avisos. Firma verificada contra la beta 13 y comprobación
+con `LOCKEMON_PREVIEW=switch bash tools/check-android-apk.sh`. SHA-256 del APK
+`202a80fea215cde5a8861243bd113e958c8181f951ca65c36c248997d3f2e4f5`.

@@ -12,6 +12,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,36 +40,41 @@ private val Folder = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)
 
 /** Pestañas de carpeta de colores; la activa sube y una franja de su color las une al contenido. */
 @Composable
-fun SectionTabs(sections: List<Section>, selected: Section, onSelect: (Section) -> Unit, modifier: Modifier = Modifier) {
+fun SectionTabs(sections: List<Section>, selected: Section, onSelect: (Section) -> Unit, modifier: Modifier = Modifier, practice: Section? = null) {
     val options = LocalGameOptions.current
     val scroll = options.largeText || options.plainText || LocalDensity.current.fontScale > 1.15f
-    Column(modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(2.dp).background(GbaInk))
-        Box(Modifier.fillMaxWidth().height(6.dp).background(selected.color))
-        Row(Modifier.fillMaxWidth().then(if (scroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier).background(GbaInk.copy(alpha = 0.08f)).selectableGroup()
-            .padding(horizontal = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            sections.forEach { s ->
-                val active = s == selected
-                val fill = when {
-                    options.contrast -> if (active) Color.Black else Color.White
-                    active -> s.color
-                    else -> lerp(s.color, Color.White, .68f)
-                }
-                Column(
-                    (if (scroll) Modifier.widthIn(min = 88.dp) else Modifier.weight(1f)).testTag("tab-${s.label}").clip(Folder)
-                        .background(fill)
-                        .border(2.dp, GbaInk, Folder)
-                        .selectable(active, role = Role.Tab, onClick = { onSelect(s) })
-                        .heightIn(min = if (active) 64.dp else 52.dp).padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    ItemSprite(s.icon, 24)
-                    val tabInk = fill.onSectionColor()
-                    val tabShadow = if (tabInk == Color.White) Shadow(Color(0x55000000), Offset(2f, 2f), 0f) else Shadow.None
-                    Text(s.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = gbaText().copy(color = tabInk, shadow = tabShadow,
-                            fontSize = gbaText().fontSize * if (scroll) 1f else if (sections.size == 5) 0.65f else 0.75f, lineHeight = gbaText().lineHeight * 0.75f))
+    // Rebuild the focus group when changing between scrolling tabs and fixed tabs.
+    key(practice != null && scroll) {
+        Column(modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().height(2.dp).background(GbaInk))
+            Box(Modifier.fillMaxWidth().height(6.dp).background(selected.color))
+            Row(Modifier.fillMaxWidth().then(if (scroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier).background(GbaInk.copy(alpha = 0.08f)).selectableGroup()
+                .padding(horizontal = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                sections.forEach { s ->
+                    val active = s == selected
+                    val fill = when {
+                        options.contrast -> if (active) Color.Black else Color.White
+                        active -> s.color
+                        else -> lerp(s.color, Color.White, .68f)
+                    }
+                    Column(
+                        (if (scroll) Modifier.widthIn(min = 88.dp) else Modifier.weight(1f)).testTag("tab-${s.label}")
+                            .clip(Folder).practiceFocus(s == practice, outline = false)
+                            .background(fill)
+                            .border(2.dp, GbaInk, Folder)
+                            .then(if (s == practice) Modifier.padding(2.dp).border(3.dp, Color(0xFFFFDA42), Folder) else Modifier)
+                            .selectable(active, role = Role.Tab, onClick = { onSelect(s) })
+                            .heightIn(min = if (active) 64.dp else 52.dp).padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        ItemSprite(s.icon, 24)
+                        val tabInk = fill.onSectionColor()
+                        val tabShadow = if (tabInk == Color.White) Shadow(Color(0x55000000), Offset(2f, 2f), 0f) else Shadow.None
+                        Text(s.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = gbaText().copy(color = tabInk, shadow = tabShadow,
+                                fontSize = gbaText().fontSize * if (scroll) 1f else if (sections.size == 5) 0.65f else 0.75f, lineHeight = gbaText().lineHeight * 0.75f))
+                    }
                 }
             }
         }

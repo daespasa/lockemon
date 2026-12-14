@@ -25,6 +25,7 @@ import dev.lockemon.ui.gba.RoomAction
 import dev.lockemon.ui.gba.Section
 import dev.lockemon.ui.gba.TabCard
 import dev.lockemon.ui.gba.gbaText
+import dev.lockemon.ui.gba.practiceFocus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -174,7 +175,7 @@ private fun TournamentAction(label: String, color: androidx.compose.ui.graphics.
 @Composable
 internal fun TournamentSetup(
     name: String, rename: (String) -> Unit, format: String, select: (String) -> Unit,
-    busy: Boolean, cancel: () -> Unit, create: () -> Unit,
+    busy: Boolean, cancel: () -> Unit, practice: Boolean = false, create: () -> Unit,
 ) {
     var review by rememberSaveable { mutableStateOf(false) }
     fun back() {
@@ -189,8 +190,8 @@ internal fun TournamentSetup(
         if (review) {
             Text(name.trim(), style = gbaText())
             Text(formats.getValue(format), style = gbaText())
-            Text("Al crear el torneo se abrirá la inscripción en tu sala. Después podrás sortear los cruces.", style = gbaText())
-            RoomAction("CREAR TORNEO", "create", create, wide, tone = color, enabled = !busy && name.isNotBlank())
+            Text(if (practice) "Solo es un ensayo. No se enviará ninguna invitación." else "Al crear el torneo se abrirá la inscripción en tu sala. Después podrás sortear los cruces.", style = gbaText())
+            RoomAction(if (practice) "CREAR EN LA DEMO" else "CREAR TORNEO", "create", create, wide.practiceFocus(practice), tone = color, enabled = !busy && name.isNotBlank())
         } else {
             GbaTextField(value = name, onValueChange = { rename(it.take(80)) },
                 placeholder = "Nombre", contentDescription = "Nombre del torneo")
@@ -201,7 +202,7 @@ internal fun TournamentSetup(
                     "no_legendaries" -> "Prepara un equipo sin legendarios"
                     else -> "Empieza con las reglas de tu sala"
                 }
-                RoomAction(label, "format-$id", { select(id) }, wide.padding(vertical = 3.dp).semantics {
+                RoomAction(label, "format-$id", { select(id) }, wide.practiceFocus(practice && id == "libre", outline = false, followInput = false).padding(vertical = 3.dp).semantics {
                     selected = active
                 }, tone = if (active) Section.PREMIOS.color else androidx.compose.ui.graphics.Color.White,
                     detail = if (active) "Elegido · $hint" else null, enabled = !busy)
