@@ -941,3 +941,29 @@ desde be050bc, código 35, estable v0.2.8 sin cambios. APK SHA-256
   y 1440 px. Chromium en producción verificó novedades, versión estructurada
   y botón activo. Salud 200, manifiesto, fuentes y APK verificados en servidor
   y GitHub sin consumir plaza de beta.
+
+## 14 de diciembre · Beta pública 0.2.9-beta.18
+
+[Publicación](https://github.com/daespasa/lockemon/releases/tag/v0.2.9-beta.18)
+de 2503ec1, código 38. Estable v0.2.8 sin cambios. APK SHA-256
+`a55423489d646aca087a8392053de3ac47fc2e7dfda733669e0677712c92971d`.
+
+- [Especificación](superpowers/specs/2026-12-14-beta18-guia.md). Recorrido de
+  16 pasos sobre controles reales. Mi entrenador → Hablar con Oak reúne
+  21 preguntas y conserva la práctica aparte. Cuatro temas automáticos
+  o fijos y doce efectos repartidos en seis grupos. Skill local actualizada.
+- Revisión con Neon. Corregidos los requisitos de sonido, el foco al salir,
+  el destino al crear sala, los anuncios de interruptores y la gestión de
+  interrupciones entre temas. Pruebas de Compose para destino de sala,
+  navegación, foco, persistencia y controles del mezclador.
+- Gradle assembleRelease, testDebugUnitTest, lintRelease y pruebas de ambos
+  módulos correctos. 453 superadas, 10 omitidas y cuatro avisos de lint.
+  Los 16 OGG pasaron check.py y coinciden con el APK. Android virtual 10
+  de 320 × 640 actualizado desde beta 17, firma y SHA verificados. Completados
+  los 16 pasos y salto desde preguntas a Randomlocke. dumpsys audio confirmó
+  efectos, cambio de tema y silencio en segundo plano.
+- Web y SEO actualizados. Playwright pasó 30 pruebas y omitió una. Sin
+  desbordamiento en 360, 1024 y 1440 px. Chromium en producción verificó
+  noticias, versión estructurada y descarga habilitada. Salud 200, sumas
+  de GitHub y servidor verificadas. Siguiente prueba en móvil físico
+  con TalkBack, mando y auriculares, incluida interrupción por llamada.
