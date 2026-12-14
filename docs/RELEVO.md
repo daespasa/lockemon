@@ -919,3 +919,25 @@ APK SHA-256 `c26f4987a06299a2511a7201c399951969e8c796d6853273b78cd26035b929e5`.
   desbordamiento en 360, 1024 y 1440 px. Chromium en producción comprobó
   versión, novedades y botón habilitado. Salud 200. Manifiesto y sumas
   verificados en producción y descargas de GitHub, sin consumir plaza.
+
+## 14 de diciembre · Beta pública 0.2.9-beta.17
+
+[Publicada](https://github.com/daespasa/lockemon/releases/tag/v0.2.9-beta.17)
+desde be050bc, código 35, estable v0.2.8 sin cambios. APK SHA-256
+`a1e6b5c6938037bf303d3780cfa33e108109ed353fad14c3f28e726991966514`.
+
+- [Especificación](superpowers/specs/2026-12-14-beta17-sonido.md). Brisa de abril
+  y cinco efectos originales. Referencia estadística local, sin importar audio
+  ni partituras. Skill instalada y regeneración idéntica. check.py y dos
+  vueltas en FFmpeg correctas. Neon revisó el cambio. Se admite un redondeo
+  de una muestra en la duración.
+- Gradle assembleRelease, testDebugUnitTest, lintRelease y pruebas de ambos
+  núcleos correctos. 445 superadas, 10 omitidas y 4 avisos de lint.
+  Android 10 virtual actualizado desde beta 16, firma y SHA verificados.
+  dumpsys audio confirmó música y efectos en la demo, silencio en segundo
+  plano y reanudación. Pendiente escuchar dos vueltas en un móvil físico
+  y comparar volumen de los efectos con altavoz y auriculares.
+- Playwright pasó 30 pruebas y omitió una. Sin desbordamiento en 360, 1024
+  y 1440 px. Chromium en producción verificó novedades, versión estructurada
+  y botón activo. Salud 200, manifiesto, fuentes y APK verificados en servidor
+  y GitHub sin consumir plaza de beta.
