@@ -86,6 +86,13 @@ internal fun RoomAction(
     tone: Color = Color.White, description: String? = null, detail: String? = null,
     enabled: Boolean = true, checked: Boolean? = null, icon: (@Composable () -> Unit)? = null,
 ) {
+    val audio = LocalMenuAudio.current
+    val activate = {
+        if (enabled) {
+            if (tag != "home-sound" && tag != "home-effects" && tag != "home-music") audio?.play(menuCue(tag))
+            onClick()
+        }
+    }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     var focused by remember { mutableStateOf(false) }
@@ -116,12 +123,12 @@ internal fun RoomAction(
             .onKeyEvent { e ->
                 if (!enabled || e.type != KeyEventType.KeyDown || e.nativeKeyEvent.repeatCount > 0) return@onKeyEvent false
                 when (e.key) {
-                    Key.ButtonA, Key.Enter, Key.NumPadEnter, Key.DirectionCenter -> { onClick(); true }
+                    Key.ButtonA, Key.Enter, Key.NumPadEnter, Key.DirectionCenter -> { activate(); true }
                     else -> false
                 }
             }
             .focusable(enabled)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = if (checked == null) Role.Button else Role.Switch, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = if (checked == null) Role.Button else Role.Switch, onClick = activate)
             .semantics { if (checked != null) toggleableState = ToggleableState(checked) }
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
             .padding(horizontal = 8.dp, vertical = 4.dp),

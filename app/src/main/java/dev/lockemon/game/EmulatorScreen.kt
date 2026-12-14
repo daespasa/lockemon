@@ -239,6 +239,11 @@ internal fun EmulatorScreen(
     assistant: GameAssistantData? = null,
     onAssistOptions: ((GameOptions) -> GameOptions) -> Unit = {},
 ) {
+    val menuAudio = dev.lockemon.ui.gba.LocalMenuAudio.current
+    DisposableEffect(menuAudio) {
+        menuAudio?.emulating(true)
+        onDispose { menuAudio?.emulating(false) }
+    }
     val classic = romFile.extension in setOf("gb", "gbc")
     val context = LocalContext.current
     val host = LocalLifecycleOwner.current

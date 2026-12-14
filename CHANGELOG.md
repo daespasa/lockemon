@@ -2,6 +2,11 @@
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.2.9-beta.16] - 2026-12-14
+
+- Tema original de menú y cinco efectos de navegación y práctica con Oak.
+- Controles independientes en Mi entrenador. El menú se silencia al jugar y en segundo plano.
+
 ## [0.2.9-beta.15] - 2026-12-14
 
 - Partida demo de 21 pasos con el profesor Oak, sin ROM ni cuenta.

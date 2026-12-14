@@ -113,6 +113,8 @@ fun AppNav(
     val storedOptions by store.options.collectAsState(initial = null)
     val options = storedOptions ?: GameOptions()
     val push = remember(context, pushDevice) { pushDevice?.invoke(context) ?: FirebasePushDevice(context) }
+    val audio = dev.lockemon.ui.gba.LocalMenuAudio.current
+    if (audio != null) androidx.compose.runtime.LaunchedEffect(audio, storedOptions) { audio.configure(storedOptions) }
     ProvideGameOptions(options) { AppBody(options, storedOptions != null, store, engine, accounts, push) }
 }
 

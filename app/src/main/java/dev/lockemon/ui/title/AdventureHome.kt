@@ -103,6 +103,10 @@ internal fun AdventureHome(
             if (last != null) RoomAction("MIS PARTIDAS", "home-library", { local(LocalEntry.LIBRARY) }, firstAction)
             RoomAction("SONIDO · ${if (options.sound) "SÍ" else "NO"}", "home-sound",
                 { change { it.copy(sound = !it.sound) } }, if (last == null) firstAction else wide, checked = options.sound)
+            RoomAction("MÚSICA DE MENÚ · ${if (options.menuMusic) "SÍ" else "NO"}", "home-music",
+                { change { it.copy(menuMusic = !it.menuMusic) } }, wide, enabled = options.sound, checked = options.menuMusic)
+            RoomAction("EFECTOS DE MENÚ · ${if (options.menuEffects) "SÍ" else "NO"}", "home-effects",
+                { change { it.copy(menuEffects = !it.menuEffects) } }, wide, enabled = options.sound, checked = options.menuEffects)
             RoomAction("VIBRACIÓN · ${if (options.vibration) "SÍ" else "NO"}", "home-vibration",
                 { change { it.copy(vibration = !it.vibration) } }, wide, checked = options.vibration)
             RoomAction("ACCESIBILIDAD", "home-comfort", { comfort = true }, wide.focusRequester(comfortFocus),

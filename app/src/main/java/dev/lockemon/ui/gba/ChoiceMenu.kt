@@ -33,13 +33,18 @@ fun ChoiceMenu(
     requestFocusOnStart: Boolean = true, onB: () -> Unit = {},
     tags: List<String>? = null, followCursor: Boolean = false,
 ) {
+    val audio = LocalMenuAudio.current
+    fun choose(index: Int) {
+        audio?.play()
+        onChoose(index)
+    }
     var cursor by remember { mutableIntStateOf(initial.coerceIn(0, (options.size - 1).coerceAtLeast(0))) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(requestFocusOnStart) { if (requestFocusOnStart) focus.requestFocus() }
     GbaWindow(modifier = modifier.width(IntrinsicSize.Max).focusRequester(focus).focusable().gbaKeys(
         onUp = { cursor = (cursor - 1).coerceAtLeast(0) },
         onDown = { cursor = (cursor + 1).coerceAtMost((options.size - 1).coerceAtLeast(0)) },
-        onA = { if (cursor in options.indices) onChoose(cursor) }, onB = onB,
+        onA = { if (cursor in options.indices) choose(cursor) }, onB = { audio?.play(Cue.BACK); onB() },
     )) {
         Column {
             options.forEachIndexed { i, label ->
@@ -53,7 +58,7 @@ fun ChoiceMenu(
                         .background(if (pressed) Color(0xFFFFF2C6) else Color.Transparent)
                         .semantics { selected = i == cursor }
                         .clickable(role = Role.Button, indication = null, interactionSource = interaction) {
-                            cursor = i; onChoose(i)
+                            cursor = i; choose(i)
                         },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

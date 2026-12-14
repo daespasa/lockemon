@@ -1,0 +1,4 @@
+interface:
+  display_name: "Lockemon Audio"
+  short_description: "Sintetiza música y efectos originales para Lockemon"
+  default_prompt: "Usa $lockemon-audio para regenerar el audio de Lockemon."

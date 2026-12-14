@@ -1,6 +1,9 @@
 package dev.lockemon
 
 import android.content.Intent
+import androidx.compose.runtime.CompositionLocalProvider
+import dev.lockemon.ui.gba.LocalMenuAudio
+import dev.lockemon.ui.gba.MenuAudio
 import android.os.Bundle
 import dev.lockemon.share.PendingInvite
 import dev.lockemon.share.codeFromLink
@@ -21,6 +24,18 @@ import dev.lockemon.ui.AppNav
 import dev.lockemon.ui.theme.LockemonTheme
 
 class MainActivity : ComponentActivity() {
+    private val audio by lazy { MenuAudio(applicationContext) }
+
+    override fun onResume() {
+        super.onResume()
+        audio.foreground(true)
+    }
+
+    override fun onPause() {
+        audio.foreground(false)
+        super.onPause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -28,7 +43,9 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) takeEntryIntent(intent)
         setContent {
             LaunchedEffect(Unit) { withContext(Dispatchers.IO) { cleanOldMods(cacheDir) } }
-            LockemonTheme { Surface { AppNav() } }
+            CompositionLocalProvider(LocalMenuAudio provides audio) {
+                LockemonTheme { Surface { AppNav() } }
+            }
         }
     }
 

@@ -41,6 +41,7 @@ private val Folder = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)
 /** Pestañas de carpeta de colores; la activa sube y una franja de su color las une al contenido. */
 @Composable
 fun SectionTabs(sections: List<Section>, selected: Section, onSelect: (Section) -> Unit, modifier: Modifier = Modifier, practice: Section? = null) {
+    val audio = LocalMenuAudio.current
     val options = LocalGameOptions.current
     val scroll = options.largeText || options.plainText || LocalDensity.current.fontScale > 1.15f
     // Rebuild the focus group when changing between scrolling tabs and fixed tabs.
@@ -63,7 +64,7 @@ fun SectionTabs(sections: List<Section>, selected: Section, onSelect: (Section) 
                             .background(fill)
                             .border(2.dp, GbaInk, Folder)
                             .then(if (s == practice) Modifier.padding(2.dp).border(3.dp, Color(0xFFFFDA42), Folder) else Modifier)
-                            .selectable(active, role = Role.Tab, onClick = { onSelect(s) })
+                            .selectable(active, role = Role.Tab, onClick = { if (!active) audio?.play(); onSelect(s) })
                             .heightIn(min = if (active) 64.dp else 52.dp).padding(vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
@@ -97,6 +98,7 @@ fun SmallTabs(
     fillWidth: Boolean,
     onSelect: (Int) -> Unit,
 ) {
+    val audio = LocalMenuAudio.current
     Row(
         modifier = (if (fillWidth) Modifier.fillMaxWidth() else Modifier).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(if (fillWidth) 4.dp else 6.dp),
@@ -112,7 +114,7 @@ fun SmallTabs(
                     .heightIn(min = 44.dp).testTag(tag(i))
                     .background(if (active) color else lerp(color, Color.White, 0.6f), SmallTab)
                     .border(2.dp, GbaInk, SmallTab)
-                    .selectable(active, role = Role.Tab, onClick = { onSelect(i) })
+                    .selectable(active, role = Role.Tab, onClick = { if (!active) audio?.play(); onSelect(i) })
                     .padding(horizontal = if (fillWidth) 4.dp else 10.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {

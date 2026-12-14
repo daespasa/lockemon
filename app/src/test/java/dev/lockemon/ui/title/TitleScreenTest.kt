@@ -26,6 +26,24 @@ class TitleScreenTest {
         org.junit.Assert.assertEquals(LocalEntry.NEW, entry)
     }
 
+    @Test fun masterMuteKeepsTheTwoMenuChoices() {
+        var options by mutableStateOf(dev.lockemon.data.GameOptions())
+        compose.setContent {
+            CompositionLocalProvider(dev.lockemon.data.LocalGameOptions provides options) {
+                AdventureHome("boy", {}, {}, { options = it(options) })
+            }
+        }
+        fun tap(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
+        tap("home-trainer")
+        tap("home-music")
+        tap("home-sound")
+        compose.onNodeWithTag("home-music").assertIsNotEnabled().assertIsOff()
+        compose.onNodeWithTag("home-effects").assertIsNotEnabled().assertIsOn()
+        tap("home-sound")
+        compose.onNodeWithTag("home-music").assertIsEnabled().assertIsOff()
+        tap("home-effects").assertIsOff()
+    }
+
     private fun gate(signedIn: Boolean?) = compose.setContent {
         TitleGate(signedIn, welcome = { Text("bienvenida") }, rooms = { Text("mis salas") })
     }

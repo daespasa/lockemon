@@ -33,6 +33,8 @@ data class GameOptions(
     val contrast: Boolean = false,
     val reduceMotion: Boolean = false,
     val leftHanded: Boolean = false,
+    val menuEffects: Boolean = true,
+    val menuMusic: Boolean = true,
 )
 
 /** 1× → 2× → 4× → 1×. */
@@ -57,6 +59,8 @@ class OptionsStore(private val store: DataStore<Preferences>) {
     private val contrast = booleanPreferencesKey("comfort_contrast")
     private val reduceMotion = booleanPreferencesKey("comfort_reduceMotion")
     private val leftHanded = booleanPreferencesKey("comfort_leftHanded")
+    private val menuEffects = booleanPreferencesKey("audio_menu_effects")
+    private val menuMusic = booleanPreferencesKey("audio_menu_music")
     private val doubleAudio = booleanPreferencesKey("audio_2x")
     private val gameSpeed = intPreferencesKey("game_speed")
 
@@ -89,6 +93,8 @@ class OptionsStore(private val store: DataStore<Preferences>) {
             p[contrast] = o.contrast
             p[reduceMotion] = o.reduceMotion
             p[leftHanded] = o.leftHanded
+            p[menuEffects] = o.menuEffects
+            p[menuMusic] = o.menuMusic
             p[doubleAudio] = o.doubleAudio
             p[notifications] = o.notifications
             p[battleAssist] = o.battleAssist
@@ -118,6 +124,8 @@ class OptionsStore(private val store: DataStore<Preferences>) {
             contrast = p[contrast] ?: false,
             reduceMotion = p[reduceMotion] ?: false,
             leftHanded = p[leftHanded] ?: false,
+            menuEffects = p[menuEffects] ?: d.menuEffects,
+            menuMusic = p[menuMusic] ?: d.menuMusic,
             doubleAudio = p[doubleAudio] ?: false,
         )
     }
