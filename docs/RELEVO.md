@@ -967,3 +967,7 @@ de 2503ec1, código 38. Estable v0.2.8 sin cambios. APK SHA-256
   noticias, versión estructurada y descarga habilitada. Salud 200, sumas
   de GitHub y servidor verificadas. Siguiente prueba en móvil físico
   con TalkBack, mando y auriculares, incluida interrupción por llamada.
+
+## Composición musical local · 14 de diciembre de 2026
+
+AGENTS.md enlaza crear-musica con lockemon-audio. La copia local instalada de la segunda coincide con tools/lockemon-audio. Las dos pasaron quick_validate.py. Se ejecutó el ejemplo de la skill con una partitura temporal de 64 negras a 120 BPM. El verificador aceptó los 16 recursos, incluida la maqueta de menu_plaza de 32 segundos en Vorbis estéreo a 32 kHz. No se modificaron los sonidos de la app ni se probó Android. Para una composición definitiva, conservar la partitura y escuchar dos vueltas antes de integrarla.
