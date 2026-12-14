@@ -890,3 +890,32 @@ Copia verificada de web y release de la beta 14 en Contabo en
   versión estructurada y el botón habilitado. Salud 200, manifiesto y hashes
   de los archivos verificados en GitHub y servidor. Sin canjear plazas.
   Pendiente la prueba en móvil físico con TalkBack y mando.
+
+## 14 de diciembre · Beta pública 0.2.9-beta.16
+
+[Publicación](https://github.com/daespasa/lockemon/releases/tag/v0.2.9-beta.16)
+de 2ac6ac7, código 32. Se conserva la estable v0.2.8.
+APK SHA-256 `c26f4987a06299a2511a7201c399951969e8c796d6853273b78cd26035b929e5`.
+
+- [Especificación](superpowers/specs/2026-12-14-beta16-audio.md) y
+  [skill reproducible](../tools/lockemon-audio/SKILL.md). Síntesis local,
+  seis OGG idénticos al regenerar. MediaPlayer y SoundPool de Android.
+  Mi entrenador conserva música y efectos por separado al silenciar.
+- Dos revisiones con Neon. Se corrigieron la interferencia de los clics
+  con isMusicActive, la preparación del reproductor y el foco. Se verificaron
+  los seis binarios en Git, fuentes y APK. El menú libera el audio al pausar
+  y vuelve a iniciar el tema al regresar. Tras perder el foco permanentemente
+  se espera a la siguiente sesión de menú o reactivación manual.
+- Gradle assembleRelease, testDebugUnitTest, lintRelease y tests de ambos
+  núcleos correctos. 445 superadas, 10 omitidas y cuatro avisos de lint.
+  AppNotIdleException al restaurar la sala en el primer intento, sin causa
+  confirmada. Pasó en aislamiento y en la suite final.
+- Android 10 virtual. Actualización desde beta 15 con silencio conservado,
+  firma y fecha inicial intactas. dumpsys audio confirmó ambos interruptores,
+  reproducción en la demo, salida a inicio sin reproductores y regreso con música.
+  Pendiente escuchar la mezcla en altavoz y auriculares físicos, probar una
+  llamada y la vuelta desde una ROM real.
+- Web y SEO actualizados. Playwright pasó 30 pruebas y omitió una. Sin
+  desbordamiento en 360, 1024 y 1440 px. Chromium en producción comprobó
+  versión, novedades y botón habilitado. Salud 200. Manifiesto y sumas
+  verificados en producción y descargas de GitHub, sin consumir plaza.
